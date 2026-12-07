@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +33,13 @@ func queuedWriter(bulk int) *writer {
 // and an agent client pointed at it.
 func apiServing(t *testing.T, body []byte) *Client {
 	t.Helper()
+	return apiServingWithLimit(t, body, 0)
+}
+
+// apiServingWithLimit is apiServing for an agent whose response cap is set; zero
+// is the default.
+func apiServingWithLimit(t *testing.T, body []byte, limit int) *Client {
+	t.Helper()
 
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -43,7 +51,7 @@ func apiServing(t *testing.T, body []byte) *Client {
 	if err := os.WriteFile(tokenPath, []byte("sa-token"), 0o600); err != nil {
 		t.Fatalf("write token: %v", err)
 	}
-	kubeClient, err := kube.New(kube.Options{APIURL: server.URL, InsecureSkipVerify: true, TokenPath: tokenPath})
+	kubeClient, err := kube.New(kube.Options{APIURL: server.URL, InsecureSkipVerify: true, TokenPath: tokenPath, MaxResponseBody: limit})
 	if err != nil {
 		t.Fatalf("build kube client: %v", err)
 	}
@@ -58,9 +66,16 @@ func apiServing(t *testing.T, body []byte) *Client {
 // that were queued and the final response.
 func relay(t *testing.T, size int) ([][]byte, protocol.Response) {
 	t.Helper()
+	return relayWithLimit(t, size, 0)
+}
+
+// relayWithLimit is relay for an agent whose response cap is set; zero is the
+// default.
+func relayWithLimit(t *testing.T, size, limit int) ([][]byte, protocol.Response) {
+	t.Helper()
 
 	body := bytes.Repeat([]byte("k"), size)
-	client := apiServing(t, body)
+	client := apiServingWithLimit(t, body, limit)
 	out := queuedWriter(bulkQueue)
 
 	var parts [][]byte
@@ -147,8 +162,34 @@ func TestASmallBodyNeedsNoParts(t *testing.T) {
 func TestABodyPastTheCapEndsInAnError(t *testing.T) {
 	_, final := relay(t, kube.MaxResponseBody+1)
 
-	if final.Error != kube.ErrResponseTooLarge.Error() {
+	if final.Error != kube.TooLargeMessage(kube.MaxResponseBody) {
 		t.Fatalf("final error = %q, want the size cap's", final.Error)
+	}
+	if !strings.Contains(final.Error, "KUBEMG_MAX_RESPONSE_BYTES") {
+		t.Fatalf("the refusal must name the setting that raises the cap: %q", final.Error)
+	}
+}
+
+// A raised cap carries a body the default would refuse, all of it and in order,
+// and a body past the raised cap is refused the same way.
+func TestARaisedCapCarriesABodyTheDefaultRefuses(t *testing.T) {
+	size := kube.MaxResponseBody + 3<<20
+	parts, final := relayWithLimit(t, size, 16<<20)
+
+	if final.Error != "" {
+		t.Fatalf("relay failed under a 16 MiB cap: %s", final.Error)
+	}
+	total := len(final.Body)
+	for _, part := range parts {
+		total += len(part)
+	}
+	if total != size {
+		t.Fatalf("relayed %d bytes, want %d", total, size)
+	}
+
+	_, final = relayWithLimit(t, 16<<20+1, 16<<20)
+	if final.Error != kube.TooLargeMessage(16<<20) {
+		t.Fatalf("a body past the raised cap: error = %q", final.Error)
 	}
 }
 
