@@ -121,6 +121,10 @@ spec:
             - name: KUBEMG_AGENT_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.agent.tunnelMaxResponseBytes }}
+            - name: KUBEMG_TUNNEL_MAX_RESPONSE_BYTES
+              value: {{ . | int64 | toString | quote }}
+            {{- end }}
             {{- if .Values.agent.endpoint.enabled }}
             - name: KUBEMG_AGENT_LISTEN_ADDR
               value: {{ printf ":%v" .Values.agent.endpoint.port | quote }}

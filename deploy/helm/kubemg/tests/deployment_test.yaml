@@ -247,6 +247,24 @@ tests:
             name: KUBEMG_AGENT_IMAGE_PULL_SECRET
             value: mirror-pull
 
+  - it: sets the tunnel's response ceiling only when one is given
+    set:
+      agent.tunnelMaxResponseBytes: 33554432
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KUBEMG_TUNNEL_MAX_RESPONSE_BYTES
+            value: "33554432"
+
+  - it: leaves the tunnel's response ceiling at its default when none is given
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          any: true
+          content:
+            name: KUBEMG_TUNNEL_MAX_RESPONSE_BYTES
+
   - it: sets no agent pull secret by default
     asserts:
       - notContains:

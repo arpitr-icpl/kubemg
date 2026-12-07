@@ -285,3 +285,71 @@ func TestTheWriterStopsWhenTheTunnelCloses(t *testing.T) {
 		t.Fatalf("a closed tunnel produced a frame: %q", payload)
 	}
 }
+
+func TestParseTunnelResponseLimit(t *testing.T) {
+	for raw, want := range map[string]int{
+		"":           maxResponseBody,
+		"  ":         maxResponseBody,
+		"16777216":   16 << 20,
+		" 67108864 ": 64 << 20,
+		"268435456":  256 << 20,
+	} {
+		got, err := ParseTunnelResponseLimit(raw)
+		if err != nil || got != want {
+			t.Errorf("ParseTunnelResponseLimit(%q) = %d, %v; want %d", raw, got, err, want)
+		}
+	}
+
+	// Below the default an agent at its own default would be refused, and a typo
+	// is never a fallback.
+	for _, raw := range []string{"8388608", "16777215", "268435457", "64MiB", "-1", "0", "1.5", "abc"} {
+		if _, err := ParseTunnelResponseLimit(raw); err == nil {
+			t.Errorf("ParseTunnelResponseLimit(%q) was accepted", raw)
+		}
+	}
+}
+
+// The assembly budget follows the ceiling: at the default it is what it always
+// was, and a raised ceiling carries a proportionally raised budget so a few big
+// responses in flight do not fail the others.
+func TestTheAssemblyBudgetFollowsTheCeiling(t *testing.T) {
+	for limit, want := range map[int]int{
+		maxResponseBody: assemblyBudget,
+		32 << 20:        8 * (32 << 20),
+		256 << 20:       8 * (256 << 20),
+	} {
+		tunnel := newTunnelLimited(nil, 1, "c", Hello{}, limit)
+		if tunnel.bodyLimit != limit || tunnel.budget != want {
+			t.Errorf("limit %d: bodyLimit=%d budget=%d, want %d and %d", limit, tunnel.bodyLimit, tunnel.budget, limit, want)
+		}
+	}
+	if newTunnel(nil, 1, "c", Hello{}).budget != assemblyBudget {
+		t.Error("a tunnel built without a ceiling must keep the default budget")
+	}
+}
+
+// The refusal names both settings, so the person who reads it knows what to raise.
+func TestTheServersRefusalNamesTheSettings(t *testing.T) {
+	message := errResponseTooLarge.Error()
+	for _, name := range []string{"KUBEMG_TUNNEL_MAX_RESPONSE_BYTES", "KUBEMG_MAX_RESPONSE_BYTES"} {
+		if !strings.Contains(message, name) {
+			t.Errorf("the refusal does not name %s: %q", name, message)
+		}
+	}
+}
+
+// A response over the default and under a raised ceiling is joined whole.
+func TestARaisedCeilingJoinsALargerResponse(t *testing.T) {
+	tunnel := assemblingTunnel(32<<20, 8*(32<<20), "1-1")
+	chunk := make([]byte, 1<<20)
+	for i := 0; i < 20; i++ {
+		tunnel.addPart("1-1", chunk)
+	}
+	resp := &Response{Status: http.StatusOK, Body: []byte("tail")}
+	if _, ok := tunnel.complete("1-1", resp); !ok {
+		t.Fatal("a pending call was not found")
+	}
+	if resp.Error != "" || len(resp.Body) != 20<<20+4 {
+		t.Fatalf("a 20 MiB body must be joined under a 32 MiB ceiling, got error %q and %d bytes", resp.Error, len(resp.Body))
+	}
+}
