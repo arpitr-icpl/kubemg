@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -59,7 +61,8 @@ const maxResponseBody = maxFrame
 // errResponseTooLarge is the answer to a response whose parts outgrew
 // maxResponseBody. The caller gets it as an agent error, the same shape as any
 // other response the agent could not deliver.
-var errResponseTooLarge = errors.New("the agent's response was larger than the tunnel accepts")
+var errResponseTooLarge = errors.New("the agent's response was larger than the tunnel accepts; " +
+	"raise KUBEMG_TUNNEL_MAX_RESPONSE_BYTES on the server, and KUBEMG_MAX_RESPONSE_BYTES on the agent if it is raised too")
 
 // assemblyBudget bounds the bytes held across *every* response this tunnel is
 // joining at once. maxResponseBody bounds one; without this, an agent — or
@@ -69,6 +72,37 @@ var errResponseTooLarge = errors.New("the agent's response was larger than the t
 // concurrent calls at its own 8 MB cap. A part that would take the tunnel past
 // it fails the one response it belongs to, never the tunnel.
 const assemblyBudget = 16 * (8 << 20)
+
+// The one-response ceiling is configurable, for agents whose cap was raised
+// (`KUBEMG_MAX_RESPONSE_BYTES` on the agent). It can be no lower than the
+// default, which is what an agent at its own default may send, and the budget
+// follows it: assemblyBudgetFactor responses at the ceiling, which at the
+// default is assemblyBudget exactly.
+const (
+	MinTunnelResponseLimit = maxResponseBody
+	MaxTunnelResponseLimit = 256 << 20
+	assemblyBudgetFactor   = 8
+)
+
+// ParseTunnelResponseLimit reads the one-response ceiling from its setting
+// (`KUBEMG_TUNNEL_MAX_RESPONSE_BYTES`). Empty is the default. A value outside the
+// range is an error and not a fallback, so a raised ceiling that is mistyped does
+// not quietly leave a raised agent failing at the old one.
+func ParseTunnelResponseLimit(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return maxResponseBody, nil
+	}
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("KUBEMG_TUNNEL_MAX_RESPONSE_BYTES %q is not a whole number of bytes", raw)
+	}
+	if value < MinTunnelResponseLimit || value > MaxTunnelResponseLimit {
+		return 0, fmt.Errorf("KUBEMG_TUNNEL_MAX_RESPONSE_BYTES %d is outside %d to %d bytes (%d to %d MiB)",
+			value, MinTunnelResponseLimit, MaxTunnelResponseLimit, MinTunnelResponseLimit>>20, MaxTunnelResponseLimit>>20)
+	}
+	return int(value), nil
+}
 
 // errAssemblyBudget is the answer to a response that arrived while the tunnel
 // was already holding assemblyBudget of other partial responses.
@@ -141,6 +175,16 @@ type Tunnel struct {
 }
 
 func newTunnel(conn *websocket.Conn, clusterID uint, clusterName string, hello Hello) *Tunnel {
+	return newTunnelLimited(conn, clusterID, clusterName, hello, maxResponseBody)
+}
+
+// newTunnelLimited is newTunnel with the one-response ceiling set; the assembly
+// budget is derived from it.
+func newTunnelLimited(conn *websocket.Conn, clusterID uint, clusterName string, hello Hello, limit int) *Tunnel {
+	budget := assemblyBudget
+	if scaled := assemblyBudgetFactor * limit; scaled > budget {
+		budget = scaled
+	}
 	t := &Tunnel{
 		ClusterID:         clusterID,
 		ClusterName:       clusterName,
@@ -151,8 +195,8 @@ func newTunnel(conn *websocket.Conn, clusterID uint, clusterName string, hello H
 		out:               make(chan []byte, outboundQueue),
 		bulk:              make(chan []byte, outboundQueue),
 		queueWait:         writeTimeout,
-		bodyLimit:         maxResponseBody,
-		budget:            assemblyBudget,
+		bodyLimit:         limit,
+		budget:            budget,
 		pending:           map[string]*pendingCall{},
 		streams:           map[string]*Stream{},
 		closed:            make(chan struct{}),

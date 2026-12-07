@@ -460,8 +460,8 @@ func (c *Client) forwardInParts(ctx context.Context, id string, req protocol.Req
 	relayed := 0
 	for {
 		n, err := io.ReadFull(resp.Body, buf)
-		if relayed+n > kube.MaxResponseBody {
-			return protocol.Response{Error: kube.ErrResponseTooLarge.Error()}
+		if relayed+n > c.kube.ResponseLimit() {
+			return protocol.Response{Error: kube.TooLargeMessage(c.kube.ResponseLimit())}
 		}
 		switch {
 		case err == nil:

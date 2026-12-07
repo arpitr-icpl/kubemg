@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -36,10 +37,52 @@ const (
 // DefaultAPIURL is the in-cluster address of the API server.
 const DefaultAPIURL = "https://kubernetes.default.svc"
 
-// MaxResponseBody caps what the agent will relay back from the API server, so a
-// runaway response cannot push the pod past its memory limit — or, sent in
-// parts, hold the tunnel for longer than one list is worth.
+// MaxResponseBody is the default cap on what the agent will relay back from the
+// API server, so a runaway response cannot push the pod past its memory limit —
+// or, sent in parts, hold the tunnel for longer than one list is worth.
+//
+// It is also the most a response may be when the server does not take parts: an
+// older server gets the whole body on one frame, and this is what that frame was
+// always sized for. The configurable cap below applies to responses sent in
+// parts.
 const MaxResponseBody = 8 << 20
+
+// The configurable cap, `KUBEMG_MAX_RESPONSE_BYTES`, stays within these. Below
+// the floor a list of a few dozen Secrets is refused; above the ceiling the
+// server's side of the tunnel, which holds the joined body, is the one that
+// pays.
+const (
+	MinResponseLimit = 1 << 20
+	MaxResponseLimit = 64 << 20
+)
+
+// ParseResponseLimit reads the response cap from its setting. Empty is the
+// default. A value that is not a whole number of bytes inside the allowed range
+// is an error rather than a fallback: an operator who raised the cap expects it
+// raised, and a typo that quietly leaves it at 8 MiB looks like the setting
+// does nothing.
+func ParseResponseLimit(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return MaxResponseBody, nil
+	}
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("KUBEMG_MAX_RESPONSE_BYTES %q is not a whole number of bytes", raw)
+	}
+	if value < MinResponseLimit || value > MaxResponseLimit {
+		return 0, fmt.Errorf("KUBEMG_MAX_RESPONSE_BYTES %d is outside %d to %d bytes (%d to %d MiB)",
+			value, MinResponseLimit, MaxResponseLimit, MinResponseLimit>>20, MaxResponseLimit>>20)
+	}
+	return int(value), nil
+}
+
+// TooLargeMessage is what a caller reads when a response passes the cap. It
+// names the setting, so the person who sees it knows what to change.
+func TooLargeMessage(limit int) string {
+	return fmt.Sprintf("%s (limit %d MiB; raise KUBEMG_MAX_RESPONSE_BYTES on the agent, or ask for fewer objects at a time)",
+		ErrResponseTooLarge.Error(), limit>>20)
+}
 
 // RequestTimeout bounds one proxied call from request to last body byte. It sits
 // under the bastion's own 60s so the agent's answer — even "timed out" — still
@@ -64,6 +107,8 @@ type Client struct {
 	tls *tls.Config
 	// tokenPath is the path to the projected service account token file.
 	tokenPath string
+	// maxBody is the cap on a response sent in parts. See ResponseLimit.
+	maxBody int
 
 	tokenMu    sync.Mutex
 	tokenValue string
@@ -80,6 +125,9 @@ type Options struct {
 	// TokenPath and CAPath default to the in-cluster mount points.
 	TokenPath string
 	CAPath    string
+	// MaxResponseBody caps a response relayed in parts. Zero is the default,
+	// MaxResponseBody; ParseResponseLimit reads it from the environment.
+	MaxResponseBody int
 }
 
 // New builds a client for the local API server.
@@ -92,6 +140,12 @@ func New(opts Options) (*Client, error) {
 	}
 	if opts.CAPath == "" {
 		opts.CAPath = caPath
+	}
+	if opts.MaxResponseBody == 0 {
+		opts.MaxResponseBody = MaxResponseBody
+	}
+	if opts.MaxResponseBody < MinResponseLimit || opts.MaxResponseBody > MaxResponseLimit {
+		return nil, fmt.Errorf("response cap %d is outside %d to %d bytes", opts.MaxResponseBody, MinResponseLimit, MaxResponseLimit)
 	}
 
 	tlsConfig := &tls.Config{MinVersion: tls.VersionTLS12}
@@ -127,6 +181,7 @@ func New(opts Options) (*Client, error) {
 	return &Client{
 		baseURL:   strings.TrimRight(opts.APIURL, "/"),
 		tokenPath: opts.TokenPath,
+		maxBody:   opts.MaxResponseBody,
 		tls:       tlsConfig,
 		http:      &http.Client{Timeout: RequestTimeout, Transport: transport},
 		// No Timeout: the caller's context is what ends a stream.
@@ -317,7 +372,12 @@ func (c *Client) URL(path string) string {
 	return c.baseURL + path
 }
 
-// ReadBody reads a response body under the size cap.
+// ResponseLimit is the most a response sent in parts may be.
+func (c *Client) ResponseLimit() int { return c.maxBody }
+
+// ReadBody reads a response body under the size cap. It holds the whole body, so
+// it is the path for a server that does not take parts, and its cap is always
+// the default one.
 func ReadBody(body io.ReadCloser) ([]byte, error) {
 	defer body.Close()
 

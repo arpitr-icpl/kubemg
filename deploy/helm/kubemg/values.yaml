@@ -171,6 +171,13 @@ agent:
   # kubeconfigs and the console keep `publicURL`. Empty is `publicURL`. Set it
   # before the first boot so the minted certificate covers its host.
   url: ""
+  # -- The most one agent response may be once joined here, in bytes. Empty is
+  # 16 MiB, which carries what an agent at its own default of 8 MiB sends. Raise
+  # it together with `KUBEMG_MAX_RESPONSE_BYTES` on the agents, which is what
+  # lets `helm list` and a large Secrets list through a cluster whose objects are
+  # big. Held in memory per response, so give the server memory to match. Between
+  # 16 MiB and 256 MiB.
+  tunnelMaxResponseBytes: null
   endpoint:
     # -- A second listener, and a Service of its own, that answers only the
     # agent tunnel and the install downloads and 404s everything else. Expose
