@@ -47,24 +47,37 @@ const DefaultAPIURL = "https://kubernetes.default.svc"
 // parts.
 const MaxResponseBody = 8 << 20
 
-// The configurable cap, `KUBEMG_MAX_RESPONSE_BYTES`, stays within these. Below
-// the floor a list of a few dozen Secrets is refused; above the ceiling the
-// server's side of the tunnel, which holds the joined body, is the one that
-// pays.
+// The agent's own cap, `KUBEMG_MAX_RESPONSE_BYTES`, stays within these. It is
+// the most this agent will ever send; what it does send is the lower of it and
+// the ceiling the server announces (EffectiveLimit), so raising the server's
+// setting is enough and this one only holds an agent back. The floor is the
+// default, because a cap below it would apply to the parts path alone: a
+// response sent whole is held to MaxResponseBody regardless.
 const (
-	MinResponseLimit = 1 << 20
+	MinResponseLimit = MaxResponseBody
 	MaxResponseLimit = 64 << 20
 )
 
-// ParseResponseLimit reads the response cap from its setting. Empty is the
-// default. A value that is not a whole number of bytes inside the allowed range
-// is an error rather than a fallback: an operator who raised the cap expects it
-// raised, and a typo that quietly leaves it at 8 MiB looks like the setting
-// does nothing.
+// EffectiveLimit is the most a response may be on one connection: the agent's
+// own cap or the ceiling the server announced in its welcome, whichever is
+// lower. A server that announced none, which includes every server that
+// predates the field, leaves the default.
+func EffectiveLimit(own, announced int) int {
+	if announced <= 0 {
+		announced = MaxResponseBody
+	}
+	return min(own, announced)
+}
+
+// ParseResponseLimit reads the agent's own cap from its setting. Empty is the
+// highest, so the server's ceiling alone decides. A value that is not a whole
+// number of bytes inside the allowed range is an error rather than a fallback:
+// a typo that quietly leaves the cap where it was looks like the setting does
+// nothing.
 func ParseResponseLimit(raw string) (int, error) {
 	raw = strings.TrimSpace(raw)
 	if raw == "" {
-		return MaxResponseBody, nil
+		return MaxResponseLimit, nil
 	}
 	value, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil {
@@ -80,8 +93,8 @@ func ParseResponseLimit(raw string) (int, error) {
 // TooLargeMessage is what a caller reads when a response passes the cap. It
 // names the setting, so the person who sees it knows what to change.
 func TooLargeMessage(limit int) string {
-	return fmt.Sprintf("%s (limit %d MiB; raise KUBEMG_MAX_RESPONSE_BYTES on the agent, or ask for fewer objects at a time)",
-		ErrResponseTooLarge.Error(), limit>>20)
+	return fmt.Sprintf("%s (limit %d MiB; raise KUBEMG_TUNNEL_MAX_RESPONSE_BYTES on the server, "+
+		"or ask for fewer objects at a time)", ErrResponseTooLarge.Error(), limit>>20)
 }
 
 // RequestTimeout bounds one proxied call from request to last body byte. It sits
@@ -125,8 +138,9 @@ type Options struct {
 	// TokenPath and CAPath default to the in-cluster mount points.
 	TokenPath string
 	CAPath    string
-	// MaxResponseBody caps a response relayed in parts. Zero is the default,
-	// MaxResponseBody; ParseResponseLimit reads it from the environment.
+	// MaxResponseBody is the agent's own cap on a response relayed in parts.
+	// Zero is the default, MaxResponseBody; ParseResponseLimit reads it from
+	// the environment.
 	MaxResponseBody int
 }
 
@@ -372,7 +386,8 @@ func (c *Client) URL(path string) string {
 	return c.baseURL + path
 }
 
-// ResponseLimit is the most a response sent in parts may be.
+// ResponseLimit is the agent's own cap: the most a response sent in parts may
+// be, before the server's ceiling lowers it for a connection.
 func (c *Client) ResponseLimit() int { return c.maxBody }
 
 // ReadBody reads a response body under the size cap. It holds the whole body, so

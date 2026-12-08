@@ -112,16 +112,11 @@ func NewServer(opts ServerOptions) *Server {
 		registry = NewRegistry()
 	}
 
-	limit := opts.MaxResponseBytes
-	if limit == 0 {
-		limit = maxResponseBody
-	}
-
 	return &Server{
 		store:         opts.Store,
 		registry:      registry,
 		logger:        logger,
-		responseLimit: limit,
+		responseLimit: opts.MaxResponseBytes,
 		upgrader: websocket.Upgrader{
 			HandshakeTimeout: handshakeTimeout,
 			ReadBufferSize:   32 << 10,
@@ -260,6 +255,9 @@ func (s *Server) serveTunnel(
 		ClusterName:      cluster.Name,
 		HeartbeatSeconds: int(heartbeatInterval.Seconds()),
 		Capabilities:     negotiateCapabilities(hello.Capabilities),
+		// Announced only when the operator set one: an unset ceiling is the
+		// default every agent already assumes.
+		MaxResponseBytes: s.responseLimit,
 	}}
 	if err := tunnel.send(welcome); err != nil {
 		s.dropTunnel(tunnel, cluster, err)

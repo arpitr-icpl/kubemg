@@ -257,6 +257,23 @@ tests:
             name: KUBEMG_TUNNEL_MAX_RESPONSE_BYTES
             value: "33554432"
 
+  - it: refuses a response ceiling written with a unit
+    set:
+      agent.tunnelMaxResponseBytes: 32Mi
+    asserts:
+      - failedTemplate:
+          errorPattern: whole number of bytes
+
+  - it: reads a response ceiling written as a string of digits
+    set:
+      agent.tunnelMaxResponseBytes: "33554432"
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KUBEMG_TUNNEL_MAX_RESPONSE_BYTES
+            value: "33554432"
+
   - it: leaves the tunnel's response ceiling at its default when none is given
     asserts:
       - notContains:

@@ -60,8 +60,8 @@ func run(logger *slog.Logger, listen, apiURL string, insecure bool) error {
 	if err != nil {
 		return err
 	}
-	if responseLimit != kube.MaxResponseBody {
-		logger.Info("response cap raised", slog.Int("limit_bytes", responseLimit))
+	if responseLimit != kube.MaxResponseLimit {
+		logger.Info("response cap lowered by this agent's own setting", slog.Int("limit_bytes", responseLimit))
 	}
 	client, err := kube.New(kube.Options{APIURL: apiURL, InsecureSkipVerify: insecure, MaxResponseBody: responseLimit})
 	if err != nil {
