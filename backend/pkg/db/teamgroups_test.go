@@ -64,3 +64,29 @@ func TestWithoutTeamGroup(t *testing.T) {
 		}
 	}
 }
+
+// A Kubernetes name is proposed from the display name: lowercase, runs of
+// anything else one '-', trimmed, cut to a label. What it cannot make anything
+// of comes back empty or unfit, for the administrator to choose.
+func TestTeamGroupSlug(t *testing.T) {
+	for display, want := range map[string]string{
+		"Platform Team":                "platform-team",
+		"SRE":                          "sre",
+		"  Payments / EU ":             "payments-eu",
+		"a--b__c":                      "a-b-c",
+		"Team 42":                      "team-42",
+		"!!!":                          "",
+		"":                             "",
+		strings.Repeat("a", 70):        strings.Repeat("a", 63),
+		strings.Repeat("a", 62) + " b": strings.Repeat("a", 62),
+		"-already-a-slug-":             "already-a-slug",
+	} {
+		got := TeamGroupSlug(display)
+		if got != want {
+			t.Errorf("%q: got %q, want %q", display, got, want)
+		}
+		if got != "" && !ValidTeamGroupName(got) {
+			t.Errorf("%q: slug %q is not a valid team group name", display, got)
+		}
+	}
+}

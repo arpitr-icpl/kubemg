@@ -221,14 +221,11 @@ func (p *Proxy) serveUpgradeStream(c *gin.Context, tunnel *Tunnel, event *Event,
 	})
 	if err != nil {
 		status, message := tunnelFailure(err)
-		if group, ok := staleGroup(status, message, event.ImpersonatedGroups); ok {
-			// The stream cannot be asked for again from here, but the next one
-			// can: withdraw the group so it does not take the base role with it.
-			explained, _ := staleAgentRefusal(status, message, event.ImpersonatedGroups)
-			if p.forgetStaleGroup(c.Request.Context(), *event, group, status) {
-				explained = staleWithdrawnMessage(group)
-			}
-			p.failStaleAgent(c, event, explained)
+		if group, ok := namedTeamGroup(status, message, event.ImpersonatedGroups); ok {
+			// exec, attach and port-forward are subresources, which can carry a
+			// refusal that is not the API server's, so the confirmation is left
+			// alone: the caller is told what the cluster said and what fixes it.
+			p.failStaleAgent(c, event, staleExplanation(group))
 			return
 		}
 		p.fail(c, event, status, message)

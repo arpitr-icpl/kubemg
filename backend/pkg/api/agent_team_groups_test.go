@@ -3,6 +3,7 @@ package api
 import (
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"testing"
@@ -37,7 +38,9 @@ func TestClusterKustomizeListsTheClustersTeamGroups(t *testing.T) {
 	other := env.store.addAgentCluster("edge-eu", db.EnvStaging, "kmg_other-token")
 	env.store.grantTeam(env.store.addGroup("payments"), cluster.ID, db.K8sRoleView)
 	env.store.grantTeam(env.store.addGroup("platform"), other.ID, db.K8sRoleView)
-	env.store.grantTeam(env.store.addGroup("Legacy Team"), cluster.ID, db.K8sRoleView)
+	legacy := env.store.addGroup("Legacy Team")
+	legacy.K8sName = ""
+	env.store.grantTeam(legacy, cluster.ID, db.K8sRoleView)
 
 	body := mintInstall(t, env, admin, cluster.ID)
 	if !slices.Equal(body.TeamGroups, []string{"payments"}) {
@@ -147,48 +150,82 @@ func TestConfirmAgentTeamGroupsRefusals(t *testing.T) {
 	}
 }
 
-// A group's name is also the Kubernetes group it is asserted as, so one the
-// cluster could not be told about safely is refused where it is created.
-func TestCreateGroupRefusesANameClustersCannotCarry(t *testing.T) {
+// The display name is free text, as it was before team groups. What a cluster is
+// told is the Kubernetes name, which defaults to a slug of the display name and
+// is the one held to the rule.
+func TestCreateGroupKeepsTheDisplayNameFreeAndValidatesTheKubernetesName(t *testing.T) {
 	env := newTestEnv(t)
 	admin := env.store.addUser("admin", "pw", db.RoleAdmin)
 	token := env.tokenFor(t, admin)
 
-	for _, name := range []string{"Platform", "platform team", "a:b", "-edge", strings.Repeat("a", 64)} {
-		rec := env.do(t, http.MethodPost, "/api/v1/groups", token, map[string]string{"name": name})
-		if rec.Code != http.StatusBadRequest {
-			t.Fatalf("group %q: expected %d, got %d", name, http.StatusBadRequest, rec.Code)
+	create := func(body map[string]string) *httptest.ResponseRecorder {
+		return env.do(t, http.MethodPost, "/api/v1/groups", token, body)
+	}
+
+	for display, want := range map[string]string{
+		"Platform Team":   "platform-team",
+		"SRE":             "sre",
+		"  Payments / EU": "payments-eu",
+	} {
+		rec := create(map[string]string{"name": display})
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("group %q: expected %d, got %d (%s)", display, http.StatusCreated, rec.Code, rec.Body.String())
 		}
-		if !strings.Contains(rec.Body.String(), "kubemg:g:") {
-			t.Fatalf("group %q: the refusal must say why, got %s", name, rec.Body.String())
+		got := decode[groupResponse](t, rec)
+		if got.Name != strings.TrimSpace(display) || got.K8sName != want || got.TeamGroup != "kubemg:g:"+want {
+			t.Fatalf("group %q: got name %q, k8s_name %q, team_group %q", display, got.Name, got.K8sName, got.TeamGroup)
 		}
 	}
 
-	rec := env.do(t, http.MethodPost, "/api/v1/groups", token, map[string]string{"name": "platform-eng"})
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("expected %d, got %d (%s)", http.StatusCreated, rec.Code, rec.Body.String())
+	// An explicit Kubernetes name is kept as given.
+	rec := create(map[string]string{"name": "Payments (Core)", "k8s_name": "pay-core"})
+	if rec.Code != http.StatusCreated || decode[groupResponse](t, rec).K8sName != "pay-core" {
+		t.Fatalf("expected the chosen name to be kept, got %d (%s)", rec.Code, rec.Body.String())
 	}
-	if got := decode[groupResponse](t, rec).TeamGroup; got != "kubemg:g:platform-eng" {
-		t.Fatalf("team_group = %q, want the group clusters will see", got)
+
+	// The Kubernetes name is the one that bites; the refusal says why.
+	for _, body := range []map[string]string{
+		{"name": "Anything", "k8s_name": "Platform"},
+		{"name": "Anything", "k8s_name": "a:b"},
+		{"name": "Anything", "k8s_name": "-edge"},
+		{"name": "Anything", "k8s_name": strings.Repeat("a", 64)},
+		{"name": "!!!"}, // nothing left to make a name from
+	} {
+		rec := create(body)
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("%v: expected %d, got %d", body, http.StatusBadRequest, rec.Code)
+		}
+		if !strings.Contains(rec.Body.String(), "kubemg:g:") {
+			t.Fatalf("%v: the refusal must say why, got %s", body, rec.Body.String())
+		}
+	}
+
+	// Two display names can slug alike; the second is refused, never suffixed,
+	// so the administrator picks the name that ends up in RBAC.
+	if rec := create(map[string]string{"name": "sre!"}); rec.Code != http.StatusConflict {
+		t.Fatalf("a Kubernetes name already in use: expected %d, got %d", http.StatusConflict, rec.Code)
+	}
+	if rec := create(map[string]string{"name": "sre!", "k8s_name": "site-reliability"}); rec.Code != http.StatusCreated {
+		t.Fatalf("expected the second group with its own name, got %d (%s)", rec.Code, rec.Body.String())
 	}
 }
 
-// A group created before the rule may carry a name that can never be asserted.
-// The listing says so, by naming no team group for it, instead of leaving an
-// operator to wait for a group the cluster is never sent.
-func TestGroupListingFlagsANameThatCannotBeATeamGroup(t *testing.T) {
+// A group that Migrate has not reached carries no Kubernetes name. The listing
+// says so, by naming no team group for it, instead of leaving an operator to
+// wait for a group the cluster is never sent.
+func TestGroupListingNamesNoTeamGroupWithoutAKubernetesName(t *testing.T) {
 	env := newTestEnv(t)
 	admin := env.store.addUser("admin", "pw", db.RoleAdmin)
-	env.store.addGroup("Legacy Team")
-	env.store.addGroup("payments")
+	env.store.addGroup("Legacy Team").K8sName = ""
+	env.store.addGroup("Payments Team")
 
 	rec := env.do(t, http.MethodGet, "/api/v1/groups", env.tokenFor(t, admin), nil)
 	got := map[string]string{}
 	for _, group := range decode[groupListResponse](t, rec).Groups {
 		got[group.Name] = group.TeamGroup
 	}
-	if got["Legacy Team"] != "" || got["payments"] != "kubemg:g:payments" {
-		t.Fatalf("team groups = %v, want none for the legacy name and kubemg:g:payments", got)
+	if got["Legacy Team"] != "" || got["Payments Team"] != "kubemg:g:payments-team" {
+		t.Fatalf("team groups = %v, want none for the unmigrated group and kubemg:g:payments-team", got)
 	}
 }
 

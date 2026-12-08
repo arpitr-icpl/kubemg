@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // Store is the GORM-backed persistence layer for KubeMG.
@@ -163,7 +164,7 @@ func (s *Store) AccessForUser(ctx context.Context, userID uint) (map[uint]UserCl
 	inherited := []inheritedGrant{}
 	err = s.gdb.WithContext(ctx).
 		Table("group_cluster_access").
-		Select("group_cluster_access.*, groups.name AS group_name").
+		Select("group_cluster_access.*, groups.k8s_name AS group_name").
 		Joins("LEFT JOIN groups ON groups.id = group_cluster_access.group_id").
 		Where("group_cluster_access.group_id IN (?)", s.gdb.Model(&UserGroup{}).
 			Select("group_id").
@@ -189,8 +190,8 @@ func (s *Store) AccessForUser(ctx context.Context, userID uint) (map[uint]UserCl
 			Namespaces: g.Namespaces,
 		}
 		// A group grant is also a team identity on *this* cluster, and only on
-		// this one: the name rides on the grant it came from, so a group that
-		// holds no grant here is never carried to it.
+		// this one: the Kubernetes name rides on the grant it came from, so a
+		// group that holds no grant here is never carried to it.
 		if g.GroupName != "" {
 			candidate.TeamGroups = []string{g.GroupName}
 		}
@@ -210,19 +211,20 @@ type inheritedGrant struct {
 	GroupName string `gorm:"column:group_name"`
 }
 
-// TeamGroupsForCluster returns the names of the groups holding a grant on a
-// cluster that can be asserted as team groups, sorted. It is what the agent
+// TeamGroupsForCluster returns the Kubernetes names of the groups holding a
+// grant on a cluster that can be asserted as team groups, sorted. It is what the agent
 // package for that cluster lists, and what an administrator's "the agent is
-// re-applied" confirms. A group whose name is not a valid team group name is
-// left out: it is never asserted, so the agent has no reason to be allowed it.
+// re-applied" confirms. A group whose Kubernetes name is not valid is left out:
+// it is never asserted, so the agent has no reason to be allowed it.
 func (s *Store) TeamGroupsForCluster(ctx context.Context, clusterID uint) ([]string, error) {
 	names := []string{}
 	err := s.gdb.WithContext(ctx).Model(&Group{}).
 		Where("id IN (?)", s.gdb.Model(&GroupClusterAccess{}).
 			Select("group_id").
 			Where("cluster_id = ?", clusterID)).
-		Order("name asc").
-		Pluck("name", &names).Error
+		Where("k8s_name <> ''").
+		Order("k8s_name asc").
+		Pluck("k8s_name", &names).Error
 	if err != nil {
 		return nil, fmt.Errorf("team groups for cluster: %w", err)
 	}
@@ -238,16 +240,24 @@ func (s *Store) TeamGroupsForCluster(ctx context.Context, clusterID uint) ([]str
 // ConfirmAgentTeamGroups records the team group names an administrator
 // confirmed the cluster's applied agent package allows.
 func (s *Store) ConfirmAgentTeamGroups(ctx context.Context, clusterID uint, names []string) error {
-	res := s.gdb.WithContext(ctx).Model(&Cluster{}).
-		Where("id = ?", clusterID).
-		Update("agent_team_groups", JoinNamespaces(names))
-	if res.Error != nil {
-		return fmt.Errorf("confirm agent team groups: %w", res.Error)
-	}
-	if res.RowsAffected == 0 {
-		return ErrNotFound
-	}
-	return nil
+	// Under the same row lock a withdrawal takes (forgetAgentTeamGroup), so the
+	// two are applied one after the other and neither is lost to the other.
+	return s.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var cluster Cluster
+		err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+			Select("id").First(&cluster, clusterID).Error
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("confirm agent team groups: %w", err)
+		}
+		if err := tx.Model(&Cluster{}).Where("id = ?", clusterID).
+			Update("agent_team_groups", JoinNamespaces(names)).Error; err != nil {
+			return fmt.Errorf("confirm agent team groups: %w", err)
+		}
+		return nil
+	})
 }
 
 // ClusterByID loads a single cluster.
