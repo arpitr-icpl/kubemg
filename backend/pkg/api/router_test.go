@@ -211,7 +211,7 @@ func (f *fakeStore) addRecordingViewer(username, password string) *db.User {
 }
 
 func (f *fakeStore) addGroup(name string) *db.Group {
-	group := &db.Group{ID: f.nextID, Name: name, CreatedAt: time.Now()}
+	group := &db.Group{ID: f.nextID, Name: name, K8sName: db.TeamGroupSlug(name), CreatedAt: time.Now()}
 	f.nextID++
 	f.groups[group.ID] = group
 	return group
@@ -328,7 +328,7 @@ func (f *fakeStore) AccessForUser(_ context.Context, userID uint) (map[uint]db.U
 			// The group's name rides on the grant it came from, as the store
 			// resolves it.
 			if group, ok := f.groups[groupID]; ok {
-				candidate.TeamGroups = []string{group.Name}
+				candidate.TeamGroups = []string{group.K8sName}
 			}
 			if existing, ok := out[clusterID]; ok {
 				out[clusterID] = db.MergeAccess(existing, candidate)
@@ -351,8 +351,8 @@ func (f *fakeStore) TeamGroupsForCluster(_ context.Context, clusterID uint) ([]s
 		if _, ok := grants[clusterID]; !ok {
 			continue
 		}
-		if group, ok := f.groups[groupID]; ok && db.ValidTeamGroupName(group.Name) {
-			out = append(out, group.Name)
+		if group, ok := f.groups[groupID]; ok && db.ValidTeamGroupName(group.K8sName) {
+			out = append(out, group.K8sName)
 		}
 	}
 	slices.Sort(out)
@@ -368,11 +368,15 @@ func (f *fakeStore) ConfirmAgentTeamGroups(_ context.Context, clusterID uint, na
 	return nil
 }
 
-func (f *fakeStore) ForgetAgentTeamGroup(_ context.Context, clusterID uint, name string) error {
-	if cluster, ok := f.clusters[clusterID]; ok {
-		cluster.AgentTeamGroups = db.WithoutTeamGroup(cluster.AgentTeamGroups, name)
+func (f *fakeStore) ForgetAgentTeamGroup(_ context.Context, clusterID uint, name string) (bool, error) {
+	cluster, ok := f.clusters[clusterID]
+	if !ok {
+		return false, nil
 	}
-	return nil
+	kept := db.WithoutTeamGroup(cluster.AgentTeamGroups, name)
+	changed := kept != cluster.AgentTeamGroups
+	cluster.AgentTeamGroups = kept
+	return changed, nil
 }
 
 func (f *fakeStore) Clusters(_ context.Context) ([]db.Cluster, error) {
@@ -636,7 +640,7 @@ func (f *fakeStore) GroupByID(_ context.Context, id uint) (*db.Group, error) {
 
 func (f *fakeStore) CreateGroup(_ context.Context, group *db.Group) error {
 	for _, existing := range f.groups {
-		if existing.Name == group.Name {
+		if existing.Name == group.Name || (group.K8sName != "" && existing.K8sName == group.K8sName) {
 			return db.ErrConflict
 		}
 	}
@@ -657,7 +661,7 @@ func (f *fakeStore) DeleteGroup(_ context.Context, id uint) error {
 	// granted, with the grants.
 	for clusterID := range f.groupAccess[id] {
 		if cluster, ok := f.clusters[clusterID]; ok {
-			cluster.AgentTeamGroups = db.WithoutTeamGroup(cluster.AgentTeamGroups, group.Name)
+			cluster.AgentTeamGroups = db.WithoutTeamGroup(cluster.AgentTeamGroups, group.K8sName)
 		}
 	}
 	delete(f.groups, id)
@@ -737,7 +741,7 @@ func (f *fakeStore) RevokeGroupAccess(_ context.Context, groupID, clusterID uint
 	delete(f.groupAccess[groupID], clusterID)
 	if group, ok := f.groups[groupID]; ok {
 		if cluster, ok := f.clusters[clusterID]; ok {
-			cluster.AgentTeamGroups = db.WithoutTeamGroup(cluster.AgentTeamGroups, group.Name)
+			cluster.AgentTeamGroups = db.WithoutTeamGroup(cluster.AgentTeamGroups, group.K8sName)
 		}
 	}
 	return nil

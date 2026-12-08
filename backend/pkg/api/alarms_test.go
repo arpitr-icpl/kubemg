@@ -370,6 +370,20 @@ func TestAlarmRuleCanNameTheTeamGroupConfirmation(t *testing.T) {
 		!strings.Contains(message, "prod-eu") {
 		t.Fatalf("unexpected team group alarm message: %q", message)
 	}
+
+	// A withdrawal is KubeMG's own act: no person is named as having done it.
+	withdrawn := auditMessage(bastion.Event{
+		Verb:    bastion.VerbAgentTeamGroups,
+		Cluster: "prod-eu",
+		Name:    "kubemg:g:payments",
+		Method:  http.MethodDelete,
+		Path:    "/api/v1/clusters/3/agent-team-groups",
+		Status:  http.StatusForbidden,
+	}, false)
+	if !strings.Contains(withdrawn, "KubeMG withdrew the confirmation") || strings.Contains(withdrawn, "confirmed the team groups") ||
+		!strings.Contains(withdrawn, "kubemg:g:payments") || !strings.Contains(withdrawn, "prod-eu") {
+		t.Fatalf("unexpected withdrawal alarm message: %q", withdrawn)
+	}
 }
 
 func TestTestingAChannelWithoutADispatcherSaysSo(t *testing.T) {

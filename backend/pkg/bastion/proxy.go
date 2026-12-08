@@ -115,7 +115,7 @@ type ProxyStore interface {
 	// ForgetAgentTeamGroup withdraws a team group's confirmation on a cluster,
 	// for the one case where the cluster shows the confirmation was wrong. See
 	// withdrawStaleGroup.
-	ForgetAgentTeamGroup(ctx context.Context, clusterID uint, name string) error
+	ForgetAgentTeamGroup(ctx context.Context, clusterID uint, name string) (bool, error)
 }
 
 // Proxy replays a client's Kubernetes API calls down a cluster's agent tunnel
@@ -423,24 +423,42 @@ func (p *Proxy) Handle(c *gin.Context) {
 		if resp.Status != http.StatusForbidden || decodeBody(resp, maxDecodedBody) != nil {
 			break
 		}
-		message, stale := staleAgentRefusal(resp.Status, statusMessage(resp.Body), event.ImpersonatedGroups)
+		group, stale := refusedTeamGroup(resp.Status, resp.Body, event.ImpersonatedGroups)
 		if !stale {
 			break
 		}
-		// The cluster refused before it looked at the request, so nothing ran and
-		// the same call can go again. Withdraw the group it named and ask again
-		// without it, so the caller gets the base role instead of a lockout.
-		if withdrawn < len(event.ImpersonatedGroups) {
-			if next, ok := p.withdrawStaleGroup(c.Request.Context(), user, cluster, resp.Status, statusMessage(resp.Body), event.ImpersonatedGroups); ok {
-				cluster = next
-				header = forwardHeaders(c.Request.Header, user, cluster, grant)
-				event.ImpersonatedGroups = ImpersonationGroups(grant, cluster)
-				event.WithheldTeamGroups = WithheldTeamGroups(grant, cluster)
-				continue
-			}
+		// A path that relays an upstream body can carry a refusal that is not the
+		// API server's, so it never moves the confirmation: the caller is told why
+		// and the team stays confirmed.
+		if relaysUpstream(path, parsed) {
+			p.failStaleAgent(c, &event, staleExplanation(group))
+			return
 		}
-		p.failStaleAgent(c, &event, message)
-		return
+		next, ok := p.withdrawStaleGroup(c.Request.Context(), cluster, group, resp.Status)
+		if !ok {
+			p.failStaleAgent(c, &event, staleExplanation(group))
+			return
+		}
+		// Only a read is asked for again. The refusal came before the API server
+		// looked at the request, but a write the caller can simply send again is
+		// theirs to repeat, not ours.
+		if !replayable(c.Request.Method) || withdrawn >= len(event.ImpersonatedGroups) {
+			p.failStaleAgent(c, &event, staleWithdrawnMessage(group))
+			return
+		}
+		// The refused attempt is a record of its own, carrying the team group it
+		// asserted; the retry is another call and pays for itself.
+		p.recordRefusedAttempt(c.Request.Context(), event, resp.Status, group)
+		cluster = next
+		header = forwardHeaders(c.Request.Header, user, cluster, grant)
+		event.ImpersonatedGroups = ImpersonationGroups(grant, cluster)
+		event.WithheldTeamGroups = WithheldTeamGroups(grant, cluster)
+		if err := p.limiter.Wait(c.Request.Context(), user.ID, user.Username, cluster.ID, cluster.Name); err != nil {
+			p.failThrottled(c, &event, err)
+			return
+		}
+		started = time.Now()
+		event.At = started.UTC()
 	}
 
 	// The body is already whole here; ObjectName reads a create's name off it
@@ -604,22 +622,40 @@ func (p *Proxy) CallWithHeader(
 			record(http.StatusBadGateway, err)
 			return nil, &CallError{Status: http.StatusBadGateway, Message: err.Error()}
 		}
-		message, stale := staleAgentRefusal(resp.Status, statusMessage(resp.Body), event.ImpersonatedGroups)
+		group, stale := refusedTeamGroup(resp.Status, resp.Body, event.ImpersonatedGroups)
 		if !stale {
 			break
 		}
-		// Withdraw the group the cluster named and ask again without it; see Handle.
-		if withdrawn < len(event.ImpersonatedGroups) {
-			if next, ok := p.withdrawStaleGroup(ctx, user, cluster, resp.Status, statusMessage(resp.Body), event.ImpersonatedGroups); ok {
-				cluster = next
-				header["Impersonate-Group"] = ImpersonationGroups(grant, cluster)
-				event.ImpersonatedGroups = ImpersonationGroups(grant, cluster)
-				event.WithheldTeamGroups = WithheldTeamGroups(grant, cluster)
-				continue
-			}
+		// See Handle: only the API server's own structured refusal, never one from
+		// a path that relays an upstream body, and only a read is asked for again.
+		message := staleExplanation(group)
+		if relaysUpstream(path, parsed) {
+			record(resp.Status, errors.New(message))
+			return nil, &CallError{Status: resp.Status, Message: message}
 		}
-		record(resp.Status, errors.New(message))
-		return nil, &CallError{Status: resp.Status, Message: message}
+		next, ok := p.withdrawStaleGroup(ctx, cluster, group, resp.Status)
+		if !ok {
+			record(resp.Status, errors.New(message))
+			return nil, &CallError{Status: resp.Status, Message: message}
+		}
+		if !replayable(method) || withdrawn >= len(event.ImpersonatedGroups) {
+			message = staleWithdrawnMessage(group)
+			record(resp.Status, errors.New(message))
+			return nil, &CallError{Status: resp.Status, Message: message}
+		}
+		p.recordRefusedAttempt(ctx, event, resp.Status, group)
+		cluster = next
+		header["Impersonate-Group"] = ImpersonationGroups(grant, cluster)
+		event.ImpersonatedGroups = ImpersonationGroups(grant, cluster)
+		event.WithheldTeamGroups = WithheldTeamGroups(grant, cluster)
+		if err := p.limiter.Wait(ctx, user.ID, user.Username, cluster.ID, cluster.Name); err != nil {
+			callErr := throttledCallError(err)
+			event.RefusedBy = RefusedByKubeMG
+			record(callErr.Status, errors.New(callErr.Message))
+			return nil, callErr
+		}
+		started = time.Now()
+		event.At = started.UTC()
 	}
 
 	// The diff is attached only once the round trip is known to have
@@ -1029,29 +1065,47 @@ func WithheldTeamGroups(grant db.UserClusterAccess, cluster *db.Cluster) []strin
 	return withheld
 }
 
-// staleAgentRefusal recognises the API server refusing the agent a team group
-// its ClusterRole does not name, and says what to do about it.
+// refusedTeamGroup recognises the API server refusing the agent a team group
+// its ClusterRole does not name, and says which group.
 //
 // It is the one way a team group still breaks a call: an administrator
 // confirmed the re-apply, so KubeMG asserts the group, but the package applied
 // on the cluster does not carry it. The API server then refuses the whole
-// impersonation — base role included — in words about a ServiceAccount the
-// caller has never heard of. The refusal stays the cluster's; only its reason is
-// put in terms of the step that fixes it.
-func staleAgentRefusal(status int, message string, asserted []string) (string, bool) {
-	group, ok := staleGroup(status, message, asserted)
-	if !ok {
+// impersonation, base role included, before it looks at the request.
+//
+// What is trusted is the structure, never the words: a Status whose reason is
+// Forbidden and whose details name the resource `groups` and one of the groups
+// this call asserted. A message is free text that a pod or a webhook can write
+// to say anything; the details of a Status are the server's own account of what
+// it refused.
+func refusedTeamGroup(status int, body []byte, asserted []string) (string, bool) {
+	if status != http.StatusForbidden {
 		return "", false
 	}
-	return "the cluster refused this call because its agent may not assert the team group " + group +
-		": the re-apply was confirmed, but the agent package applied on the cluster does not name the group. " +
-		"Re-apply the package from the cluster's Agent install sheet", true
+	var refusal struct {
+		Kind    string `json:"kind"`
+		Reason  string `json:"reason"`
+		Details struct {
+			Kind string `json:"kind"`
+			Name string `json:"name"`
+		} `json:"details"`
+	}
+	if json.Unmarshal(body, &refusal) != nil ||
+		refusal.Kind != "Status" || refusal.Reason != "Forbidden" || refusal.Details.Kind != "groups" {
+		return "", false
+	}
+	for _, group := range asserted {
+		if strings.HasPrefix(group, TeamGroupPrefix) && group == refusal.Details.Name {
+			return group, true
+		}
+	}
+	return "", false
 }
 
-// staleGroup is the group a refusal staleAgentRefusal recognises is about. The
-// API server names one group per refusal, the first it finds the agent may not
-// assert.
-func staleGroup(status int, message string, asserted []string) (string, bool) {
+// namedTeamGroup is refusedTeamGroup for a refusal that arrives as text: the
+// upgrade handshake hands over the message, not the Status. It is only ever used
+// to explain a refusal, never to act on one.
+func namedTeamGroup(status int, message string, asserted []string) (string, bool) {
 	if status != http.StatusForbidden || !strings.Contains(message, `cannot impersonate resource "groups"`) {
 		return "", false
 	}
@@ -1063,65 +1117,90 @@ func staleGroup(status int, message string, asserted []string) (string, bool) {
 	return "", false
 }
 
+// relaysUpstream reports whether a path may carry a body that is not the API
+// server's own: any subresource (pods/proxy and services/proxy relay a pod's
+// answer, exec and attach a container's) and the legacy /proxy form. On such a
+// path a refusal that looks like the API server's proves nothing.
+func relaysUpstream(path string, parsed APIPath) bool {
+	if parsed.Subresource != "" {
+		return true
+	}
+	bare, _, _ := strings.Cut(path, "?")
+	return slices.Contains(strings.Split(bare, "/"), "proxy")
+}
+
+// replayable reports whether a call may be sent again without asking anybody:
+// a read has no effect to repeat.
+func replayable(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead
+}
+
+// staleExplanation is what a caller reads when the cluster refused a team group
+// its agent may not assert, in terms of the step that fixes it.
+func staleExplanation(group string) string {
+	return "the cluster refused this call because its agent may not assert the team group " + group +
+		": the re-apply was confirmed, but the agent package applied on the cluster does not name the group. " +
+		"Re-apply the package from the cluster's Agent install sheet"
+}
+
+// staleWithdrawnMessage is what a caller reads when the confirmation was also
+// withdrawn but the call cannot be sent again on their behalf: the next attempt
+// is made without the group.
+func staleWithdrawnMessage(group string) string {
+	return "the cluster refused this call because its agent may not assert the team group " + group +
+		": the agent package applied on the cluster does not name it. KubeMG has withdrawn the confirmation, " +
+		"so the team is waiting again and this call will work with the base role if you send it again. " +
+		"Re-apply the package from the cluster's Agent install sheet and confirm it to restore the team's access"
+}
+
 // withdrawStaleGroup is what happens when the cluster shows a confirmation was
 // wrong. The API server refuses an impersonation whose group the agent may not
 // assert before it looks at anything else, so one stale group would otherwise
 // take the cluster away from every member of every confirmed team, base role
 // included, until somebody re-applies the package. Instead the confirmation is
 // withdrawn, which is the visible state a group is in before anyone confirms:
-// the team is withheld, the base role is asserted, and the call can go again.
+// the team is withheld and the base role is asserted.
 //
-// It answers the cluster as it now stands, for the caller to retry with. It
-// answers false, and changes nothing the caller can see, if the group cannot be
-// withdrawn, in which case the explained refusal is the answer. The withdrawal
-// is recorded on its own audit row, because it changes which identities the
-// cluster is told about, like the confirmation it undoes.
-func (p *Proxy) withdrawStaleGroup(ctx context.Context, user *db.User, cluster *db.Cluster, status int, message string, asserted []string) (*db.Cluster, bool) {
-	group, ok := staleGroup(status, message, asserted)
-	if !ok {
+// It answers the cluster as it now stands. It answers false, and changes
+// nothing, if the group cannot be withdrawn. The withdrawal is recorded on its
+// own audit row, because it changes which identities the cluster is told about,
+// like the confirmation it undoes.
+func (p *Proxy) withdrawStaleGroup(ctx context.Context, cluster *db.Cluster, group string, status int) (*db.Cluster, bool) {
+	name := strings.TrimPrefix(group, TeamGroupPrefix)
+	forgotten, err := p.store.ForgetAgentTeamGroup(ctx, cluster.ID, name)
+	if err != nil {
 		return nil, false
 	}
-	who := Event{UserID: user.ID, Username: user.Username, ClusterID: cluster.ID, Cluster: cluster.Name}
-	if !p.forgetStaleGroup(ctx, who, group, status) {
-		return nil, false
+	if forgotten {
+		// KubeMG's own act, not the caller's: nobody asked for it, so the row has
+		// no user, and the caller's request is on the row of its own attempt.
+		p.auditor.Record(ctx, Event{
+			At:        time.Now().UTC(),
+			ClusterID: cluster.ID,
+			Cluster:   cluster.Name,
+			Verb:      VerbAgentTeamGroups,
+			Method:    http.MethodDelete,
+			Path:      "/api/v1/clusters/" + strconv.FormatUint(uint64(cluster.ID), 10) + "/agent-team-groups",
+			Resource:  "agent",
+			Name:      group,
+			Status:    status,
+			Error: "withdrawn: the cluster's API server refused the agent the group " + group +
+				", so its confirmation was dropped and the team is waiting again until the package is re-applied and confirmed",
+		})
 	}
 	next := *cluster
-	next.AgentTeamGroups = db.WithoutTeamGroup(cluster.AgentTeamGroups, strings.TrimPrefix(group, TeamGroupPrefix))
+	next.AgentTeamGroups = db.WithoutTeamGroup(cluster.AgentTeamGroups, name)
 	return &next, true
 }
 
-// forgetStaleGroup withdraws one team group's confirmation and records it. who
-// carries the caller and the cluster, which is all the stream path has to hand.
-func (p *Proxy) forgetStaleGroup(ctx context.Context, who Event, group string, status int) bool {
-	if err := p.store.ForgetAgentTeamGroup(ctx, who.ClusterID, strings.TrimPrefix(group, TeamGroupPrefix)); err != nil {
-		return false
-	}
-	p.auditor.Record(ctx, Event{
-		At:        time.Now().UTC(),
-		UserID:    who.UserID,
-		Username:  who.Username,
-		ClusterID: who.ClusterID,
-		Cluster:   who.Cluster,
-		Verb:      VerbAgentTeamGroups,
-		Method:    http.MethodDelete,
-		Path:      "/api/v1/clusters/" + strconv.FormatUint(uint64(who.ClusterID), 10) + "/agent-team-groups",
-		Resource:  "agent",
-		Name:      group,
-		Status:    status,
-		Error: "withdrawn: the cluster's agent may not assert " + group +
-			", so its confirmation was dropped and the team is waiting again until the package is re-applied and confirmed",
-	})
-	return true
-}
-
-// staleWithdrawnMessage is what a stream's caller reads when the confirmation
-// was withdrawn but the stream cannot be asked for again on their behalf: the
-// next attempt is made without the group.
-func staleWithdrawnMessage(group string) string {
-	return "the cluster refused this call because its agent may not assert the team group " + group +
-		": the agent package applied on the cluster does not name it. KubeMG has withdrawn the confirmation, " +
-		"so the team is waiting again and this call will work with the base role if you try it again. " +
-		"Re-apply the package from the cluster's Agent install sheet and confirm it to restore the team's access"
+// recordRefusedAttempt writes the audit row of a call the cluster refused for a
+// team group and that is about to be asked for again, so the row that carried
+// the group exists whatever the second attempt does.
+func (p *Proxy) recordRefusedAttempt(ctx context.Context, event Event, status int, group string) {
+	event.Status = status
+	event.Duration = time.Since(event.At)
+	event.Error = "the cluster refused the team group " + group + "; the confirmation was withdrawn and the call asked again without it"
+	p.auditor.Record(ctx, event)
 }
 
 // statusMessage reads the message out of a Kubernetes Status body, which is

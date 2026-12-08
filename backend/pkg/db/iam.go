@@ -239,7 +239,7 @@ func (s *Store) CreateGroup(ctx context.Context, group *Group) error {
 func (s *Store) DeleteGroup(ctx context.Context, id uint) error {
 	return s.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var group Group
-		if err := tx.Select("id", "name").First(&group, id).Error; err != nil {
+		if err := tx.Select("id", "k8s_name").First(&group, id).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return ErrNotFound
 			}
@@ -251,7 +251,7 @@ func (s *Store) DeleteGroup(ctx context.Context, id uint) error {
 			return fmt.Errorf("group cluster access: %w", err)
 		}
 		for _, clusterID := range clusterIDs {
-			if err := forgetAgentTeamGroup(tx, clusterID, group.Name); err != nil {
+			if _, err := forgetAgentTeamGroup(tx, clusterID, group.K8sName); err != nil {
 				return err
 			}
 		}
@@ -394,13 +394,14 @@ func (s *Store) RevokeGroupAccess(ctx context.Context, groupID, clusterID uint) 
 			return ErrNotFound
 		}
 		var group Group
-		if err := tx.Select("id", "name").First(&group, groupID).Error; err != nil {
+		if err := tx.Select("id", "k8s_name").First(&group, groupID).Error; err != nil {
 			if errors.Is(err, gorm.ErrRecordNotFound) {
 				return nil
 			}
 			return fmt.Errorf("load group: %w", err)
 		}
-		return forgetAgentTeamGroup(tx, clusterID, group.Name)
+		_, err := forgetAgentTeamGroup(tx, clusterID, group.K8sName)
+		return err
 	})
 }
 
@@ -408,31 +409,43 @@ func (s *Store) RevokeGroupAccess(ctx context.Context, groupID, clusterID uint) 
 // cluster. The proxy calls it when the cluster itself shows the confirmation was
 // wrong: its agent refused to assert the group, so the package applied there
 // does not name it. The group then waits again until an administrator confirms
-// a re-apply. A group that was not confirmed is left alone, and so is a cluster
-// that no longer exists.
-func (s *Store) ForgetAgentTeamGroup(ctx context.Context, clusterID uint, name string) error {
-	return forgetAgentTeamGroup(s.gdb.WithContext(ctx), clusterID, name)
+// a re-apply. It reports whether it changed anything: a group that was not
+// confirmed is left alone, and so is a cluster that no longer exists.
+func (s *Store) ForgetAgentTeamGroup(ctx context.Context, clusterID uint, name string) (bool, error) {
+	changed := false
+	err := s.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var err error
+		changed, err = forgetAgentTeamGroup(tx, clusterID, name)
+		return err
+	})
+	return changed, err
 }
 
 // forgetAgentTeamGroup drops a group from a cluster's confirmed team groups.
-func forgetAgentTeamGroup(tx *gorm.DB, clusterID uint, name string) error {
+//
+// The list is read and written back under a lock on the cluster's row, as
+// ConfirmAgentTeamGroups does, so two writers cannot each start from the same
+// list and one undo the other: a confirmation that lands between the read and
+// the write would otherwise be dropped, and a withdrawal resurrected.
+func forgetAgentTeamGroup(tx *gorm.DB, clusterID uint, name string) (bool, error) {
 	var cluster Cluster
-	err := tx.Select("id", "agent_team_groups").First(&cluster, clusterID).Error
+	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Select("id", "agent_team_groups").First(&cluster, clusterID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil
+		return false, nil
 	}
 	if err != nil {
-		return fmt.Errorf("load cluster team groups: %w", err)
+		return false, fmt.Errorf("load cluster team groups: %w", err)
 	}
 	kept := WithoutTeamGroup(cluster.AgentTeamGroups, name)
 	if kept == cluster.AgentTeamGroups {
-		return nil
+		return false, nil
 	}
 	if err := tx.Model(&Cluster{}).Where("id = ?", clusterID).
 		Update("agent_team_groups", kept).Error; err != nil {
-		return fmt.Errorf("forget agent team group: %w", err)
+		return false, fmt.Errorf("forget agent team group: %w", err)
 	}
-	return nil
+	return true, nil
 }
 
 // Clusters returns every registered cluster, for admin views that must show the

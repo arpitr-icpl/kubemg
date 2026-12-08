@@ -859,8 +859,12 @@ export async function fetchGroups(): Promise<Group[]> {
   return data.groups ?? []
 }
 
-export async function createGroup(name: string, description: string): Promise<Group> {
-  const { data } = await http.post<Group>('/groups', { name, description })
+export async function createGroup(
+  name: string,
+  description: string,
+  k8sName?: string,
+): Promise<Group> {
+  const { data } = await http.post<Group>('/groups', { name, description, k8s_name: k8sName })
   return data
 }
 

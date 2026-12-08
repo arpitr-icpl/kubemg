@@ -269,9 +269,11 @@ export interface Group {
   description?: string
   member_ids: number[]
   created_at: string
+  /** The name clusters know the group by. Chosen at creation and never changed,
+      because Role bindings on the clusters are bound to it. */
+  k8s_name: string
   /** The Kubernetes group this group is asserted as on the agent clusters it
-      is granted (kubemg:g:<name>), or empty for a name created before team
-      groups that can never be asserted. */
+      is granted (kubemg:g:<k8s_name>), or empty before it has a name. */
   team_group: string
 }
 

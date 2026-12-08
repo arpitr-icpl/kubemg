@@ -266,11 +266,19 @@ func (u User) IsSuperAdmin() bool { return u.SystemRole == SystemRoleSuperAdmin 
 
 // Group is a local collection of users that cluster access can be granted to.
 type Group struct {
-	ID          uint      `gorm:"primaryKey" json:"id"`
-	Name        string    `gorm:"size:120;uniqueIndex;not null" json:"name"`
-	Description string    `gorm:"type:text" json:"description,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID          uint   `gorm:"primaryKey" json:"id"`
+	Name        string `gorm:"size:120;uniqueIndex;not null" json:"name"`
+	Description string `gorm:"type:text" json:"description,omitempty"`
+	// K8sName is the name the group has on a cluster, as the Kubernetes group
+	// `kubemg:g:<K8sName>`; Name is what the console shows and stays free text.
+	//
+	// It is the one name that reaches a cluster, so RoleBindings there are bound
+	// to it, and it is never changed: a rename would quietly detach them. Empty
+	// only on a row Migrate has not reached yet. Unique among the groups that
+	// have one.
+	K8sName   string    `gorm:"column:k8s_name;size:63;not null;default:'';uniqueIndex:idx_groups_k8s_name,where:k8s_name <> ''" json:"k8s_name"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // UserGroup maps a user into a local group.
@@ -629,6 +637,29 @@ func IsNamespaceName(name string) bool {
 		}
 	}
 	return true
+}
+
+// TeamGroupSlug proposes a group's Kubernetes name from its display name:
+// lowercase, every run of other characters one '-', trimmed, cut to a label. It
+// may come back empty or unfit when the display name has nothing to keep; the
+// caller checks ValidTeamGroupName, and an administrator picks the name then.
+func TeamGroupSlug(display string) string {
+	var b strings.Builder
+	dash := false
+	for _, r := range strings.ToLower(display) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			dash = false
+		} else if !dash && b.Len() > 0 {
+			b.WriteByte('-')
+			dash = true
+		}
+	}
+	slug := strings.TrimRight(b.String(), "-")
+	if len(slug) > 63 {
+		slug = strings.TrimRight(slug[:63], "-")
+	}
+	return slug
 }
 
 // ValidTeamGroupName reports whether a group name can be asserted to a cluster

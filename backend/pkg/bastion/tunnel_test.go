@@ -65,16 +65,20 @@ func (s *tunnelStore) ClusterByID(_ context.Context, id uint) (*db.Cluster, erro
 	return nil, db.ErrNotFound
 }
 
-func (s *tunnelStore) ForgetAgentTeamGroup(_ context.Context, clusterID uint, name string) error {
+func (s *tunnelStore) ForgetAgentTeamGroup(_ context.Context, clusterID uint, name string) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.forgetErr != nil {
-		return s.forgetErr
+		return false, s.forgetErr
 	}
-	if cluster, ok := s.clusters[clusterID]; ok {
-		cluster.AgentTeamGroups = db.WithoutTeamGroup(cluster.AgentTeamGroups, name)
+	cluster, ok := s.clusters[clusterID]
+	if !ok {
+		return false, nil
 	}
-	return nil
+	kept := db.WithoutTeamGroup(cluster.AgentTeamGroups, name)
+	changed := kept != cluster.AgentTeamGroups
+	cluster.AgentTeamGroups = kept
+	return changed, nil
 }
 
 func (s *tunnelStore) UserByID(_ context.Context, id uint) (*db.User, error) {
