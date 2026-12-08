@@ -36,8 +36,9 @@ func apiServing(t *testing.T, body []byte) *Client {
 	return apiServingWithLimit(t, body, 0)
 }
 
-// apiServingWithLimit is apiServing for an agent whose response cap is set; zero
-// is the default.
+// apiServingWithLimit is apiServing for an agent whose bastion announced a
+// ceiling of limit bytes in its welcome; zero is none, the default. The agent's
+// own cap is left at its highest, so the announcement alone decides.
 func apiServingWithLimit(t *testing.T, body []byte, limit int) *Client {
 	t.Helper()
 
@@ -51,7 +52,11 @@ func apiServingWithLimit(t *testing.T, body []byte, limit int) *Client {
 	if err := os.WriteFile(tokenPath, []byte("sa-token"), 0o600); err != nil {
 		t.Fatalf("write token: %v", err)
 	}
-	kubeClient, err := kube.New(kube.Options{APIURL: server.URL, InsecureSkipVerify: true, TokenPath: tokenPath, MaxResponseBody: limit})
+	own := 0
+	if limit > 0 {
+		own = kube.MaxResponseLimit
+	}
+	kubeClient, err := kube.New(kube.Options{APIURL: server.URL, InsecureSkipVerify: true, TokenPath: tokenPath, MaxResponseBody: own})
 	if err != nil {
 		t.Fatalf("build kube client: %v", err)
 	}
@@ -59,6 +64,8 @@ func apiServingWithLimit(t *testing.T, body []byte, limit int) *Client {
 	if err != nil {
 		t.Fatalf("build tunnel client: %v", err)
 	}
+	// What connect does with the welcome.
+	client.limit.Store(int64(kube.EffectiveLimit(kubeClient.ResponseLimit(), limit)))
 	return client
 }
 
@@ -165,8 +172,17 @@ func TestABodyPastTheCapEndsInAnError(t *testing.T) {
 	if final.Error != kube.TooLargeMessage(kube.MaxResponseBody) {
 		t.Fatalf("final error = %q, want the size cap's", final.Error)
 	}
-	if !strings.Contains(final.Error, "KUBEMG_MAX_RESPONSE_BYTES") {
+	if !strings.Contains(final.Error, "KUBEMG_TUNNEL_MAX_RESPONSE_BYTES") {
 		t.Fatalf("the refusal must name the setting that raises the cap: %q", final.Error)
+	}
+}
+
+// An agent that kept its own cap at the default stays at it however high the
+// bastion's ceiling is: the agent's setting can only lower what the server
+// announces.
+func TestTheAgentsOwnCapLowersTheAnnouncedCeiling(t *testing.T) {
+	if got := kube.EffectiveLimit(kube.MaxResponseBody, 32<<20); got != kube.MaxResponseBody {
+		t.Fatalf("own cap 8 MiB under a 32 MiB ceiling = %d, want 8 MiB", got)
 	}
 }
 

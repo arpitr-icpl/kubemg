@@ -54,9 +54,8 @@ func TestReadBodyEnforcesTheCap(t *testing.T) {
 
 func TestParseResponseLimit(t *testing.T) {
 	for raw, want := range map[string]int{
-		"":                    MaxResponseBody,
-		"  ":                  MaxResponseBody,
-		"1048576":             1 << 20,
+		"":                    MaxResponseLimit,
+		"  ":                  MaxResponseLimit,
 		"33554432":            32 << 20,
 		" 67108864 ":          64 << 20,
 		strconv.Itoa(8 << 20): 8 << 20,
@@ -69,7 +68,7 @@ func TestParseResponseLimit(t *testing.T) {
 
 	// Anything else is refused, not rounded or defaulted: a typo must not look
 	// like a setting that does nothing.
-	for _, raw := range []string{"32MiB", "32m", "-1", "0", "1048575", "67108865", "1.5", "abc"} {
+	for _, raw := range []string{"32MiB", "32m", "-1", "0", "1048576", "8388607", "67108865", "1.5", "abc"} {
 		if _, err := ParseResponseLimit(raw); err == nil {
 			t.Errorf("ParseResponseLimit(%q) was accepted", raw)
 		}
@@ -78,7 +77,7 @@ func TestParseResponseLimit(t *testing.T) {
 
 func TestTooLargeMessageNamesTheSetting(t *testing.T) {
 	message := TooLargeMessage(8 << 20)
-	if !strings.Contains(message, "KUBEMG_MAX_RESPONSE_BYTES") || !strings.Contains(message, "8 MiB") {
+	if !strings.Contains(message, "KUBEMG_TUNNEL_MAX_RESPONSE_BYTES") || !strings.Contains(message, "8 MiB") {
 		t.Fatalf("message does not name the setting and the limit: %q", message)
 	}
 }
@@ -87,6 +86,22 @@ func TestNewRefusesACapOutsideTheRange(t *testing.T) {
 	for _, limit := range []int{1, MinResponseLimit - 1, MaxResponseLimit + 1} {
 		if _, err := New(Options{InsecureSkipVerify: true, MaxResponseBody: limit}); err == nil {
 			t.Errorf("a cap of %d was accepted", limit)
+		}
+	}
+}
+
+// The ceiling the server announces and the agent's own cap meet at the lower of
+// the two; a server that announced none leaves the default.
+func TestEffectiveLimitIsTheLowerOfTheTwo(t *testing.T) {
+	for _, tc := range []struct{ own, announced, want int }{
+		{MaxResponseLimit, 0, MaxResponseBody},
+		{MaxResponseLimit, 32 << 20, 32 << 20},
+		{16 << 20, 32 << 20, 16 << 20},
+		{MaxResponseLimit, 16 << 20, 16 << 20},
+		{MaxResponseBody, 32 << 20, MaxResponseBody},
+	} {
+		if got := EffectiveLimit(tc.own, tc.announced); got != tc.want {
+			t.Errorf("EffectiveLimit(%d, %d) = %d, want %d", tc.own, tc.announced, got, tc.want)
 		}
 	}
 }
