@@ -194,7 +194,6 @@ func newTunnel(conn *websocket.Conn, clusterID uint, clusterName string, hello H
 // newTunnelLimited is newTunnel with the one-response ceiling set.
 func newTunnelLimited(conn *websocket.Conn, clusterID uint, clusterName string, hello Hello, limit int) *Tunnel {
 	capabilities := negotiateCapabilities(hello.Capabilities)
-	budget := assemblyBudget
 	t := &Tunnel{
 		ClusterID:         clusterID,
 		ClusterName:       clusterName,
