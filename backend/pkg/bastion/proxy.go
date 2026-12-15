@@ -3,6 +3,7 @@ package bastion
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"slices"
@@ -559,10 +560,15 @@ func (p *Proxy) CallWithHeader(
 	}
 	if resp.Error != "" {
 		record(http.StatusBadGateway, errors.New(resp.Error))
+		tooLarge := responseTooLarge(resp.Error)
+		reason := resp.Error
+		if tooLarge {
+			reason = tooLargeMessage(resp.Error, tunnel.bodyLimit)
+		}
 		return nil, &CallError{
 			Status:   http.StatusBadGateway,
-			Message:  "the in-cluster agent could not reach the API server: " + resp.Error,
-			TooLarge: responseTooLarge(resp.Error),
+			Message:  "the in-cluster agent could not reach the API server: " + reason,
+			TooLarge: tooLarge,
 		}
 	}
 	if err := decodeBody(resp, maxDecodedBody); err != nil {
@@ -762,6 +768,15 @@ const agentResponseTooLarge = "response from the API server is too large to tunn
 // size refusals: the agent's, or this side's joined-parts ceiling.
 func responseTooLarge(agentErr string) bool {
 	return agentErr == agentResponseTooLarge || agentErr == errResponseTooLarge.Error()
+}
+
+// tooLargeMessage is what a caller reads for a size refusal. The agent sends
+// only its fixed text, which the check above compares exactly; the limit and the
+// setting that raises it are added here, where the server knows the ceiling it
+// announced.
+func tooLargeMessage(agentErr string, ceiling int) string {
+	return fmt.Sprintf("%s (limit %d MiB; raise KUBEMG_TUNNEL_MAX_RESPONSE_BYTES on the server, "+
+		"up to 64 MiB, or ask for fewer objects at a time)", agentErr, ceiling>>20)
 }
 
 // resolve identifies the caller and the cluster, and loads the grant that

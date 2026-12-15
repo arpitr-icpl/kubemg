@@ -90,21 +90,17 @@ func ParseResponseLimit(raw string) (int, error) {
 	return int(value), nil
 }
 
-// TooLargeMessage is what a caller reads when a response passes the cap. It
-// names the setting, so the person who sees it knows what to change.
-func TooLargeMessage(limit int) string {
-	return fmt.Sprintf("%s (limit %d MiB; raise KUBEMG_TUNNEL_MAX_RESPONSE_BYTES on the server, "+
-		"or ask for fewer objects at a time)", ErrResponseTooLarge.Error(), limit>>20)
-}
-
 // RequestTimeout bounds one proxied call from request to last body byte. It sits
 // under the bastion's own 60s so the agent's answer — even "timed out" — still
 // arrives while somebody is waiting for it.
 const RequestTimeout = 55 * time.Second
 
-// ErrResponseTooLarge is a response past MaxResponseBody. The server matches its
-// text (bastion agentResponseTooLarge) to let a console list ask for a smaller
-// page, so the wording is part of the wire contract: change both or neither.
+// ErrResponseTooLarge is a response past the agent's limit. The server matches
+// its text exactly (bastion agentResponseTooLarge) to let a console list ask for
+// a smaller page, and a server that is already deployed compares the same way,
+// so the wording is the wire contract: it must not change, and nothing may be
+// appended to it. The server adds the limit and the setting's name where it
+// turns the refusal into what the caller reads.
 var ErrResponseTooLarge = errors.New("response from the API server is too large to tunnel")
 
 // Client talks to the local Kubernetes API server as the agent's own service

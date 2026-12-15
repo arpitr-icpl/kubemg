@@ -75,10 +75,14 @@ func TestParseResponseLimit(t *testing.T) {
 	}
 }
 
-func TestTooLargeMessageNamesTheSetting(t *testing.T) {
-	message := TooLargeMessage(8 << 20)
-	if !strings.Contains(message, "KUBEMG_TUNNEL_MAX_RESPONSE_BYTES") || !strings.Contains(message, "8 MiB") {
-		t.Fatalf("message does not name the setting and the limit: %q", message)
+// The server recognises the refusal by this exact text (bastion
+// agentResponseTooLarge, and every server already deployed), which is what lets
+// a console list ask again for a smaller page. A server pins the same string, in
+// its own module, so a change on either side fails a test on that side.
+func TestTheSizeRefusalIsTheTextOnTheWire(t *testing.T) {
+	const onTheWire = "response from the API server is too large to tunnel"
+	if got := ErrResponseTooLarge.Error(); got != onTheWire {
+		t.Fatalf("ErrResponseTooLarge = %q, want exactly %q", got, onTheWire)
 	}
 }
 

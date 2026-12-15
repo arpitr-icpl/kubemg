@@ -169,11 +169,13 @@ func TestASmallBodyNeedsNoParts(t *testing.T) {
 func TestABodyPastTheCapEndsInAnError(t *testing.T) {
 	_, final := relay(t, kube.MaxResponseBody+1)
 
-	if final.Error != kube.TooLargeMessage(kube.MaxResponseBody) {
+	if final.Error != kube.ErrResponseTooLarge.Error() {
 		t.Fatalf("final error = %q, want the size cap's", final.Error)
 	}
-	if !strings.Contains(final.Error, "KUBEMG_TUNNEL_MAX_RESPONSE_BYTES") {
-		t.Fatalf("the refusal must name the setting that raises the cap: %q", final.Error)
+	// Exactly the text a server compares against; the limit and the setting's name
+	// are added on the server, never here.
+	if final.Error != "response from the API server is too large to tunnel" {
+		t.Fatalf("the refusal on the wire changed: %q", final.Error)
 	}
 }
 
@@ -204,7 +206,7 @@ func TestARaisedCapCarriesABodyTheDefaultRefuses(t *testing.T) {
 	}
 
 	_, final = relayWithLimit(t, 16<<20+1, 16<<20)
-	if final.Error != kube.TooLargeMessage(16<<20) {
+	if final.Error != kube.ErrResponseTooLarge.Error() {
 		t.Fatalf("a body past the raised cap: error = %q", final.Error)
 	}
 }

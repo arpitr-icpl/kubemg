@@ -182,3 +182,40 @@ func TestCallMarksTheAgentsSizeRefusal(t *testing.T) {
 		}
 	}
 }
+
+// The agent sends its refusal as exactly this text, and every server already
+// deployed compares it the same way, so an agent that is upgraded first must
+// still be recognised. The agent module pins the same string on its side.
+func TestTheAgentsSizeRefusalIsMatchedExactly(t *testing.T) {
+	const onTheWire = "response from the API server is too large to tunnel"
+	if agentResponseTooLarge != onTheWire || !responseTooLarge(onTheWire) {
+		t.Fatalf("the agent's refusal %q is not recognised", onTheWire)
+	}
+	if responseTooLarge(onTheWire + " (limit 8 MiB)") {
+		t.Fatal("a refusal with anything appended must not match: only the exact text is the agent's")
+	}
+}
+
+// What the caller reads names the limit in force and the setting that raises it,
+// added here from the ceiling the server announced, with the ceiling raised.
+func TestTheCallersRefusalNamesTheCeilingAndTheSetting(t *testing.T) {
+	h := newHarness(t)
+	h.gateway.responseLimit = 32 << 20
+	cluster := h.addCluster(1, "prod-eu", "kmg_valid")
+	user := h.addUser(10, "alice", db.SystemRoleUser)
+	if _, err := h.dialAgent("kmg_valid", func(Request) Response { return Response{Error: agentResponseTooLarge} }); err != nil {
+		t.Fatalf("dial agent: %v", err)
+	}
+	waitFor(t, func() bool { return h.gateway.Registry().Connected(1) })
+
+	grant := db.UserClusterAccess{UserID: user.ID, ClusterID: cluster.ID, K8sRole: db.K8sRoleView}
+	_, err := h.proxy.Call(context.Background(), user, cluster, grant, http.MethodGet, "/api/v1/secrets", nil, nil)
+	if !IsResponseTooLarge(err) {
+		t.Fatalf("with a raised ceiling the refusal must still be recognised, got %v", err)
+	}
+	for _, want := range []string{agentResponseTooLarge, "32 MiB", "KUBEMG_TUNNEL_MAX_RESPONSE_BYTES"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the caller's message lacks %q: %q", want, err.Error())
+		}
+	}
+}
