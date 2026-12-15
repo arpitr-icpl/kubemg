@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -196,9 +197,29 @@ func TestTheAgentsSizeRefusalIsMatchedExactly(t *testing.T) {
 	}
 }
 
-// What the caller reads names the limit in force and the setting that raises it,
-// added here from the ceiling the server announced, with the ceiling raised.
-func TestTheCallersRefusalNamesTheCeilingAndTheSetting(t *testing.T) {
+// A kubectl or helm caller reads the setting that raises the limit, once, and
+// no number: the server cannot know the agent's. Reached through the proxy route
+// a kubeconfig uses, not the console's Call.
+func TestKubectlRefusalNamesTheSettingAndNoLimit(t *testing.T) {
+	for _, tc := range []struct{ agentErr, want string }{
+		{agentResponseTooLarge, "KUBEMG_TUNNEL_MAX_RESPONSE_BYTES"},
+		{errResponseTooLarge.Error(), "KUBEMG_TUNNEL_MAX_RESPONSE_BYTES"},
+	} {
+		got := kubectlRefusal(tc.agentErr)
+		if strings.Count(got, tc.want) != 1 {
+			t.Errorf("%q names the setting %d times: %q", tc.agentErr, strings.Count(got, tc.want), got)
+		}
+		if strings.Contains(got, " MiB;") || strings.Contains(got, "limit ") {
+			t.Errorf("%q states a limit the server cannot know: %q", tc.agentErr, got)
+		}
+	}
+	if got := kubectlRefusal("dial tcp: refused"); got != "dial tcp: refused" {
+		t.Errorf("an unrelated error was changed: %q", got)
+	}
+}
+
+// The console keeps the plain text: raising the setting does not help its reads.
+func TestConsoleRefusalDoesNotNameTheSetting(t *testing.T) {
 	h := newHarness(t)
 	h.gateway.responseLimit = 32 << 20
 	cluster := h.addCluster(1, "prod-eu", "kmg_valid")
@@ -211,11 +232,37 @@ func TestTheCallersRefusalNamesTheCeilingAndTheSetting(t *testing.T) {
 	grant := db.UserClusterAccess{UserID: user.ID, ClusterID: cluster.ID, K8sRole: db.K8sRoleView}
 	_, err := h.proxy.Call(context.Background(), user, cluster, grant, http.MethodGet, "/api/v1/secrets", nil, nil)
 	if !IsResponseTooLarge(err) {
-		t.Fatalf("with a raised ceiling the refusal must still be recognised, got %v", err)
+		t.Fatalf("the refusal must still be recognised, got %v", err)
 	}
-	for _, want := range []string{agentResponseTooLarge, "32 MiB", "KUBEMG_TUNNEL_MAX_RESPONSE_BYTES"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Errorf("the caller's message lacks %q: %q", want, err.Error())
+	if strings.Contains(err.Error(), "KUBEMG_TUNNEL_MAX_RESPONSE_BYTES") {
+		t.Fatalf("the console's message suggests a setting that cannot help it: %q", err.Error())
+	}
+}
+
+// Through the route a kubeconfig uses, which is where helm list lands: the agent's
+// size refusal reaches the caller with the setting named once, and no limit.
+func TestProxyRouteNamesTheSettingForAKubectlCaller(t *testing.T) {
+	for _, agentErr := range []string{agentResponseTooLarge, errResponseTooLarge.Error()} {
+		h := newHarness(t)
+		h.addCluster(1, "prod-eu", "kmg_valid")
+		admin := h.addUser(10, "admin", db.SystemRoleAdmin)
+		if _, err := h.dialAgent("kmg_valid", func(Request) Response { return Response{Error: agentErr} }); err != nil {
+			t.Fatalf("dial agent: %v", err)
+		}
+		waitFor(t, func() bool { return h.gateway.Registry().Connected(1) })
+
+		resp := h.proxyRequest(http.MethodGet, "/api/v1/clusters/1/proxy/api/v1/secrets", h.token(admin))
+		body, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadGateway {
+			t.Fatalf("status = %d, want 502", resp.StatusCode)
+		}
+		text := string(body)
+		if n := strings.Count(text, "KUBEMG_TUNNEL_MAX_RESPONSE_BYTES"); n != 1 {
+			t.Errorf("%q: the setting is named %d times: %s", agentErr, n, text)
+		}
+		if strings.Contains(text, "limit ") {
+			t.Errorf("%q: the message states a limit: %s", agentErr, text)
 		}
 	}
 }

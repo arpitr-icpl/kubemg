@@ -408,7 +408,8 @@ func (p *Proxy) Handle(c *gin.Context) {
 		return
 	}
 	if resp.Error != "" {
-		p.fail(c, &event, http.StatusBadGateway, "the in-cluster agent could not reach the API server: "+resp.Error)
+		p.fail(c, &event, http.StatusBadGateway,
+			"the in-cluster agent could not reach the API server: "+kubectlRefusal(resp.Error))
 		return
 	}
 
@@ -560,15 +561,13 @@ func (p *Proxy) CallWithHeader(
 	}
 	if resp.Error != "" {
 		record(http.StatusBadGateway, errors.New(resp.Error))
-		tooLarge := responseTooLarge(resp.Error)
-		reason := resp.Error
-		if tooLarge {
-			reason = tooLargeMessage(resp.Error, tunnel.bodyLimit)
-		}
+		// The console keeps the plain text: its reads are held to maxDecodedBody
+		// whatever the ceiling is, so naming the setting would send a person to a
+		// control that cannot help them.
 		return nil, &CallError{
 			Status:   http.StatusBadGateway,
-			Message:  "the in-cluster agent could not reach the API server: " + reason,
-			TooLarge: tooLarge,
+			Message:  "the in-cluster agent could not reach the API server: " + resp.Error,
+			TooLarge: responseTooLarge(resp.Error),
 		}
 	}
 	if err := decodeBody(resp, maxDecodedBody); err != nil {
@@ -770,13 +769,20 @@ func responseTooLarge(agentErr string) bool {
 	return agentErr == agentResponseTooLarge || agentErr == errResponseTooLarge.Error()
 }
 
-// tooLargeMessage is what a caller reads for a size refusal. The agent sends
-// only its fixed text, which the check above compares exactly; the limit and the
-// setting that raises it are added here, where the server knows the ceiling it
-// announced.
-func tooLargeMessage(agentErr string, ceiling int) string {
-	return fmt.Sprintf("%s (limit %d MiB; raise KUBEMG_TUNNEL_MAX_RESPONSE_BYTES on the server, "+
-		"up to 64 MiB, or ask for fewer objects at a time)", agentErr, ceiling>>20)
+// kubectlRefusal is what a kubectl or helm caller reads for an agent error. A
+// size refusal gets the setting that raises it, which is the path that setting
+// exists for: those clients ask for everything in one request. The agent sends
+// only its fixed text (compared exactly above), so the setting is added here.
+// The limit is left out on purpose: the server cannot know the agent's number
+// when it announced none, or when the agent's own cap is lower, and a wrong
+// number is worse than none. The server's own joined-parts refusal already names
+// the setting, so it is left as it is.
+func kubectlRefusal(agentErr string) string {
+	if agentErr != agentResponseTooLarge {
+		return agentErr
+	}
+	return agentErr + " (raise KUBEMG_TUNNEL_MAX_RESPONSE_BYTES on the server, up to 64 MiB, " +
+		"or ask for fewer objects at a time)"
 }
 
 // resolve identifies the caller and the cluster, and loads the grant that
