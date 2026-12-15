@@ -273,12 +273,20 @@ type Group struct {
 	// `kubemg:g:<K8sName>`; Name is what the console shows and stays free text.
 	//
 	// It is the one name that reaches a cluster, so RoleBindings there are bound
-	// to it, and it is never changed: a rename would quietly detach them. Empty
-	// only on a row Migrate has not reached yet. Unique among the groups that
-	// have one.
-	K8sName   string    `gorm:"column:k8s_name;size:63;not null;default:'';uniqueIndex:idx_groups_k8s_name,where:k8s_name <> ''" json:"k8s_name"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	// to it. An administrator may set or change it until it has been confirmed on
+	// any cluster, and not after (K8sNameLocked): a rename would quietly detach
+	// the bindings. Empty for a group Migrate could not name without choosing for
+	// the administrator (a display name with no letters or digits in it, or one
+	// that shares its slug with another group), which is never asserted to a
+	// cluster. Unique among the groups that have one.
+	K8sName string `gorm:"column:k8s_name;size:63;not null;default:'';uniqueIndex:idx_groups_k8s_name,where:k8s_name <> ''" json:"k8s_name"`
+	// K8sNameLocked is a stored fact, set the first time an administrator
+	// confirms the name on a cluster and never cleared. It is not read off the
+	// clusters' current confirmations: a confirmation that is later withdrawn or
+	// cleared leaves RoleBindings behind, which is what the lock protects.
+	K8sNameLocked bool      `gorm:"column:k8s_name_locked;not null;default:false" json:"k8s_name_locked"`
+	CreatedAt     time.Time `json:"created_at"`
+	UpdatedAt     time.Time `json:"updated_at"`
 }
 
 // UserGroup maps a user into a local group.

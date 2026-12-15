@@ -17,11 +17,17 @@ ALTER TABLE audit_events ADD COLUMN IF NOT EXISTS withheld_team_groups text;
 
 -- The name a group has on a cluster, kubemg:g:<k8s_name>. The display name in
 -- groups.name stays free text. Empty until db.Migrate fills it with the slug of
--- the display name; it refuses to when two groups would get the same slug (or
--- one gets none) and says which, so the name that ends up in RBAC is chosen by a
--- person. To choose it ahead of the upgrade, run this file and then
+-- the display name. It leaves a group empty, and logs a warning naming it, when
+-- the slug is empty or another group has or also makes it: an empty name is never
+-- asserted to a cluster, so the gateway still starts, and an administrator names
+-- the group in the console. To choose names ahead of the upgrade, run this file
+-- and then
 --   UPDATE "groups" SET k8s_name = '<name>' WHERE name = '<group>';
--- with one lowercase DNS label per group. It is never changed afterwards:
--- RoleBindings in the clusters are bound to it.
+-- with one lowercase DNS label per group.
+--
+-- k8s_name_locked is set the first time an administrator confirms the name on a
+-- cluster, and never cleared: RoleBindings there may be bound to it from then on.
+-- Until then the name can be set or changed.
 ALTER TABLE "groups" ADD COLUMN IF NOT EXISTS k8s_name varchar(63) NOT NULL DEFAULT '';
+ALTER TABLE "groups" ADD COLUMN IF NOT EXISTS k8s_name_locked boolean NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX IF NOT EXISTS idx_groups_k8s_name ON "groups" (k8s_name) WHERE k8s_name <> '';

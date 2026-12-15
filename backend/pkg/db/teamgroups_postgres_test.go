@@ -2,6 +2,7 @@ package db
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -252,40 +253,125 @@ func TestMigrateBackfillsKubernetesNames(t *testing.T) {
 	}
 }
 
-// Two groups that slug alike are never suffixed apart: the migration refuses and
-// changes nothing, so the administrator picks the name that lands in RBAC.
-func TestMigrateRefusesCollidingSlugs(t *testing.T) {
+// The migration never stops the gateway and never chooses between groups. A
+// group whose name slugs to nothing, and every group that shares a slug, is left
+// without a Kubernetes name, with a warning naming each; the rest are named.
+func TestMigrateLeavesCollidingAndUnusableNamesEmpty(t *testing.T) {
 	store, gdb := postgresStore(t)
 	ctx := context.Background()
-	for _, name := range []string{"Platform Team", "platform-team", "Fine"} {
+	for _, name := range []string{"Platform Team", "platform-team", "Fine", "\u958b\u767a", "Taken"} {
 		if err := gdb.Select("Name", "K8sName").Create(&Group{Name: name}).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
-	err := Migrate(gdb)
-	if err == nil {
-		t.Fatal("the migration chose between two groups that slug alike")
+	// A name already chosen by hand, which a group slugging to it must not take.
+	if err := gdb.Select("Name", "K8sName").Create(&Group{Name: "Chosen", K8sName: "taken"}).Error; err != nil {
+		t.Fatal(err)
 	}
-	for _, want := range []string{"Platform Team", "platform-team", "UPDATE groups SET k8s_name"} {
-		if !strings.Contains(err.Error(), want) {
-			t.Fatalf("the refusal %q does not say %q", err, want)
+
+	warnings, err := backfillGroupK8sNames(gdb)
+	if err != nil {
+		t.Fatalf("the backfill must not refuse: %v", err)
+	}
+	if err := Migrate(gdb); err != nil {
+		t.Fatalf("migrate must still start: %v", err)
+	}
+	for _, want := range []string{"Platform Team", "platform-team", "\u958b\u767a", "Taken"} {
+		if !strings.Contains(strings.Join(warnings, "\n"), want) {
+			t.Errorf("no warning names %q: %v", want, warnings)
 		}
 	}
 	groups, err := store.ListGroups(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
+	got := map[string]string{}
 	for _, g := range groups {
-		if g.K8sName != "" {
-			t.Fatalf("%q was named %q although the migration refused", g.Name, g.K8sName)
+		got[g.Name] = g.K8sName
+	}
+	want := map[string]string{
+		"Platform Team": "", "platform-team": "", // both share a slug, so neither is given it
+		"\u958b\u767a": "", "Taken": "", // no usable slug; its slug belongs to another group
+		"Fine": "fine", "Chosen": "taken",
+	}
+	for name, k8s := range want {
+		if got[name] != k8s {
+			t.Errorf("%q: Kubernetes name %q, want %q (all: %v)", name, got[name], k8s, got)
 		}
 	}
+}
 
-	// Setting one by hand, as the refusal says, lets the next start through.
-	if err := gdb.Model(&Group{}).Where("name = ?", "Platform Team").Update("k8s_name", "platform-a").Error; err != nil {
+// A name can be set until a cluster confirms it. Once confirmed it is fixed, and
+// stays fixed when the confirmation is later withdrawn.
+func TestKubernetesNameIsEditableUntilConfirmed(t *testing.T) {
+	store, gdb := postgresStore(t)
+	ctx := context.Background()
+	user, clusters := seedTeam(t, gdb)
+	group := seedGroup(t, store, gdb, "Ödeme Ekibi", "", user, clusters[0])
+
+	if _, err := store.SetGroupK8sName(ctx, group.ID, "payments"); err != nil {
+		t.Fatalf("naming an unconfirmed group: %v", err)
+	}
+	if _, err := store.SetGroupK8sName(ctx, group.ID, "payments-eu"); err != nil {
+		t.Fatalf("renaming before any confirmation: %v", err)
+	}
+	if err := store.ConfirmAgentTeamGroups(ctx, clusters[0].ID, []string{"payments-eu"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetGroupK8sName(ctx, group.ID, "payments"); !errors.Is(err, ErrNameLocked) {
+		t.Fatalf("renaming a confirmed name: %v, want ErrNameLocked", err)
+	}
+	// Setting the same name again changes nothing and is not refused.
+	if _, err := store.SetGroupK8sName(ctx, group.ID, "payments-eu"); err != nil {
+		t.Fatalf("setting the same name: %v", err)
+	}
+
+	// The confirmation is withdrawn; the name stays fixed.
+	if _, err := store.ForgetAgentTeamGroup(ctx, clusters[0].ID, "payments-eu"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.SetGroupK8sName(ctx, group.ID, "other"); !errors.Is(err, ErrNameLocked) {
+		t.Fatalf("renaming after the confirmation was withdrawn: %v, want ErrNameLocked", err)
+	}
+}
+
+// A name another group has is refused, and an unknown group is not found.
+func TestSetKubernetesNameRefusesADuplicate(t *testing.T) {
+	store, gdb := postgresStore(t)
+	ctx := context.Background()
+	user, _ := seedTeam(t, gdb)
+	a := seedGroup(t, store, gdb, "A", "alpha", user)
+	b := seedGroup(t, store, gdb, "B", "beta", user)
+	if _, err := store.SetGroupK8sName(ctx, b.ID, "alpha"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("a duplicate name: %v, want ErrConflict", err)
+	}
+	if _, err := store.SetGroupK8sName(ctx, 9999, "x"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown group: %v, want ErrNotFound", err)
+	}
+	_ = a
+}
+
+// An install that confirmed names before the lock existed has them locked by the
+// migration, so the rule holds after an upgrade.
+func TestMigrateLocksNamesAlreadyConfirmed(t *testing.T) {
+	store, gdb := postgresStore(t)
+	ctx := context.Background()
+	user, clusters := seedTeam(t, gdb)
+	confirmed := seedGroup(t, store, gdb, "Confirmed", "conf", user, clusters[0])
+	free := seedGroup(t, store, gdb, "Free", "free", user, clusters[0])
+	if err := gdb.Model(&Cluster{}).Where("id = ?", clusters[0].ID).Update("agent_team_groups", "conf").Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := gdb.Model(&Group{}).Where("1 = 1").Update("k8s_name_locked", false).Error; err != nil {
 		t.Fatal(err)
 	}
 	if err := Migrate(gdb); err != nil {
-		t.Fatalf("migrate after choosing by hand: %v", err)
+		t.Fatal(err)
+	}
+	if _, err := store.SetGroupK8sName(ctx, confirmed.ID, "renamed"); !errors.Is(err, ErrNameLocked) {
+		t.Fatalf("a name confirmed before the lock existed: %v, want ErrNameLocked", err)
+	}
+	if _, err := store.SetGroupK8sName(ctx, free.ID, "renamed"); err != nil {
+		t.Fatalf("an unconfirmed name: %v", err)
 	}
 }

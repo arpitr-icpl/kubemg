@@ -3,6 +3,7 @@ package db
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"gorm.io/driver/postgres"
@@ -102,8 +103,14 @@ func Migrate(gdb *gorm.DB) error {
 	if err := widenUserAccessUniqueness(gdb); err != nil {
 		return err
 	}
-	if err := backfillGroupK8sNames(gdb); err != nil {
+	warnings, err := backfillGroupK8sNames(gdb)
+	if err != nil {
 		return err
+	}
+	// A group left without a name is not an error: it is not asserted to any
+	// cluster until an administrator names it, and the gateway must still start.
+	for _, warning := range warnings {
+		slog.Warn("team group name", slog.String("detail", warning))
 	}
 
 	// AutoMigrate creates the audit indexes it is given and never drops the ones

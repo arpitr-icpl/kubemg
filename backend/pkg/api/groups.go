@@ -2,9 +2,11 @@ package api
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -21,8 +23,11 @@ type groupResponse struct {
 	// K8sName is the name clusters know the group by, and TeamGroup the
 	// Kubernetes group it is asserted as on the agent clusters it is granted:
 	// kubemg:g:<k8s_name>. Both are empty only for a group not yet migrated.
-	K8sName   string `json:"k8s_name"`
-	TeamGroup string `json:"team_group"`
+	K8sName string `json:"k8s_name"`
+	// K8sNameLocked is true once a cluster has confirmed the name: from then on
+	// it cannot be changed, because RoleBindings may be bound to it.
+	K8sNameLocked bool   `json:"k8s_name_locked"`
+	TeamGroup     string `json:"team_group"`
 }
 
 func toGroupResponse(g db.GroupSummary) groupResponse {
@@ -31,13 +36,14 @@ func toGroupResponse(g db.GroupSummary) groupResponse {
 		members = []uint{}
 	}
 	return groupResponse{
-		ID:          g.ID,
-		Name:        g.Name,
-		Description: g.Description,
-		MemberIDs:   members,
-		CreatedAt:   g.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
-		K8sName:     g.K8sName,
-		TeamGroup:   teamGroupFor(g.K8sName),
+		ID:            g.ID,
+		Name:          g.Name,
+		Description:   g.Description,
+		MemberIDs:     members,
+		CreatedAt:     g.CreatedAt.Format("2006-01-02T15:04:05Z07:00"),
+		K8sName:       g.K8sName,
+		K8sNameLocked: g.K8sNameLocked,
+		TeamGroup:     teamGroupFor(g.K8sName),
 	}
 }
 
@@ -121,6 +127,88 @@ func (s *server) createGroup(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusCreated, toGroupResponse(db.GroupSummary{Group: group}))
+}
+
+type updateGroupRequest struct {
+	// K8sName is the Kubernetes name, kubemg:g:<k8s_name> on the clusters the
+	// group is granted. Empty clears it, and the group is then not asserted.
+	K8sName *string `json:"k8s_name"`
+}
+
+// updateGroup sets a group's Kubernetes name (admin only), until a cluster has
+// confirmed it. After that the name is fixed, because RoleBindings there are
+// bound to it and a rename would quietly detach them.
+func (s *server) updateGroup(c *gin.Context) {
+	id, ok := parseIDParam(c, "id", "group")
+	if !ok {
+		return
+	}
+	var req updateGroupRequest
+	if err := c.ShouldBindJSON(&req); err != nil || req.K8sName == nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "k8s_name is required"})
+		return
+	}
+	name := strings.TrimSpace(*req.K8sName)
+	if name != "" && !db.ValidTeamGroupName(name) {
+		c.JSON(http.StatusBadRequest, gin.H{
+			"error": "k8s_name must be at most 63 lowercase letters, digits and '-', starting and " +
+				"ending with a letter or digit, because clusters see the group as kubemg:g:<k8s_name>",
+		})
+		return
+	}
+
+	previous, err := s.store.SetGroupK8sName(c.Request.Context(), id, name)
+	switch {
+	case errors.Is(err, db.ErrNotFound):
+		c.JSON(http.StatusNotFound, gin.H{"error": "group not found"})
+		return
+	case errors.Is(err, db.ErrNameLocked):
+		c.JSON(http.StatusConflict, gin.H{
+			"error": "this group's Kubernetes name was confirmed on a cluster, so RoleBindings there may be bound " +
+				"to it; it can no longer be changed",
+		})
+		return
+	case errors.Is(err, db.ErrConflict):
+		c.JSON(http.StatusConflict, gin.H{"error": "another group already has this Kubernetes name"})
+		return
+	case err != nil:
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not change the group's Kubernetes name"})
+		return
+	}
+	s.recordGroupK8sName(c, id, previous, name)
+
+	groups, err := s.store.ListGroups(c.Request.Context())
+	if err == nil {
+		for _, g := range groups {
+			if g.ID == id {
+				c.JSON(http.StatusOK, toGroupResponse(g))
+				return
+			}
+		}
+	}
+	c.Status(http.StatusNoContent)
+}
+
+// recordGroupK8sName writes the change to the audit trail. It is an
+// authorization act: it decides which Kubernetes group a team is known by.
+func (s *server) recordGroupK8sName(c *gin.Context, id uint, previous, name string) {
+	if s.auditor == nil {
+		return
+	}
+	actor, _ := s.currentUser(c)
+	event := bastion.Event{
+		At:       time.Now().UTC(),
+		Verb:     bastion.VerbGroupK8sName,
+		Method:   c.Request.Method,
+		Path:     c.Request.URL.Path,
+		Resource: "group",
+		Name:     truncate(fmt.Sprintf("%s -> %s", previous, name), 250),
+		Status:   http.StatusOK,
+	}
+	if actor != nil {
+		event.UserID, event.Username = actor.ID, actor.Username
+	}
+	s.auditor.Record(c.Request.Context(), event)
 }
 
 // deleteGroup removes a group along with its grants (admin only).

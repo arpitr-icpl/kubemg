@@ -858,6 +858,12 @@ export async function fetchGroups(): Promise<Group[]> {
   return data.groups ?? []
 }
 
+/** Sets a group's Kubernetes name. Refused once a cluster has confirmed it. */
+export async function updateGroupK8sName(id: number, k8sName: string): Promise<Group> {
+  const { data } = await http.patch<Group>(`/groups/${id}`, { k8s_name: k8sName })
+  return data
+}
+
 export async function createGroup(
   name: string,
   description: string,

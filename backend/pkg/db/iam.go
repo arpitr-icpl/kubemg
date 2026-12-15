@@ -235,6 +235,39 @@ func (s *Store) CreateGroup(ctx context.Context, group *Group) error {
 	return nil
 }
 
+// ErrNameLocked is a group's Kubernetes name being changed after it was
+// confirmed on a cluster.
+var ErrNameLocked = errors.New("the group's Kubernetes name is fixed")
+
+// SetGroupK8sName sets a group's Kubernetes name, and returns the one it had. It
+// refuses once the name has been confirmed on any cluster (ErrNameLocked), under
+// the row lock a confirmation takes, so a confirmation and a rename are applied
+// one after the other. An empty name clears it.
+func (s *Store) SetGroupK8sName(ctx context.Context, id uint, name string) (string, error) {
+	var previous string
+	err := s.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var group Group
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&group, id).Error; err != nil {
+			if errors.Is(err, gorm.ErrRecordNotFound) {
+				return ErrNotFound
+			}
+			return fmt.Errorf("load group: %w", err)
+		}
+		previous = group.K8sName
+		if group.K8sNameLocked && name != group.K8sName {
+			return ErrNameLocked
+		}
+		if err := tx.Model(&Group{}).Where("id = ?", id).Update("k8s_name", name).Error; err != nil {
+			if errors.Is(err, gorm.ErrDuplicatedKey) {
+				return ErrConflict
+			}
+			return fmt.Errorf("set the group's Kubernetes name: %w", err)
+		}
+		return nil
+	})
+	return previous, err
+}
+
 // DeleteGroup removes a group along with its memberships and cluster grants.
 func (s *Store) DeleteGroup(ctx context.Context, id uint) error {
 	return s.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

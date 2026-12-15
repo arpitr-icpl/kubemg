@@ -256,3 +256,55 @@ func TestGrantIdentityShowsAssertedAndWithheldTeamGroups(t *testing.T) {
 		t.Fatalf("withheld = %v, want the unconfirmed team", body.Withheld)
 	}
 }
+
+// An administrator may name a group until a cluster has confirmed the name, and
+// not after: RoleBindings there may be bound to it. The change is audited.
+func TestAGroupsKubernetesNameCanBeSetUntilItIsConfirmed(t *testing.T) {
+	auditor := &recordingAuditor{}
+	env := newTestEnvWith(t, func(o *Options) { o.Auditor = auditor })
+	admin := env.store.addUser("admin", "pw", db.RoleAdmin)
+	token := env.tokenFor(t, admin)
+	cluster := env.store.addAgentCluster("edge-us", db.EnvStaging, "kmg_install-token")
+	group := env.store.addGroup("Ödeme Ekibi")
+	group.K8sName = "" // left without a name by the migration
+	env.store.grantTeam(group, cluster.ID, db.K8sRoleView)
+	patch := func(name string) *httptest.ResponseRecorder {
+		return env.do(t, http.MethodPatch, "/api/v1/groups/"+itoa(group.ID), token, map[string]any{"k8s_name": name})
+	}
+
+	if rec := patch("payments"); rec.Code != http.StatusOK {
+		t.Fatalf("naming a group: %d (%s)", rec.Code, rec.Body.String())
+	} else if got := decode[groupResponse](t, rec); got.K8sName != "payments" || got.TeamGroup != "kubemg:g:payments" || got.K8sNameLocked {
+		t.Fatalf("response = %+v", got)
+	}
+	if rec := patch("payments-eu"); rec.Code != http.StatusOK {
+		t.Fatalf("renaming before a confirmation: %d (%s)", rec.Code, rec.Body.String())
+	}
+	if rec := patch("Not Valid"); rec.Code != http.StatusBadRequest {
+		t.Fatalf("an invalid name: %d, want 400", rec.Code)
+	}
+
+	other := env.store.addGroup("other")
+	if rec := env.do(t, http.MethodPatch, "/api/v1/groups/"+itoa(other.ID), token, map[string]any{"k8s_name": "payments-eu"}); rec.Code != http.StatusConflict {
+		t.Fatalf("a name another group has: %d, want 409", rec.Code)
+	}
+
+	rec := env.do(t, http.MethodPost, "/api/v1/clusters/"+itoa(cluster.ID)+"/agent-team-groups/confirm", token,
+		map[string]any{"team_groups": []string{"payments-eu"}})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("confirm: %d (%s)", rec.Code, rec.Body.String())
+	}
+	if rec := patch("payments"); rec.Code != http.StatusConflict || !strings.Contains(rec.Body.String(), "can no longer be changed") {
+		t.Fatalf("renaming a confirmed name: %d (%s), want 409 saying why", rec.Code, rec.Body.String())
+	}
+
+	var changes []bastion.Event
+	for _, event := range auditor.all() {
+		if event.Verb == bastion.VerbGroupK8sName {
+			changes = append(changes, event)
+		}
+	}
+	if len(changes) != 2 || changes[0].Username != "admin" || changes[0].Name != " -> payments" || changes[1].Name != "payments -> payments-eu" {
+		t.Fatalf("the changes must be audited with who, from and to, got %+v", changes)
+	}
+}

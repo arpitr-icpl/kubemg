@@ -1247,20 +1247,8 @@ func (p *Proxy) recordRefusedAttempt(ctx context.Context, event Event, status in
 	p.auditor.Record(ctx, event)
 }
 
-// statusMessage reads the message out of a Kubernetes Status body, which is
-// where the API server puts a refusal's reason, quotes escaped. A body that is
-// not one is read as it is.
-func statusMessage(body []byte) string {
-	var status struct {
-		Message string `json:"message"`
-	}
-	if json.Unmarshal(body, &status) == nil && status.Message != "" {
-		return status.Message
-	}
-	return string(body)
-}
-
-// failStaleAgent answers a call staleAgentRefusal recognised, as the Kubernetes
+// failStaleAgent answers a call whose team group the cluster refused (see
+// refusedTeamGroup), as the Kubernetes
 // Status a client reads a refusal from, so kubectl prints the reason rather
 // than an empty "Error from server". It is recorded as the cluster's refusal,
 // which it is, with the explanation on the audit row.

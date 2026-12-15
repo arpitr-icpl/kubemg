@@ -47,6 +47,9 @@ const (
 	// VerbAgentTeamGroups is an administrator confirming that a cluster's agent
 	// package, with the team groups it names, is applied. Written by the API.
 	VerbAgentTeamGroups = "agent-team-groups"
+	// VerbGroupK8sName is an administrator setting or changing the Kubernetes
+	// name a group is known by on the clusters. Written by the API.
+	VerbGroupK8sName = "group-k8s-name"
 )
 
 // AgentActor is the user named on a record the agent's own connection caused.

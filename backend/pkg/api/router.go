@@ -106,6 +106,7 @@ type Store interface {
 	GroupByID(ctx context.Context, id uint) (*db.Group, error)
 	CreateGroup(ctx context.Context, group *db.Group) error
 	DeleteGroup(ctx context.Context, id uint) error
+	SetGroupK8sName(ctx context.Context, id uint, name string) (string, error)
 	AddGroupMember(ctx context.Context, groupID, userID uint) error
 	RemoveGroupMember(ctx context.Context, groupID, userID uint) error
 
@@ -1487,6 +1488,7 @@ func NewRouter(opts Options) *gin.Engine {
 		groups.GET("", s.listGroups)
 		groups.POST("", s.createGroup)
 		groups.DELETE("/:id", s.deleteGroup)
+		groups.PATCH("/:id", s.updateGroup)
 		groups.POST("/:id/members", s.addGroupMember)
 		groups.DELETE("/:id/members/:userId", s.removeGroupMember)
 

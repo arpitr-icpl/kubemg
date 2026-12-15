@@ -365,7 +365,30 @@ func (f *fakeStore) ConfirmAgentTeamGroups(_ context.Context, clusterID uint, na
 		return db.ErrNotFound
 	}
 	cluster.AgentTeamGroups = db.JoinNamespaces(names)
+	for _, group := range f.groups {
+		if slices.Contains(names, group.K8sName) {
+			group.K8sNameLocked = true
+		}
+	}
 	return nil
+}
+
+func (f *fakeStore) SetGroupK8sName(_ context.Context, id uint, name string) (string, error) {
+	group, ok := f.groups[id]
+	if !ok {
+		return "", db.ErrNotFound
+	}
+	if group.K8sNameLocked && name != group.K8sName {
+		return group.K8sName, db.ErrNameLocked
+	}
+	for _, other := range f.groups {
+		if other.ID != id && name != "" && other.K8sName == name {
+			return group.K8sName, db.ErrConflict
+		}
+	}
+	previous := group.K8sName
+	group.K8sName = name
+	return previous, nil
 }
 
 func (f *fakeStore) ForgetAgentTeamGroup(_ context.Context, clusterID uint, name string) (bool, error) {

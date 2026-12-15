@@ -269,9 +269,13 @@ export interface Group {
   description?: string
   member_ids: number[]
   created_at: string
-  /** The name clusters know the group by. Chosen at creation and never changed,
-      because Role bindings on the clusters are bound to it. */
+  /** The name clusters know the group by. It can be set or changed until a
+      cluster has confirmed it (k8s_name_locked), and not after: Role bindings on
+      the clusters are bound to it. Empty for a group that has none yet. */
   k8s_name: string
+  /** True once a cluster has confirmed the name, even if that confirmation was
+      withdrawn since. The name is fixed from then on. */
+  k8s_name_locked: boolean
   /** The Kubernetes group this group is asserted as on the agent clusters it
       is granted (kubemg:g:<k8s_name>), or empty before it has a name. */
   team_group: string

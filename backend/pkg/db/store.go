@@ -256,7 +256,9 @@ func (s *Store) ConfirmAgentTeamGroups(ctx context.Context, clusterID uint, name
 			Update("agent_team_groups", JoinNamespaces(names)).Error; err != nil {
 			return fmt.Errorf("confirm agent team groups: %w", err)
 		}
-		return nil
+		// From here a RoleBinding may exist for these names, so they are fixed,
+		// and stay fixed whatever happens to the confirmation later.
+		return lockGroupNames(tx, names)
 	})
 }
 

@@ -50,6 +50,7 @@ func TestFloorSurvivesEverySelection(t *testing.T) {
 		{"destroying a recording", "recording-delete", 204, false, false},
 		{"revealing a secret value", "secret-reveal", 200, false, false},
 		{"confirming a team group on a cluster", "agent-team-groups", 200, false, false},
+		{"naming a group's Kubernetes name", "group-k8s-name", 200, false, false},
 		{"a verb this build does not know", "impersonate", 200, false, false},
 	}
 	for _, tc := range cases {

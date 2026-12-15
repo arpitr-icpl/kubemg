@@ -9,6 +9,7 @@ import {
   fetchGroups,
   fetchUsers,
   removeGroupMember,
+  updateGroupK8sName,
 } from '../api/client'
 import type { Group, SystemRole, User } from '../api/types'
 import { AppShell } from '../components/AppShell'
@@ -104,6 +105,20 @@ export function GroupManagement() {
     }
   }
 
+  async function rename(group: Group, k8sName: string) {
+    await run(
+      group.id,
+      `Could not set the Kubernetes name of ${group.name}.`,
+      () => updateGroupK8sName(group.id, k8sName),
+      {
+        title: `Set the Kubernetes name of ${group.name}`,
+        body: k8sName
+          ? `Clusters this group is granted will see it as kubemg:g:${k8sName} once an administrator confirms it there.`
+          : 'The group has no Kubernetes name, so clusters are not told about it.',
+      },
+    )
+  }
+
   async function remove(group: Group) {
     const confirmed = await confirm({
       eyebrow: 'Group',
@@ -196,6 +211,7 @@ export function GroupManagement() {
                   )
                 }
                 onDelete={() => remove(group)}
+                onRename={(k8sName) => rename(group, k8sName)}
               />
             ))}
           </div>
@@ -223,6 +239,7 @@ function GroupCard({
   onAdd,
   onRemove,
   onDelete,
+  onRename,
 }: {
   group: Group
   users: User[]
@@ -231,8 +248,10 @@ function GroupCard({
   onAdd: (userId: number) => Promise<void>
   onRemove: (userId: number) => Promise<void>
   onDelete: () => void
+  onRename: (k8sName: string) => Promise<void>
 }) {
   const [pending, setPending] = useState('')
+  const [naming, setNaming] = useState(group.k8s_name)
 
   const members = group.member_ids
     .map((id) => usersById.get(id))
@@ -257,22 +276,68 @@ function GroupCard({
       }
     >
       {/* The name a cluster is told, so an operator binding a Role to this team
-          can copy it — or, for a name from before team groups, why there is
-          none to copy. */}
-      {group.team_group ? (
-        <p className="border-b border-line-soft px-5 py-2.5 text-[12px] text-muted">
-          Clusters this group is granted see it as{' '}
-          <code className="font-data text-fg">{group.team_group}</code>. The name is fixed: Role
-          bindings are bound to it.
-        </p>
-      ) : (
-        <div className="border-b border-line-soft px-5 py-3">
-          <Notice tone="warn">
-            Clusters are never told about this group: it has no Kubernetes name yet. It is given one
-            when the server next starts and migrates.
-          </Notice>
-        </div>
-      )}
+          can copy it. It can be set until a cluster has confirmed it; after that
+          it is fixed, because Role bindings there are bound to it. */}
+      <div className="flex flex-col gap-2 border-b border-line-soft px-5 py-3">
+        {group.k8s_name_locked ? (
+          <p className="text-[12px] text-muted">
+            Clusters this group is granted see it as{' '}
+            <code className="font-data text-fg">{group.team_group}</code>. The name is fixed: a
+            cluster confirmed it, so Role bindings may be bound to it.
+          </p>
+        ) : (
+          <>
+            {group.team_group ? (
+              <p className="text-[12px] text-muted">
+                Clusters this group is granted see it as{' '}
+                <code className="font-data text-fg">{group.team_group}</code>. You can change the
+                name until a cluster confirms it.
+              </p>
+            ) : (
+              <Notice tone="warn">
+                Clusters are never told about this group: it has no Kubernetes name. Give it one
+                below.
+              </Notice>
+            )}
+            <form
+              className="flex items-end gap-2"
+              onSubmit={(event) => {
+                event.preventDefault()
+                void onRename(naming.trim())
+              }}
+            >
+              <div className="flex-1">
+                <Field
+                  label="Kubernetes name"
+                  htmlFor={`k8s-name-${group.id}`}
+                  error={
+                    naming && !validTeamGroupName(naming.trim())
+                      ? "Lowercase letters, digits and '-', at most 63."
+                      : undefined
+                  }
+                >
+                  <TextInput
+                    id={`k8s-name-${group.id}`}
+                    value={naming}
+                    onChange={(event) => setNaming(event.target.value)}
+                  />
+                </Field>
+              </div>
+              <Button
+                type="submit"
+                variant="ghost"
+                disabled={
+                  busy ||
+                  naming.trim() === group.k8s_name ||
+                  (naming.trim() !== '' && !validTeamGroupName(naming.trim()))
+                }
+              >
+                Save name
+              </Button>
+            </form>
+          </>
+        )}
+      </div>
       <ul className="flex flex-col">
         {members.map((member) => (
           <li

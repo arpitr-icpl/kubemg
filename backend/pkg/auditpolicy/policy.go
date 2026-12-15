@@ -61,6 +61,10 @@ var Verbs = []string{
 //     cluster is told about. It is an authorization act, so a setting that
 //     hides it would let the set of Kubernetes groups a cluster trusts change
 //     with no trail.
+//   - group-k8s-name: an administrator setting the Kubernetes name a group is
+//     known by on the clusters, which decides which identities a RoleBinding
+//     there can name. Hidden, the set of names RBAC can be bound to could
+//     change with no trail.
 //   - mfa-reset / mfa-remove / mfa-recovery-used: somebody's second factor
 //     being taken away or stood in for. Each one weakens how an account
 //     authenticates, which is exactly what an attacker holding a session wants
@@ -81,6 +85,7 @@ var alwaysRecorded = map[string]bool{
 	"agent-token-rotate": true,
 	"agent-displaced":    true,
 	"agent-team-groups":  true,
+	"group-k8s-name":     true,
 	"mfa-reset":          true,
 	"mfa-remove":         true,
 	"mfa-recovery-used":  true,
