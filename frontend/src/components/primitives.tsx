@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type {
   ButtonHTMLAttributes,
@@ -31,6 +31,7 @@ import type { Cluster, Environment } from '../api/types'
 import { TONE_FILL, TONE_SOFT, TONE_TEXT, clusterStateLabel, clusterTone } from '../lib/status'
 import { formatInstant, relativeAge } from '../lib/time'
 import type { Tone } from '../lib/status'
+import { panelLeft } from '../lib/placement'
 import { usageTone } from '../lib/units'
 
 /* ------------------------------------------------------------------ state --- */
@@ -1078,11 +1079,31 @@ export function EmptyState({
   )
 }
 
+/** What cannot be reached inside a tip: it is not in the tab order. */
+const INTERACTIVE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+
+/** How long a tip waits after the pointer leaves before it closes, so the
+    pointer can cross the gap onto the tip itself. */
+const TIP_CLOSE_DELAY = 120
+
+/** The gap between the ⓘ and its tip, and the least a tip keeps from the edge. */
+const TIP_GAP = 6
+const TIP_EDGE = 8
+
 /**
  * InfoTip keeps an explanation one hover away instead of on the page. The
  * sentence shows while the pointer is over what it explains (the children, if
- * given, and the ⓘ beside them) and while the ⓘ has keyboard focus, and the ⓘ
- * points a screen reader at it, so it is never reachable by mouse alone.
+ * given, and the ⓘ beside them) or over the tip itself, while the ⓘ has
+ * keyboard focus, and after a click on the ⓘ until a second click, a click
+ * elsewhere or Escape. The ⓘ points a screen reader at it.
+ *
+ * The tip is portalled and placed `fixed` from the ⓘ's rect, kept inside the
+ * viewport, and flips above when there is no room below: an InfoTip sits in
+ * cards, panels and sheets that clip with `overflow-hidden`, and a tip drawn
+ * inside them would be cut wherever its ⓘ is not centred in a wide box.
+ *
+ * A tip is read, not used: nothing in it can be reached by keyboard, so in
+ * development a tip that holds a link or a button says so in the console.
  */
 export function InfoTip({
   tip,
@@ -1095,24 +1116,140 @@ export function InfoTip({
   children?: ReactNode
 }) {
   const id = useId()
+  const [open, setOpen] = useState(false)
+  const pinned = useRef(false)
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const anchorRef = useRef<HTMLSpanElement | null>(null)
+  const buttonRef = useRef<HTMLButtonElement | null>(null)
+  const tipRef = useRef<HTMLSpanElement | null>(null)
+
+  const cancelClose = useCallback(() => {
+    if (closeTimer.current) clearTimeout(closeTimer.current)
+    closeTimer.current = null
+  }, [])
+
+  const dismiss = useCallback(() => {
+    cancelClose()
+    pinned.current = false
+    setOpen(false)
+  }, [cancelClose])
+
+  function show() {
+    cancelClose()
+    setOpen(true)
+  }
+
+  function leave() {
+    if (pinned.current) return
+    cancelClose()
+    closeTimer.current = setTimeout(() => setOpen(false), TIP_CLOSE_DELAY)
+  }
+
+  // Placed from the ⓘ each time it opens, and again as the page scrolls or the
+  // window resizes under it. Written straight to the node: the tip's own size
+  // is only known once it is drawn.
+  useLayoutEffect(() => {
+    if (!open) return
+    function place() {
+      const node = tipRef.current
+      const box = buttonRef.current?.getBoundingClientRect()
+      if (!node || !box) return
+      const width = node.offsetWidth
+      const height = node.offsetHeight
+      const below = box.bottom + TIP_GAP
+      const above = box.top - TIP_GAP - height
+      const top = below + height > window.innerHeight - TIP_EDGE && above >= TIP_EDGE ? above : below
+      node.style.top = `${top}px`
+      node.style.left = `${panelLeft(box.left + box.width / 2 - width / 2, width, window.innerWidth)}px`
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [open])
+
+  // Escape closes it wherever focus is, and so does a press outside it, without
+  // the pointer or focus having to move (WCAG 1.4.13).
+  useEffect(() => {
+    if (!open) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      // The tip is what Escape puts away first. A sheet listens on window, so
+      // stopping here keeps one press from closing the sheet under it too.
+      event.stopPropagation()
+      dismiss()
+    }
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node
+      if (anchorRef.current?.contains(target) || tipRef.current?.contains(target)) return
+      dismiss()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [open, dismiss])
+
+  useEffect(() => cancelClose, [cancelClose])
+
+  useEffect(() => {
+    if (import.meta.env.DEV && tipRef.current?.querySelector(INTERACTIVE)) {
+      console.error(
+        `InfoTip "${label}" holds a link or a control. A tip is not in the tab order, so it cannot be reached there; put it on the page instead.`,
+      )
+    }
+  }, [label, tip])
+
   return (
-    <span className="group/tip relative inline-flex items-center gap-1.5">
+    <span
+      ref={anchorRef}
+      className="relative inline-flex items-center gap-1.5"
+      onPointerEnter={show}
+      onPointerLeave={leave}
+    >
       {children}
       <button
+        ref={buttonRef}
         type="button"
         aria-label={label}
         aria-describedby={id}
+        onFocus={show}
+        onBlur={() => {
+          if (!pinned.current) setOpen(false)
+        }}
+        onClick={() => {
+          // Safari does not focus a button on click, so a click is its own way
+          // in: it holds the tip open until a second click puts it away.
+          if (pinned.current) {
+            dismiss()
+          } else {
+            pinned.current = true
+            show()
+          }
+        }}
         className="inline-grid size-5 shrink-0 cursor-help place-items-center rounded-full text-faint transition-colors hover:text-fg focus-visible:text-fg focus-visible:outline-2 focus-visible:outline-accent"
       >
         <Info aria-hidden="true" className="size-3.5" />
       </button>
-      <span
-        role="tooltip"
-        id={id}
-        className="pointer-events-none invisible absolute top-full left-1/2 z-40 mt-2 w-max max-w-xs -translate-x-1/2 rounded-control border border-line bg-raised px-3 py-2 text-left text-[12.5px] leading-relaxed font-normal text-muted opacity-0 shadow-deck transition-opacity duration-150 group-focus-within/tip:visible group-focus-within/tip:opacity-100 group-hover/tip:visible group-hover/tip:opacity-100"
-      >
-        {tip}
-      </span>
+      {createPortal(
+        <span
+          ref={tipRef}
+          role="tooltip"
+          id={id}
+          hidden={!open}
+          onPointerEnter={show}
+          onPointerLeave={leave}
+          className="fixed top-0 left-0 z-50 w-max max-w-[min(20rem,calc(100vw-1rem))] rounded-control border border-line bg-raised px-3 py-2 text-left text-[12.5px] leading-relaxed font-normal text-muted shadow-deck"
+        >
+          {tip}
+        </span>,
+        document.body,
+      )}
     </span>
   )
 }

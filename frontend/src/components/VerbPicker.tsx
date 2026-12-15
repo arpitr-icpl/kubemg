@@ -122,7 +122,7 @@ export function VerbPicker({
               role="dialog"
               aria-label="Verbs"
               style={{ top: rect.top, left: rect.left }}
-              className="pop-in card fixed z-40 flex max-h-[min(70vh,28rem)] w-64 flex-col p-1 lift"
+              className="pop-in card fixed z-40 flex max-h-[min(70vh,28rem)] w-64 max-w-[calc(100vw-1rem)] flex-col p-1 lift"
             >
               <label className="relative m-1 flex items-center">
                 <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 size-3.5 text-faint" />

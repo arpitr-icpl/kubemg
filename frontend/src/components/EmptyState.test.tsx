@@ -23,7 +23,8 @@ describe('EmptyState', () => {
     )
 
     expect(screen.getByRole('heading', { name: 'No activity yet' })).not.toBeNull()
-    const tip = screen.getByRole('tooltip')
+    // Closed until hovered or focused, but still what the ⓘ describes itself by.
+    const tip = screen.getByRole('tooltip', { hidden: true })
     expect(tip.textContent).toBe(
       'Proxied kubectl traffic against agent-based clusters lands here, refusals included.',
     )
