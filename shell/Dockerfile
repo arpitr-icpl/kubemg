@@ -39,7 +39,7 @@
 # whatever it has mirrored without editing the file.
 ARG KUBECTL_VERSION=v1.37.1
 ARG GO_IMAGE=golang:1.26.12-alpine
-ARG XNET_VERSION=v0.62.0
+ARG XNET_VERSION=v0.64.0
 ARG BUSYBOX_IMAGE=busybox:1.37.0-musl
 ARG BASE_IMAGE=gcr.io/distroless/static-debian13:nonroot
 
