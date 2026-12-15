@@ -100,8 +100,9 @@ export function FeedbackSheet({ version, onClose }: { version?: string; onClose:
         <Field
           label="Message"
           htmlFor={`${id}-message`}
-          error={left < 0 ? `Too long for one address by ${-left} characters. Shorten it, or post the rest on GitHub.` : undefined}
-          hint={`${left} characters left`}
+          error={left < 0 ? `Too long for one link by ${-left} characters. Shorten it, or post the rest on GitHub.` : undefined}
+          // Counted on the encoded link, so a letter like ş takes six.
+          hint={`${left} characters left in the link`}
         >
           <TextArea
             id={`${id}-message`}
