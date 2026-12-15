@@ -24,7 +24,7 @@ import { FeedbackSheet } from './FeedbackSheet'
 export function AppFooter() {
   const [info, setInfo] = useState<ServerVersion | null>(null)
   const [feedback, setFeedback] = useState(false)
-  const { branding } = useBranding()
+  const { branding, loaded } = useBranding()
 
   useEffect(() => {
     let live = true
@@ -68,8 +68,10 @@ export function AppFooter() {
             {/* Drawn the way Documentation is: the footer is the quietest line
                 on the page, and amber is a state, not an accent. An install
                 that should not send its users to a public repository turns it
-                off under Settings -> Branding. */}
-            {branding?.feedback_hidden ? null : (
+                off under Settings -> Branding, so the link waits for a read
+                that answered: before it, or after one that failed, nothing
+                says the admin left it on. */}
+            {!loaded || branding?.feedback_hidden ? null : (
               <button
                 type="button"
                 onClick={() => setFeedback(true)}

@@ -57,6 +57,8 @@ describe('FeedbackSheet', () => {
     const [address, target, features] = open.mock.calls[0]
     expect(target).toBe('_blank')
     expect(features).toContain('noopener')
+    // noreferrer is what keeps the console's address out of the request to GitHub.
+    expect(features).toContain('noreferrer')
     const url = new URL(String(address))
     expect(url.origin + url.pathname).toBe('https://github.com/kubemg/kubemg/discussions/new')
     expect(url.searchParams.get('category')).toBe('q-a')
@@ -81,7 +83,7 @@ describe('FeedbackSheet', () => {
     // though the text is no longer.
     fill('Fikirler', 'ş'.repeat(1500))
     expect(continueOnGitHub().disabled).toBe(true)
-    expect(screen.getByRole('alert').textContent).toMatch(/Too long for one address/)
+    expect(screen.getByRole('alert').textContent).toMatch(/Too long for one link/)
   })
 
   it('keeps the title short', () => {
@@ -93,7 +95,7 @@ describe('FeedbackSheet', () => {
 describe('AppFooter feedback', () => {
   it('is not drawn when an administrator turned it off', async () => {
     render(
-      <BrandingContext.Provider value={{ branding: { feedback_hidden: true }, refresh: () => Promise.resolve() }}>
+      <BrandingContext.Provider value={{ branding: { feedback_hidden: true }, loaded: true, refresh: () => Promise.resolve() }}>
         <AppFooter />
       </BrandingContext.Provider>,
     )
@@ -101,9 +103,27 @@ describe('AppFooter feedback', () => {
     expect(screen.queryByRole('button', { name: 'Feedback' })).toBeNull()
   })
 
+  it('waits for a branding read that answered before it is drawn', async () => {
+    const { rerender } = render(
+      <BrandingContext.Provider value={{ branding: null, loaded: false, refresh: () => Promise.resolve() }}>
+        <AppFooter />
+      </BrandingContext.Provider>,
+    )
+    expect(await screen.findByRole('link', { name: /Documentation/ })).not.toBeNull()
+    expect(screen.queryByRole('button', { name: 'Feedback' })).toBeNull()
+
+    // A failed read reads as nothing configured, which is not "left on".
+    rerender(
+      <BrandingContext.Provider value={{ branding: {}, loaded: false, refresh: () => Promise.resolve() }}>
+        <AppFooter />
+      </BrandingContext.Provider>,
+    )
+    expect(screen.queryByRole('button', { name: 'Feedback' })).toBeNull()
+  })
+
   it('sits beside Documentation and opens the sheet', async () => {
     render(
-      <BrandingContext.Provider value={{ branding: null, refresh: () => Promise.resolve() }}>
+      <BrandingContext.Provider value={{ branding: {}, loaded: true, refresh: () => Promise.resolve() }}>
         <AppFooter />
       </BrandingContext.Provider>,
     )

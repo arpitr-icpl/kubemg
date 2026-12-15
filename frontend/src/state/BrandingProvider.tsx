@@ -20,12 +20,15 @@ import { BrandingContext } from './branding-context'
  */
 export function BrandingProvider({ children }: { children: ReactNode }) {
   const [branding, setBranding] = useState<Branding | null>(null)
+  const [loaded, setLoaded] = useState(false)
 
   const load = useCallback(async () => {
     try {
       setBranding(await fetchBranding())
+      setLoaded(true)
     } catch {
       setBranding({})
+      setLoaded(false)
     }
   }, [])
 
@@ -33,7 +36,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     void load()
   }, [load])
 
-  const value = useMemo(() => ({ branding, refresh: load }), [branding, load])
+  const value = useMemo(() => ({ branding, loaded, refresh: load }), [branding, loaded, load])
 
   return <BrandingContext.Provider value={value}>{children}</BrandingContext.Provider>
 }
