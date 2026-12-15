@@ -208,36 +208,38 @@ export function AuditSettingsPanel({
             switch below: it is governed by the same window, deleted the same
             way, and the choice to make here is exactly "how long is this
             evidence worth keeping", not "should this feature run". */}
-        <label className="flex items-start gap-2.5 border-t border-line-soft pt-4">
-          <input
-            type="checkbox"
-            className="mt-0.5 size-4 accent-[var(--color-accent)]"
-            checked={recordManifestDiffs}
-            onChange={(event) => onRecordManifestDiffsChange(event.target.checked)}
+        {/* The ⓘ sits beside the label, not in it: inside, its name and its
+            tip would become part of the checkbox's own accessible name. */}
+        <span className="flex items-start gap-1 border-t border-line-soft pt-4">
+          <label className="flex items-start gap-2.5">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 accent-[var(--color-accent)]"
+              checked={recordManifestDiffs}
+              onChange={(event) => onRecordManifestDiffsChange(event.target.checked)}
+            />
+            <span className="min-w-0">
+              <span className="text-[13px] text-fg">Keep the field-level diff of manifest writes</span>
+              {/* The part that is a warning stays on the page. */}
+              <span className="mt-0.5 block text-[12px] leading-snug text-muted">
+                Can keep sensitive values. A Secret's own diff is never stored.
+              </span>
+            </span>
+          </label>
+          <InfoTip
+            label="About manifest diffs"
+            tip={
+              <>
+                An <code>update</code> row already says a manifest was applied; this makes it say
+                what changed. Off by default, because a manifest body can hold values as sensitive
+                as a Secret's without the object being one - an inlined token in a ConfigMap, a
+                certificate in a Deployment's env - so this is a decision to retain more, not a
+                cosmetic toggle. A Secret's own diff is never stored, whatever this is set to, and
+                the stored diff is pruned by the retention window above like every other row.
+              </>
+            }
           />
-          <span className="min-w-0">
-            <span className="inline-flex items-center gap-1 text-[13px] text-fg">
-              Keep the field-level diff of manifest writes
-              <InfoTip
-                label="About manifest diffs"
-                tip={
-                  <>
-                    An <code>update</code> row already says a manifest was applied; this makes it say
-                    what changed. Off by default, because a manifest body can hold values as sensitive
-                    as a Secret's without the object being one - an inlined token in a ConfigMap, a
-                    certificate in a Deployment's env - so this is a decision to retain more, not a
-                    cosmetic toggle. A Secret's own diff is never stored, whatever this is set to, and
-                    the stored diff is pruned by the retention window above like every other row.
-                  </>
-                }
-              />
-            </span>
-            {/* The part that is a warning stays on the page. */}
-            <span className="mt-0.5 block text-[12px] leading-snug text-muted">
-              Can keep sensitive values. A Secret's own diff is never stored.
-            </span>
-          </span>
-        </label>
+        </span>
         <Effective
           label="Right now"
           value={effective.record_manifest_diffs ? 'kept' : 'not kept'}
@@ -253,23 +255,21 @@ export function AuditSettingsPanel({
       >
         {effective.recording_available ? (
           <>
-            <label className="flex items-start gap-2.5">
-              <input
-                type="checkbox"
-                className="mt-0.5 size-4 accent-[var(--color-accent)]"
-                checked={recordSessions}
-                onChange={(event) => onRecordSessionsChange(event.target.checked)}
+            <span className="flex items-start gap-1">
+              <label className="flex items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 size-4 accent-[var(--color-accent)]"
+                  checked={recordSessions}
+                  onChange={(event) => onRecordSessionsChange(event.target.checked)}
+                />
+                <span className="min-w-0 text-[13px] text-fg">Record exec and attach sessions</span>
+              </label>
+              <InfoTip
+                label="About recording sessions"
+                tip="Turning this off stops the next session from being recorded and leaves the ones already running alone. Sessions are still audited either way - what is lost is the replay."
               />
-              <span className="min-w-0">
-                <span className="inline-flex items-center gap-1 text-[13px] text-fg">
-                  Record exec and attach sessions
-                  <InfoTip
-                    label="About recording sessions"
-                    tip="Turning this off stops the next session from being recorded and leaves the ones already running alone. Sessions are still audited either way - what is lost is the replay."
-                  />
-                </span>
-              </span>
-            </label>
+            </span>
             <Effective
               label="Right now"
               value={effective.record_exec_sessions ? 'recording' : 'not recording'}

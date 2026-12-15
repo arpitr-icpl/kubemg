@@ -367,11 +367,17 @@ export function GeneralSettings() {
             <Field
               label="Agent-mode kubeconfig files"
               htmlFor="kubeconfig_issuance"
-              hint={issuance === 'cli_only' ? 'CLI only.' : 'Console and CLI.'}
+              // The scope is what an admin weighs before choosing, so it stays
+              // on the page; the reason behind it is a hover away.
+              hint={
+                issuance === 'cli_only'
+                  ? 'CLI only. Direct-mode clusters are unaffected.'
+                  : 'Console and CLI. Direct-mode clusters are unaffected.'
+              }
               info={
                 issuance === 'cli_only'
-                  ? 'Not handed out. kubectl reaches agent-mode clusters through the CLI only. Direct-mode clusters are unaffected - their credential is a token the cluster mints, which no CLI session governs.'
-                  : 'Handed out from the console, alongside the CLI.'
+                  ? "Not handed out. kubectl reaches agent-mode clusters through the CLI only. A direct-mode cluster's credential is a token the cluster mints, which no CLI session governs."
+                  : "Handed out from the console, alongside the CLI. A direct-mode cluster's credential is a token the cluster mints, which this setting does not govern."
               }
             >
               <Select

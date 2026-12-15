@@ -265,35 +265,35 @@ export function AgentSettings() {
               bodyClassName="flex flex-col gap-4 p-4"
             >
               <span className="flex items-start gap-1">
-              <label className="flex items-start gap-2.5">
-                <input
-                  type="checkbox"
-                  className="mt-0.5 size-4 accent-[var(--color-accent)]"
-                  checked={draft.shell_enabled}
-                  disabled={!settings.defaults.shell_enabled}
-                  onChange={(event) => set('shell_enabled', event.target.checked)}
+                <label className="flex items-start gap-2.5">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-4 accent-[var(--color-accent)]"
+                    checked={draft.shell_enabled}
+                    disabled={!settings.defaults.shell_enabled}
+                    onChange={(event) => set('shell_enabled', event.target.checked)}
+                  />
+                  <span className="min-w-0">
+                    <span className="text-[13px] text-fg">Offer a browser shell on agent-mode clusters</span>
+                    {/* A warning stays on the page; the explanation is a hover away. */}
+                    {settings.defaults.shell_enabled ? null : (
+                      <span className="mt-0.5 block text-[12px] leading-snug text-warn">
+                        This server was started without a shell image, so there is nothing to run.
+                      </span>
+                    )}
+                  </span>
+                </label>
+                <InfoTip
+                  label="About the browser shell"
+                  tip={
+                    <>
+                      A pod with <code>kubectl</code> in it, started only when somebody asks. It holds no
+                      cluster credential of its own: its kubeconfig points back at this server, so every
+                      command it runs is impersonated as the operator, answered by the cluster's own RBAC
+                      and audited. Turning this off refuses new shells and leaves running ones alone.
+                    </>
+                  }
                 />
-                <span className="min-w-0">
-                  <span className="text-[13px] text-fg">Offer a browser shell on agent-mode clusters</span>
-                  {/* A warning stays on the page; the explanation is a hover away. */}
-                  {settings.defaults.shell_enabled ? null : (
-                    <span className="mt-0.5 block text-[12px] leading-snug text-warn">
-                      This server was started without a shell image, so there is nothing to run.
-                    </span>
-                  )}
-                </span>
-              </label>
-              <InfoTip
-                label="About the browser shell"
-                tip={
-                  <>
-                    A pod with <code>kubectl</code> in it, started only when somebody asks. It holds no
-                    cluster credential of its own: its kubeconfig points back at this server, so every
-                    command it runs is impersonated as the operator, answered by the cluster's own RBAC
-                    and audited. Turning this off refuses new shells and leaves running ones alone.
-                  </>
-                }
-              />
               </span>
 
               <Field
