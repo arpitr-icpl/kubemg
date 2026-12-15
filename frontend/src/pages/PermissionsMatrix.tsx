@@ -492,6 +492,7 @@ function GrantSheet({
     </Sheet>
     {roleHelper ? (
       <TeamRoleSheet
+        clusterId={cluster.id}
         groupName={subject.name}
         k8sName={k8sName}
         clusterName={cluster.name}

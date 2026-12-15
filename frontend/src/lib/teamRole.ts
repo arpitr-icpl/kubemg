@@ -283,3 +283,64 @@ export function buildTeamRole(input: TeamRoleInput): TeamRoleResult {
 export function applyCommand(): string {
   return 'kubectl apply -f team-role.yaml'
 }
+
+/** The part of a binding the status check reads; the console's list entry has it. */
+export interface BindingFact {
+  name: string
+  /** Empty for a ClusterRoleBinding. */
+  namespace?: string
+  role_kind: string
+  role_name: string
+  cluster_scoped?: boolean
+  subjects: { kind: string; name: string }[]
+}
+
+export type TeamBindingState = 'bound' | 'not-bound' | 'different'
+
+export interface TeamBindingStatus {
+  /** The namespace, or empty for the cluster-wide check. */
+  namespace: string
+  state: TeamBindingState
+  /** For `different`: what the team is bound to there instead. */
+  others: string[]
+}
+
+/** The roles a team is bound to where it is not the one that was generated. */
+function describeBinding(binding: BindingFact): string {
+  return `${binding.role_kind} ${binding.role_name}`
+}
+
+/**
+ * teamBindingStatus says, for each place the generated role should apply, whether
+ * the cluster's bindings agree: the team is bound to that role (`bound`), to
+ * nothing (`not-bound`), or only to some other role (`different`). It reads what
+ * the cluster reports and keeps nothing: the answer is only as old as the read.
+ */
+export function teamBindingStatus(
+  input: Pick<TeamRoleInput, 'k8sName' | 'roleName' | 'namespaces'>,
+  bindings: BindingFact[],
+): TeamBindingStatus[] {
+  const team = teamGroupName(input.k8sName)
+  const forTeam = bindings.filter((b) => b.subjects.some((s) => s.kind === 'Group' && s.name === team))
+
+  const check = (namespace: string, there: BindingFact[], wantKind: 'Role' | 'ClusterRole'): TeamBindingStatus => {
+    if (there.some((b) => b.role_kind === wantKind && b.role_name === input.roleName)) {
+      return { namespace, state: 'bound', others: [] }
+    }
+    if (there.length > 0) {
+      return { namespace, state: 'different', others: [...new Set(there.map(describeBinding))] }
+    }
+    return { namespace, state: 'not-bound', others: [] }
+  }
+
+  if (input.namespaces.length === 0) {
+    return [check('', forTeam.filter((b) => !b.namespace), 'ClusterRole')]
+  }
+  return [...new Set(input.namespaces)].map((namespace) =>
+    check(
+      namespace,
+      forTeam.filter((b) => b.namespace === namespace),
+      'Role',
+    ),
+  )
+}
