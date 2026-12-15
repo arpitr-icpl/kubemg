@@ -12,6 +12,7 @@ import {
 } from '../api/client'
 import type { Cluster, Group, K8sRole, Permission, SubjectType, User } from '../api/types'
 import { AppShell } from '../components/AppShell'
+import { TeamRoleSheet } from '../components/TeamRoleSheet'
 import { formatInstant } from '../lib/time'
 import {
   Avatar,
@@ -325,6 +326,11 @@ export function PermissionsMatrix() {
           subject={editing.subject}
           cluster={editing.cluster}
           current={granted.get(cellKey(editing.subject.id, editing.cluster.id)) ?? null}
+          k8sName={
+            editing.subject.type === 'group'
+              ? (groups.find((group) => group.id === editing.subject.id)?.k8s_name ?? '')
+              : ''
+          }
           onClose={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null)
@@ -340,18 +346,22 @@ function GrantSheet({
   subject,
   cluster,
   current,
+  k8sName,
   onClose,
   onSaved,
 }: {
   subject: Subject
   cluster: Cluster
   current: Permission | null
+  /** The group's Kubernetes name; empty for a user or a group that has none. */
+  k8sName: string
   onClose: () => void
   onSaved: () => Promise<void>
 }) {
   const [role, setRole] = useState<K8sRole>((current?.k8s_role as K8sRole) ?? 'view')
   // custom asserts only a group's team name, so it is offered for a group on an
   // agent cluster, and (so an existing one can be read) where it is already held.
+  const [roleHelper, setRoleHelper] = useState(false)
   const customAllowed =
     (subject.type === 'group' && cluster.connection_mode === 'agent') || current?.k8s_role === 'custom'
   const [namespaces, setNamespaces] = useState(current?.namespaces.join(', ') ?? '')
@@ -402,6 +412,7 @@ function GrantSheet({
   }
 
   return (
+    <>
     <Sheet
       eyebrow={current ? 'Edit access' : 'Grant access'}
       title={`${subject.name} → ${cluster.name}`}
@@ -451,6 +462,13 @@ function GrantSheet({
             </option>
           ))}
         </Select>
+      {role === 'custom' && subject.type === 'group' ? (
+          <div className="mt-2">
+            <Button type="button" variant="ghost" onClick={() => setRoleHelper(true)}>
+              Custom role: generate the Role to apply
+            </Button>
+          </div>
+        ) : null}
       </Field>
 
       <Field
@@ -472,5 +490,18 @@ function GrantSheet({
 
       {error ? <Notice tone="error">{error}</Notice> : null}
     </Sheet>
+    {roleHelper ? (
+      <TeamRoleSheet
+        groupName={subject.name}
+        k8sName={k8sName}
+        clusterName={cluster.name}
+        initialNamespaces={namespaces
+          .split(',')
+          .map((value) => value.trim())
+          .filter(Boolean)}
+        onClose={() => setRoleHelper(false)}
+      />
+    ) : null}
+    </>
   )
 }
