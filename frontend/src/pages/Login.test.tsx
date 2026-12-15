@@ -62,7 +62,7 @@ function auth(
 
 async function draw(signIn?: AuthState['signIn'], adoptSession?: AuthState['adoptSession']) {
   const view = render(
-    <BrandingContext.Provider value={{ branding: {}, refresh: async () => {} }}>
+    <BrandingContext.Provider value={{ branding: {}, loaded: true, refresh: async () => {} }}>
       <AuthContext.Provider value={auth(signIn, adoptSession)}>
         <Login />
       </AuthContext.Provider>

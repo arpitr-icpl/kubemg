@@ -29,7 +29,7 @@ import {
 } from 'lucide-react'
 import type { Cluster, Environment } from '../api/types'
 import { TONE_FILL, TONE_SOFT, TONE_TEXT, clusterStateLabel, clusterTone } from '../lib/status'
-import { formatInstant, relativeAge } from '../lib/time'
+import { formatInstant, relativeAge, useAgeClock } from '../lib/time'
 import type { Tone } from '../lib/status'
 import { usageTone } from '../lib/units'
 
@@ -121,6 +121,8 @@ export function Pill({
  * plain text — there is no useful `<time>` element to wrap around nothing.
  */
 export function Age({ iso }: { iso: string | undefined }) {
+  // Its own clock, so the age moves on in a row that does not redraw.
+  useAgeClock()
   if (!iso) return <span className="whitespace-nowrap tabular-nums">never</span>
   return (
     <time dateTime={iso} title={formatInstant(iso)} className="whitespace-nowrap tabular-nums">

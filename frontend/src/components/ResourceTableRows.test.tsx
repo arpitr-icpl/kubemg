@@ -6,8 +6,9 @@ import { useMemo, useState } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import type { Pod, Workload } from '../api/types'
+import type { Pod, PodUsage, Workload } from '../api/types'
 import type { SelectedRow } from '../lib/selection'
+import { podUsageIndex } from '../lib/units'
 import { ResourceView } from './ResourceTables'
 import type { LoadedResource, OpenRowAction, RowSelection } from './ResourceTables'
 
@@ -133,6 +134,33 @@ describe('a long resource list', () => {
     fireEvent.click(screen.getByRole('button', { name: 'render the page' }))
 
     expect(renders.pod).toBe(0)
+  })
+
+  it('redraws only the pod row whose reading moved on a live tick', () => {
+    const sample = (name: string, cpu: number): PodUsage => ({
+      name,
+      namespace: 'team',
+      cpu_millicores: cpu,
+      memory_bytes: 1 << 20,
+      containers: [],
+    })
+    const before: LoadedResource = {
+      kind: 'pods',
+      rows: pods,
+      usage: podUsageIndex(pods.map((pod) => sample(pod.name, 10))),
+    }
+    // A new index on every tick, as the live loader builds it; one pod moved.
+    const after: LoadedResource = {
+      ...before,
+      usage: podUsageIndex(pods.map((pod) => sample(pod.name, pod.name === 'pod-7' ? 20 : 10))),
+    }
+    const { rerender } = render(<Page loaded={before} onDelete={() => {}} />)
+    renders.pod = 0
+
+    rerender(<Page loaded={after} onDelete={() => {}} />)
+
+    // podTone is read twice per pod row drawn.
+    expect(renders.pod).toBe(2)
   })
 
   it('still selects every row shown from the header', () => {
