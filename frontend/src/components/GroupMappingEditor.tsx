@@ -52,6 +52,7 @@ const ROLE_LABEL: Record<K8sRole, string> = {
   view: 'View',
   edit: 'Edit',
   'cluster-admin': 'Cluster admin',
+  custom: 'Custom',
 }
 
 type Draft = {
