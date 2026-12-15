@@ -13,6 +13,8 @@ describe('panelLeft', () => {
   })
 
   it('pins to the left edge on a viewport narrower than the panel', () => {
+    // The panel's own max-width caps it at the viewport less 16px, so pinned
+    // here it ends 8px from the right edge too.
     expect(panelLeft(100, 256, 240)).toBe(8)
   })
 })

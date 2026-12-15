@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 
 /** secondsUntil returns whole seconds left before an ISO timestamp, never negative. */
 export function secondsUntil(iso: string): number {
@@ -183,6 +183,42 @@ export function formatCountdown(totalSeconds: number): string {
     return `in ${Math.floor(totalSeconds / 3600)}h ${Math.floor((totalSeconds % 3600) / 60)}m`
   }
   return `in ${Math.floor(totalSeconds / 86400)}d ${Math.floor((totalSeconds % 86400) / 3600)}h`
+}
+
+/** How often an age on screen is read again. Ages read in minutes, so a
+    half-minute step keeps "just now" from outstaying 75 seconds. */
+const AGE_TICK_MS = 30_000
+
+let ageTick = 0
+const ageListeners = new Set<() => void>()
+let ageTimer: number | undefined
+
+function subscribeAgeClock(listener: () => void): () => void {
+  ageListeners.add(listener)
+  if (ageTimer === undefined) {
+    ageTimer = window.setInterval(() => {
+      ageTick++
+      for (const notify of ageListeners) notify()
+    }, AGE_TICK_MS)
+  }
+  return () => {
+    ageListeners.delete(listener)
+    if (ageListeners.size === 0 && ageTimer !== undefined) {
+      window.clearInterval(ageTimer)
+      ageTimer = undefined
+    }
+  }
+}
+
+/**
+ * useAgeClock re-renders its caller on one shared half-minute tick, so a
+ * relative age stays true by itself. A row memoized against unchanged data no
+ * longer redraws when the page does, and an age that waited on its row would
+ * stay at "just now" until the data moved. One timer serves every age on the
+ * page, however many rows there are, and stops when the last one goes.
+ */
+export function useAgeClock(): number {
+  return useSyncExternalStore(subscribeAgeClock, () => ageTick)
 }
 
 /**

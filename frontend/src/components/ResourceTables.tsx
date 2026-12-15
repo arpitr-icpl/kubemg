@@ -21,7 +21,6 @@ import type {
   PersistentVolumeClaim,
   Pod,
   PodDisruptionBudget,
-  PodUsage,
   ReplicaSet,
   ResourceQuota,
   RoleBindingEntry,
@@ -1193,12 +1192,18 @@ function PodTable({
       <tbody>
         {rows.map((pod, index) => {
           const row = selectable[index]
+          // A row takes its own two readings, not the whole index: every live
+          // tick is a new index, and a row handed it would redraw whether or
+          // not its own numbers moved.
+          const sample = usage?.get(`${pod.namespace}/${pod.name}`)
           return (
             <PodRow
               key={row.key}
               pod={pod}
               row={row}
-              usage={usage}
+              metrics={usage !== null}
+              cpu={sample?.cpu_millicores}
+              memory={sample?.memory_bytes}
               showNamespace={showNamespace}
               selecting={Boolean(selection)}
               selected={selection ? selection.has(row.key) : false}
@@ -1223,7 +1228,9 @@ function PodTable({
 const PodRow = memo(function PodRow({
   pod,
   row,
-  usage,
+  metrics,
+  cpu,
+  memory,
   showNamespace,
   selecting,
   selected,
@@ -1235,7 +1242,11 @@ const PodRow = memo(function PodRow({
   pod: Pod
   /** The row as a selection target, built once per list by the table. */
   row: SelectedRow
-  usage: PodUsageIndex | null
+  /** Whether the cluster serves the Metrics API at all. */
+  metrics: boolean
+  /** This pod's readings, absent until metrics-server has sampled it. */
+  cpu?: number
+  memory?: number
   showNamespace: boolean
   selecting: boolean
   selected: boolean
@@ -1279,20 +1290,8 @@ const PodRow = memo(function PodRow({
           </span>
         </span>
       </Td>
-      <UsageCell
-        usage={usage}
-        pod={pod}
-        resource="cpu"
-        read={(sample) => sample.cpu_millicores}
-        format={formatCPU}
-      />
-      <UsageCell
-        usage={usage}
-        pod={pod}
-        resource="memory"
-        read={(sample) => sample.memory_bytes}
-        format={formatMemory}
-      />
+      <UsageCell metrics={metrics} used={cpu} pod={pod} resource="cpu" format={formatCPU} />
+      <UsageCell metrics={metrics} used={memory} pod={pod} resource="memory" format={formatMemory} />
       <Td
         className={`hidden font-data text-[12.5px] md:table-cell ${
           pod.restarts > 0 ? 'text-warn' : 'text-muted'
@@ -1328,30 +1327,28 @@ const USAGE_TEXT = { ok: 'text-muted', warn: 'text-warn', bad: 'text-danger' } a
  * sampled it yet.
  */
 function UsageCell({
-  usage,
+  metrics,
+  used,
   pod,
   resource,
-  read,
   format,
 }: {
-  usage: PodUsageIndex | null
+  metrics: boolean
+  used: number | undefined
   pod: Pod
   resource: 'cpu' | 'memory'
-  read: (sample: PodUsage) => number
   format: (value: number) => string
 }) {
-  const sample = usage?.get(`${pod.namespace}/${pod.name}`)
-  if (!sample) {
+  if (used === undefined) {
     return (
       <Td className="hidden font-data text-[12.5px] text-faint sm:table-cell">
-        <span title={usage ? 'No sample for this pod yet' : 'This cluster serves no Metrics API'}>
+        <span title={metrics ? 'No sample for this pod yet' : 'This cluster serves no Metrics API'}>
           -
         </span>
       </Td>
     )
   }
 
-  const used = read(sample)
   const limit = podLimit(pod.containers, resource)
   const percent = limit > 0 ? ratio(used, limit) : null
 
