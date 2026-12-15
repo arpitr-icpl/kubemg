@@ -67,6 +67,12 @@ export function MetricsChart({
   pod,
   /** Rendered instead of the chart when the cluster has no metrics datasource. */
   onConfigure,
+  /**
+   * When true and the datasource is absent, renders nothing instead of an empty
+   * state card. Use on sibling charts when a neighbouring chart already carries
+   * the "no datasource" message, so it appears exactly once per section.
+   */
+  suppressMissing,
 }: {
   cluster: Cluster
   title: string
@@ -74,6 +80,7 @@ export function MetricsChart({
   namespace?: string
   pod?: string
   onConfigure?: () => void
+  suppressMissing?: boolean
 }) {
   const { result, loading, error, missing, explore, range, reload: load } = useMetricsQuery({
     cluster,
@@ -84,21 +91,22 @@ export function MetricsChart({
   const [showTable, setShowTable] = useState(false)
 
   if (missing) {
+    if (suppressMissing) return null
     return (
       <div className="card p-4">
         <EmptyState
           icon={<LineChart aria-hidden="true" className="size-5" />}
           title="No metrics datasource"
-        >
-          This cluster has no metrics backend registered, so there is no history to
-          read - the live meters are all kubemg can show.
-          {onConfigure ? (
-            <span className="mt-3 block">
+          action={
+            onConfigure ? (
               <Button type="button" onClick={onConfigure}>
                 Configure a datasource
               </Button>
-            </span>
-          ) : null}
+            ) : undefined
+          }
+        >
+          This cluster has no metrics backend registered, so there is no history to
+          read - the live meters are all kubemg can show.
         </EmptyState>
       </div>
     )

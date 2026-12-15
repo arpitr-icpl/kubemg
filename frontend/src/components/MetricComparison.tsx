@@ -35,11 +35,18 @@ export function MetricComparison({
   namespace,
   /** Rendered instead of the table when the cluster has no metrics datasource. */
   onConfigure,
+  /**
+   * When true and the datasource is absent, renders nothing instead of an empty
+   * state card. Use when a sibling chart on the same page already carries the
+   * "no datasource" message.
+   */
+  suppressMissing,
 }: {
   cluster: Cluster
   kinds: ComparisonKind[]
   namespace?: string
   onConfigure?: () => void
+  suppressMissing?: boolean
 }) {
   const { range } = useTimeRange()
   const [kind, setKind] = useState<MetricKind>(kinds[0]?.kind ?? 'cluster_cpu_by_namespace')
@@ -69,21 +76,22 @@ export function MetricComparison({
   }, [load])
 
   if (missing) {
+    if (suppressMissing) return null
     return (
       <div className="card p-4">
         <EmptyState
           icon={<TrendingUp aria-hidden="true" className="size-5" />}
           title="No metrics datasource"
-        >
-          Ranking a window against the one before it needs a metrics backend to read
-          history from. The live meters are all kubemg can show without one.
-          {onConfigure ? (
-            <span className="mt-3 block">
+          action={
+            onConfigure ? (
               <Button type="button" onClick={onConfigure}>
                 Configure a datasource
               </Button>
-            </span>
-          ) : null}
+            ) : undefined
+          }
+        >
+          Ranking a window against the one before it needs a metrics backend to read
+          history from. The live meters are all kubemg can show without one.
         </EmptyState>
       </div>
     )
