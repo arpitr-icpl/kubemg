@@ -3,7 +3,9 @@ import {
   buildTeamRole,
   templateRules,
   teamGroupName,
+  teamBindingStatus,
   warningsFor,
+  type BindingFact,
   type TeamRoleInput,
   type TeamRoleTemplate,
 } from './teamRole'
@@ -115,5 +117,53 @@ describe('team role input checks', () => {
     const rules = [{ apiGroups: [''], resources: ['pods'], verbs: ['get'], resourceNames: ['a: b', '*'] }]
     const result = buildTeamRole({ k8sName: 'sdl', roleName: 'r', namespaces: ['n'], rules })
     expect(result.yaml).toContain('resourceNames: ["a: b", "*"]')
+  })
+})
+
+describe('team binding status', () => {
+  const team = { k8sName: 'sdl', roleName: 'sdl-shell', namespaces: ['payments', 'orders'] }
+  const binding = (over: Partial<BindingFact>): BindingFact => ({
+    name: 'sdl-shell',
+    namespace: 'payments',
+    role_kind: 'Role',
+    role_name: 'sdl-shell',
+    subjects: [{ kind: 'Group', name: 'kubemg:g:sdl' }],
+    ...over,
+  })
+
+  it('says bound, not bound and different, per namespace', () => {
+    const status = teamBindingStatus(team, [
+      binding({}),
+      binding({ namespace: 'orders', name: 'other', role_name: 'edit-everything', role_kind: 'ClusterRole' }),
+    ])
+    expect(status).toEqual([
+      { namespace: 'payments', state: 'bound', others: [] },
+      { namespace: 'orders', state: 'different', others: ['ClusterRole edit-everything'] },
+    ])
+    expect(teamBindingStatus(team, [])).toEqual([
+      { namespace: 'payments', state: 'not-bound', others: [] },
+      { namespace: 'orders', state: 'not-bound', others: [] },
+    ])
+  })
+
+  it('ignores a binding of someone else, and a binding of the same name for another team', () => {
+    const status = teamBindingStatus(team, [
+      binding({ subjects: [{ kind: 'Group', name: 'kubemg:g:uec' }] }),
+      binding({ subjects: [{ kind: 'User', name: 'kubemg:g:sdl' }] }),
+    ])
+    expect(status.map((s) => s.state)).toEqual(['not-bound', 'not-bound'])
+  })
+
+  it('does not count a binding to a role of the right name but the wrong kind as bound', () => {
+    const status = teamBindingStatus({ ...team, namespaces: ['payments'] }, [binding({ role_kind: 'ClusterRole' })])
+    expect(status[0].state).toBe('different')
+  })
+
+  it('checks a ClusterRoleBinding when no namespace was chosen', () => {
+    const cluster = { ...team, namespaces: [] }
+    const crb = binding({ namespace: undefined, role_kind: 'ClusterRole', cluster_scoped: true })
+    expect(teamBindingStatus(cluster, [crb])).toEqual([{ namespace: '', state: 'bound', others: [] }])
+    // A namespaced binding is not the cluster-wide one.
+    expect(teamBindingStatus(cluster, [binding({})])[0].state).toBe('not-bound')
   })
 })
