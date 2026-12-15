@@ -86,6 +86,13 @@ negotiate the capability, drops the tunnel as an unparseable JSON frame does.
 The agent closes the stream a frame it cannot read names, rather than skip the
 frame and leave a gap in the session.
 
+The header is fixed by the capability name. A reader refuses a flag bit it does
+not know rather than skip it, since a skipped bit could change what the chunk
+means, and on the bastion that drops the tunnel and every session on the
+cluster with it. So a new flag, frame type or header field ships under a new
+capability name (`binary-stream-data-v2`, say), offered and granted like this
+one, never as a change to `binary-stream-data`.
+
 **Two outbound queues on each side.** Stream frames (`stream_*`) go in an
 *urgent* queue; `request`, `response` and `response_part` go in a *bulk* one.
 The single writer drains urgent first and gives bulk a turn every
