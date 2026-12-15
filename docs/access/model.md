@@ -73,6 +73,8 @@ Groups carry the role, never the namespace list; namespace scope is enforced by 
 - `kubemg:users` still reads CRD definitions, Gateway API and Istio objects, and PrometheusRules (`kubemg-custom-resource-view`), so a `custom` member can read those too.
 - Removing someone from the group removes the access with no change on the cluster.
 
+A step-by-step example, including the Role to bind and the single sign-on route, is in [Team roles](team-roles.md).
+
 ### Team groups
 
 In agent mode, a caller who reaches a cluster through a kubemg group grant is also asserted as that team: `kubemg:g:<kubernetes-name>`, once for each group that grants them the cluster. The *Kubernetes name* is a name each group has besides its display name (see [Team groups](#team-groups) below); `payments` and `platform` below are Kubernetes names. A caller in `payments` and `platform`, both granted `prod`, carries:
