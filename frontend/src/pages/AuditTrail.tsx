@@ -27,7 +27,6 @@ import type { VerbGroup } from '../components/VerbPicker'
 import { AuditRecordSheet } from '../components/AuditRecordSheet'
 import { ManifestDiffView } from '../components/ManifestDiffView'
 import { nameBesidePath } from '../lib/fleet'
-import { timeRangeLabel } from '../lib/timerange'
 import { useUrlFlag, useUrlList, useUrlText } from '../lib/urlState'
 import { useTimeRange } from '../state/timerange-context'
 import {
@@ -467,31 +466,20 @@ export function AuditTrail() {
               </Chip>
             ) : null}
 
-            <span className="ml-auto text-body text-muted">
-              {total} {total === 1 ? 'record' : 'records'}
-            </span>
-          </div>
-
-          {/* The window, on a row of its own. The preset itself is the
-              console's, up in the header — what stays here is the boundary a
-              preset cannot express, and the reading of whichever is in force,
-              because a page of records has to say what window it counted. */}
-          <div className="flex flex-wrap items-center gap-2.5 border-b border-line-soft px-4 py-2.5">
-            {!from && !to ? (
-              <span className="text-body text-muted">{timeRangeLabel(range)}</span>
-            ) : null}
-
             <Chip active={showWindow} onClick={() => setShowWindow((current) => !current)}>
               <CalendarClock aria-hidden="true" className="size-3.5" />
               Exact window
             </Chip>
-
             {from || to ? (
               <span className="font-data text-meta text-accent">
                 {from ? formatInstant(from, { seconds: true }) : 'anything'} →{' '}
                 {to ? formatInstant(to, { seconds: true }) : 'now'}
               </span>
             ) : null}
+
+            <span className="ml-auto text-body text-muted">
+              {total} {total === 1 ? 'record' : 'records'}
+            </span>
           </div>
 
           {showWindow ? (

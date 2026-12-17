@@ -30,6 +30,7 @@ import {
   Select,
   Sheet,
   StatTile,
+  StatTiles,
   Table,
   Td,
   Th,
@@ -165,13 +166,12 @@ export function MachineAccounts() {
         {error ? <Notice tone="error">{error}</Notice> : null}
         {rowError ? <Notice tone="error">{rowError}</Notice> : null}
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatTiles counts={[accounts.length]} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatTile icon={Bot} label="Accounts" value={accounts.length} />
           <StatTile
             icon={Network}
             label="With cluster access"
             value={accounts.filter((entry) => entry.access.length > 0).length}
-            sub={`of ${accounts.length}`}
           />
           <StatTile
             icon={KeyRound}
@@ -185,7 +185,7 @@ export function MachineAccounts() {
             value={accounts.filter((entry) => !entry.is_active).length}
             tone={accounts.some((entry) => !entry.is_active) ? 'warn' : 'neutral'}
           />
-        </div>
+        </StatTiles>
 
         <div className="card min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
@@ -195,11 +195,11 @@ export function MachineAccounts() {
               label="Filter machine accounts"
               placeholder="Filter by name…"
             />
-            <span className="ml-auto text-body text-muted">
-              {visible.length === accounts.length
-                ? `${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'}`
-                : `${visible.length} of ${accounts.length}`}
-            </span>
+            {visible.length === accounts.length ? null : (
+              <span className="ml-auto text-body text-muted">
+                {visible.length} of {accounts.length}
+              </span>
+            )}
           </div>
 
           <Table>

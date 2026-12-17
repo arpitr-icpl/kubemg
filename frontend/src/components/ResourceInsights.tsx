@@ -262,11 +262,12 @@ export function ResourceInsights({
               named[0].tone === 'bad' ? 'text-danger' : 'text-warn'
             }`}
           />
-          <div className="flex min-w-0 flex-1 items-center gap-x-2 overflow-hidden">
+          {/* One a line on a phone: side by side, the names are what truncates away. */}
+          <div className="flex min-w-0 flex-1 flex-col gap-x-2 gap-y-1 overflow-hidden sm:flex-row sm:items-center">
             {named.map((alert, index) => (
               <span key={alert.key} className="flex min-w-0 items-baseline gap-2">
                 {index > 0 ? (
-                  <span aria-hidden="true" className="text-faint">
+                  <span aria-hidden="true" className="hidden text-faint sm:inline">
                     ·
                   </span>
                 ) : null}

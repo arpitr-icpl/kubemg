@@ -16,7 +16,9 @@ import {
   Age,
   Avatar,
   Button,
+  Dialog,
   EmptyState,
+  Field,
   IconButton,
   Notice,
   Panel,
@@ -26,6 +28,7 @@ import {
   StatTiles,
   Table,
   Td,
+  TextArea,
   Th,
 } from '../primitives'
 import { JitRequestModal } from './JitRequestModal'
@@ -85,6 +88,7 @@ export function JitApprovalsPanel({
   const [error, setError] = useState<string | null>(null)
   const [busyRow, setBusyRow] = useState<string | null>(null)
   const [requesting, setRequesting] = useState(false)
+  const [ending, setEnding] = useState<{ request: JitRequest; act: EndingAct } | null>(null)
   // The local clock the countdowns are drawn against; see the note above.
   const [tick, setTick] = useState(() => Date.now())
 
@@ -138,15 +142,8 @@ export function JitApprovalsPanel({
   async function decide(
     request: JitRequest,
     apply: (id: string, comment?: string) => Promise<JitRequest>,
-    prompt?: string,
+    comment?: string,
   ) {
-    let comment: string | undefined
-    if (prompt) {
-      const answer = window.prompt(prompt)
-      // A dismissed prompt is a cancelled decision, not an empty comment.
-      if (answer === null) return
-      comment = answer
-    }
     setBusyRow(request.id)
     setError(null)
     try {
@@ -201,7 +198,7 @@ export function JitApprovalsPanel({
       ) : null}
 
       <Panel
-        title={waiting.length === 1 ? '1 request waiting' : `${waiting.length} requests waiting`}
+        title="Waiting"
         actions={
           <Button variant="primary" onClick={() => setRequesting(true)}>
             <Plus aria-hidden="true" className="size-4" />
@@ -211,15 +208,7 @@ export function JitApprovalsPanel({
       >
         {loading && !list ? <p className="px-4 py-6 text-body text-muted">Loading…</p> : null}
         {!loading && waiting.length === 0 ? (
-          <EmptyState
-            title="Nothing waiting"
-            action={
-              <Button onClick={() => setRequesting(true)}>
-                <Plus aria-hidden="true" className="size-4" />
-                Request access
-              </Button>
-            }
-          />
+          <EmptyState title="Nothing waiting" />
         ) : null}
 
         {waiting.length > 0 ? (
@@ -276,13 +265,10 @@ export function JitApprovalsPanel({
                     <Button
                       disabled={busyRow === request.id}
                       onClick={() =>
-                        void decide(
+                        setEnding({
                           request,
-                          rejectJitRequest,
-                          request.requester_id === user?.id
-                            ? 'Withdraw this request? You can add a note:'
-                            : 'Why is this being rejected? The requester sees this:',
-                        )
+                          act: request.requester_id === user?.id ? 'withdraw' : 'reject',
+                        })
                       }
                     >
                       <X aria-hidden="true" className="size-4" />
@@ -302,14 +288,8 @@ export function JitApprovalsPanel({
         ) : null}
       </Panel>
 
-      <Panel
-        title="Elevations in force"
-      >
-        {live.length === 0 ? (
-          <EmptyState
-            title="No elevated access in force"
-          />
-        ) : (
+      {live.length > 0 ? (
+        <Panel title="Elevations in force">
           <Table>
             <thead>
               <tr>
@@ -355,13 +335,7 @@ export function JitApprovalsPanel({
                         <IconButton
                           label={mine ? 'Hand this access back' : 'Revoke this access'}
                           onClick={() =>
-                            void decide(
-                              request,
-                              revokeJitRequest,
-                              mine
-                                ? 'Hand this access back now? You can add a note:'
-                                : 'Why is this being revoked? It ends immediately:',
-                            )
+                            setEnding({ request, act: mine ? 'return' : 'revoke' })
                           }
                           disabled={busyRow === request.id}
                         >
@@ -374,15 +348,11 @@ export function JitApprovalsPanel({
               })}
             </tbody>
           </Table>
-        )}
-      </Panel>
+        </Panel>
+      ) : null}
 
-      <Panel
-        title="Decided requests"
-      >
-        {history.length === 0 ? (
-          <EmptyState title="Nothing decided yet" />
-        ) : (
+      {history.length > 0 ? (
+        <Panel title="Decided">
           <Table>
             <thead>
               <tr>
@@ -411,8 +381,8 @@ export function JitApprovalsPanel({
               ))}
             </tbody>
           </Table>
-        )}
-      </Panel>
+        </Panel>
+      ) : null}
 
       {requesting ? (
         <JitRequestModal
@@ -426,6 +396,18 @@ export function JitApprovalsPanel({
         />
       ) : null}
 
+      {ending ? (
+        <EndingDialog
+          act={ending.act}
+          request={ending.request}
+          onClose={() => setEnding(null)}
+          onConfirm={(comment) => {
+            setEnding(null)
+            void decide(ending.request, ENDING[ending.act].apply, comment)
+          }}
+        />
+      ) : null}
+
       {/* A link from a chat notification names the request it is about. Saying so
           is honest about what this page did with it: it is a queue, not a detail
           view, and the row is above. */}
@@ -435,6 +417,72 @@ export function JitApprovalsPanel({
         </Notice>
       ) : null}
     </div>
+  )
+}
+
+type EndingAct = 'reject' | 'withdraw' | 'revoke' | 'return'
+
+/** Ending a request or a grant: the same question, worded for who is asking. */
+const ENDING: Record<
+  EndingAct,
+  {
+    title: string
+    confirm: string
+    note: string
+    body?: string
+    apply: (id: string, comment?: string) => Promise<JitRequest>
+  }
+> = {
+  reject: { title: 'Reject request?', confirm: 'Reject', note: 'Reason', body: 'The requester sees the reason.', apply: rejectJitRequest },
+  withdraw: { title: 'Withdraw request?', confirm: 'Withdraw', note: 'Note', apply: rejectJitRequest },
+  revoke: { title: 'Revoke access?', confirm: 'Revoke', note: 'Reason', body: 'Access ends immediately.', apply: revokeJitRequest },
+  return: { title: 'Hand access back?', confirm: 'Hand back', note: 'Note', body: 'Access ends immediately.', apply: revokeJitRequest },
+}
+
+function EndingDialog({
+  act,
+  request,
+  onClose,
+  onConfirm,
+}: {
+  act: EndingAct
+  request: JitRequest
+  onClose: () => void
+  onConfirm: (comment: string) => void
+}) {
+  const [note, setNote] = useState('')
+  const { title, confirm, note: label, body } = ENDING[act]
+  return (
+    <Dialog
+      title={title}
+      subject={`${request.requester_username} · ${request.cluster_name}`}
+      tone="danger"
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="button" variant="ghost" pill onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="button" variant="danger" pill onClick={() => onConfirm(note.trim())}>
+            {confirm}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {body ? <p>{body}</p> : null}
+        <Field label={`${label} (optional)`} htmlFor="jit-ending-note">
+          <TextArea
+            id="jit-ending-note"
+            prose
+            rows={3}
+            data-autofocus
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </Field>
+      </div>
+    </Dialog>
   )
 }
 

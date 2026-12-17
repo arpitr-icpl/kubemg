@@ -653,18 +653,13 @@ export function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      {info ? (
-        <span className="flex items-center gap-1">
-          <label htmlFor={htmlFor} className="label">
-            {label}
-          </label>
-          <InfoTip tip={info} label={`About ${label}`} />
-        </span>
-      ) : (
+      {/* One height with or without the tip, so two fields side by side line up. */}
+      <span className="flex min-h-5 items-center gap-1">
         <label htmlFor={htmlFor} className="label">
           {label}
         </label>
-      )}
+        {info ? <InfoTip tip={info} label={`About ${label}`} /> : null}
+      </span>
       {children}
       {error ? (
         <p role="alert" className="text-meta text-danger">
