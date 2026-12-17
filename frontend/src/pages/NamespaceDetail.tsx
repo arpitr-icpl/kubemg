@@ -13,7 +13,7 @@ import { TrafficMapPanel } from '../components/TrafficMap'
 import { ResourceView } from '../components/ResourceTables'
 import { Age, EmptyState, Notice, Panel, StatTile } from '../components/primitives'
 import { CardSkeleton } from '../components/SkeletonLoader'
-import { clusterPageHref, hasTunnel, resourceHref } from '../lib/navigation'
+import { clusterPageHref, hasTunnel, namespaceQuery, resourceHref } from '../lib/navigation'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { phaseTone } from '../lib/status'
 import { useTimeRange } from '../state/timerange-context'
@@ -161,7 +161,7 @@ export function NamespaceDetail() {
       timeRange
       actions={
         <Link
-          to={resourceHref(cluster.id, 'pods', `namespace=${encodeURIComponent(name)}`)}
+          to={resourceHref(cluster.id, 'pods', namespaceQuery(name))}
           className="text-[12.5px] text-accent hover:underline"
         >
           Open in Explore

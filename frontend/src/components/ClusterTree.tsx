@@ -30,6 +30,7 @@ import { fetchResourceCounts } from '../api/client'
 import type { Cluster, ResourceCount } from '../api/types'
 import type { ClusterPage } from '../lib/navigation'
 import {
+  NAMESPACE_PARAM,
   clusterPageHref,
   currentClusterSlot,
   hasTunnel,
@@ -380,7 +381,7 @@ export function ClusterTree({
 
   // The namespace travels in the address, and with none named the tree is asking
   // about the whole cluster rather than about nothing.
-  const namespace = searchParams.get('ns') || ALL_NAMESPACES
+  const namespace = searchParams.get(NAMESPACE_PARAM) || ALL_NAMESPACES
 
   /*
    * Which counts to ask for is decided from the sections' own state and

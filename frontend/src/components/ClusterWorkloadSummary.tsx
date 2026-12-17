@@ -33,7 +33,7 @@ import { EmptyState, Field, Notice, OBJECT_NAME, Panel, Pill, Select, StatTile }
 import { CardSkeleton } from './SkeletonLoader'
 import type { InsightAlert, ResourceInsight } from '../lib/insights'
 import { MAX_ALERTS, podInsights, workloadInsights } from '../lib/insights'
-import { eventsHref, hasTunnel, resourceHref } from '../lib/navigation'
+import { eventsHref, hasTunnel, namespaceQuery, resourceHref } from '../lib/navigation'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { ALL_NAMESPACES } from '../lib/resources'
 import { TONE_FILL } from '../lib/status'
@@ -75,7 +75,7 @@ export function ClusterWorkloadSummary({
 }) {
   const live = hasTunnel(cluster)
   const scope = namespace ?? ALL_NAMESPACES
-  const search = namespace ? `namespace=${encodeURIComponent(namespace)}` : ''
+  const search = namespace ? namespaceQuery(namespace) : ''
 
   const query = useCachedQuery(
     live ? queryKey('cluster-summary-workloads', cluster.id, scope) : null,

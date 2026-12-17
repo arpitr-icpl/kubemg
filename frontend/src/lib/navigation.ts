@@ -106,6 +106,14 @@ export function clusterPageHref(clusterId: number, page: ClusterPage): string {
  * namespace scope travels with the kind, so a click in the tree keeps the
  * namespace the operator is working in.
  */
+/** The query parameter Explore and the tree read the namespace from. */
+export const NAMESPACE_PARAM = 'ns'
+
+/** A namespace as `resourceHref`'s search half, so a link and its reader agree. */
+export function namespaceQuery(namespace: string): string {
+  return `${NAMESPACE_PARAM}=${encodeURIComponent(namespace)}`
+}
+
 export function resourceHref(clusterId: number, key: string, search = ''): string {
   const qs = search.replace(/^\?/, '')
   return `/clusters/${clusterId}/${key}${qs ? `?${qs}` : ''}`

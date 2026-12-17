@@ -8,7 +8,7 @@ import { useState } from 'react'
 
 import { Server } from 'lucide-react'
 
-import { ArcGauge, Disclosure, Meter, OBJECT_NAME, Pill, Row, StatTile, StatTiles, Switch, Tabs, TickMeter } from './primitives'
+import { ArcGauge, Disclosure, Meter, OBJECT_NAME, Pill, Row, Select, StatTile, StatTiles, Switch, Tabs, TickMeter } from './primitives'
 
 /*
  * The DOM half of the suite, kept deliberately small. What is worth rendering a
@@ -367,5 +367,17 @@ describe('StatTiles', () => {
       </StatTiles>,
     )
     expect(container.innerHTML).toBe('')
+  })
+})
+
+describe('Select', () => {
+  it('sizes the box its chevron is placed in, not the control alone', () => {
+    const { container } = render(
+      <Select className="w-24" aria-label="Size">
+        <option>a</option>
+      </Select>,
+    )
+    expect((container.firstElementChild as HTMLElement).className).toMatch(/\bw-24\b/)
+    expect(screen.getByLabelText('Size').className).not.toMatch(/\bw-24\b/)
   })
 })

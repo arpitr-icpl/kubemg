@@ -145,6 +145,27 @@ func TestSetupCannotFinishWhileTheSeededPasswordStillWorks(t *testing.T) {
 	}
 }
 
+// The same gate, opened by the administrator's own password form: the sign-in
+// page sends them there, so setup must not go on asking afterwards.
+func TestChangingTheSeededPasswordYourselfFinishesSetup(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.store.addUser("admin", "old-password", db.RoleAdmin)
+	token := env.tokenFor(t, admin)
+	env.store.settings[db.SettingBootstrapAdminID] = strconv.FormatUint(uint64(admin.ID), 10)
+
+	changed := env.do(t, http.MethodPost, passwordPath, token, map[string]any{
+		"current_password": "old-password",
+		"new_password":     "new-password",
+	})
+	if changed.Code != http.StatusOK {
+		t.Fatalf("expected the password change to succeed, got %d (%s)", changed.Code, changed.Body.String())
+	}
+	rec := env.do(t, http.MethodPost, "/api/v1/setup/complete", env.tokenFor(t, admin), nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected status %d, got %d (%s)", http.StatusOK, rec.Code, rec.Body.String())
+	}
+}
+
 // A marker naming an account nobody can sign in as is not a password still in
 // force, and it must not be able to wedge setup shut.
 func TestSetupIgnoresAMarkerForAnAccountThatIsGone(t *testing.T) {

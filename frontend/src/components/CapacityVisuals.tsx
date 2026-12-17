@@ -299,7 +299,7 @@ export function SegmentBar({
           {segments.map((segment) => (
             <li
               key={segment.key}
-              className={`inline-flex items-center gap-1.5 ${segment.value > 0 ? '' : 'opacity-50'}`}
+              className={`inline-flex items-center gap-1.5 ${segment.value > 0 ? '' : 'text-faint'}`}
             >
               <span aria-hidden="true" className={`size-2 rounded-full ${segment.fill}`} />
               {segment.label}

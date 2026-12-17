@@ -29,6 +29,11 @@ export interface ComparisonKind {
   label: string
 }
 
+/** A reading's name mid-sentence: `restarts`, but `CPU`. */
+function readingName(label: string): string {
+  return label === label.toUpperCase() ? label : label.toLowerCase()
+}
+
 export function MetricComparison({
   cluster,
   kinds,
@@ -105,7 +110,7 @@ export function MetricComparison({
       <header className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
         <div className="min-w-0">
           <h3 className="text-[16px] font-bold text-fg">
-            Top {result?.topk ?? 5} by {kinds.find((entry) => entry.kind === kind)?.label.toLowerCase()}
+            Top {result?.topk ?? 5} by {readingName(kinds.find((entry) => entry.kind === kind)?.label ?? '')}
           </h3>
           <p className="mt-0.5 text-[13px] text-muted">
             {queryRangeLabel(range)}, against the window before it

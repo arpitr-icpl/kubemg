@@ -65,7 +65,7 @@ import { workloadCapability, workloadKeyFor } from '../lib/workloads'
 import type { SelectedRow } from '../lib/selection'
 import { selectionKey } from '../lib/selection'
 import type { Tone } from '../lib/status'
-import { TONE_FILL, phaseTone, podTone, workloadTone } from '../lib/status'
+import { TONE_FILL, phaseTone, podStateWord, podTone, workloadTone } from '../lib/status'
 import { formatCountdown, formatInstant, secondsUntil, useTicker } from '../lib/time'
 import { formatCPU, formatMemory, podLimit, ratio, usageTone } from '../lib/units'
 import type { PodUsageIndex } from '../lib/units'
@@ -987,7 +987,7 @@ function HelmReleaseTable({
                   </IconButton>
                   <IconButton
                     type="button"
-                    className="hidden md:inline-grid"
+                    className="max-md:hidden"
                     label={`Revision history of ${release.name}`}
                     onClick={() => onValues(release, 'history')}
                   >
@@ -1063,7 +1063,7 @@ function podSortValue(pod: Pod, usage: PodUsageIndex | null, key: PodSortKey): s
     case 'namespace':
       return pod.namespace
     case 'phase':
-      return pod.phase
+      return podStateWord(pod)
     case 'cpu':
       return sample ? sample.cpu_millicores : -1
     case 'memory':
@@ -1282,8 +1282,8 @@ const PodRow = memo(function PodRow({
           floor and not the normal case. */}
       <Td className="overflow-hidden whitespace-nowrap">
         <span className="flex items-center gap-1.5">
-          <Pill tone={podTone(pod)} title={pod.phase}>
-            {pod.phase}
+          <Pill tone={podTone(pod)} title={podStateWord(pod)}>
+            {podStateWord(pod)}
           </Pill>
           <span className="shrink-0 font-data text-[12.5px] text-muted">
             {pod.ready}/{pod.total}

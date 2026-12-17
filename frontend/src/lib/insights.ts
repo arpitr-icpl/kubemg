@@ -56,6 +56,7 @@ import type {
   StorageClass,
   Workload,
 } from '../api/types'
+import { podFailureReason } from './status'
 import type { Tone } from './status'
 import { formatCPU, formatMemory } from './units'
 import type { PodUsageIndex } from './units'
@@ -176,25 +177,6 @@ export interface ResourceInsight {
   summary: string[]
 }
 
-/**
- * Container states that mean the pod is not going to fix itself. They are the
- * cluster's own words — kubelet writes the waiting reason into the container
- * status and the backend passes it through — so an alert can say
- * `ImagePullBackOff` rather than the useless "not ready", which is the
- * difference between a header worth reading and a header worth hiding.
- */
-const CONTAINER_FAILURES = new Set([
-  'CrashLoopBackOff',
-  'ImagePullBackOff',
-  'ErrImagePull',
-  'InvalidImageName',
-  'CreateContainerConfigError',
-  'CreateContainerError',
-  'RunContainerError',
-  'OOMKilled',
-  'Error',
-])
-
 /** The subset of those that mean the image never arrived. */
 const IMAGE_FAILURES = new Set(['ImagePullBackOff', 'ErrImagePull', 'InvalidImageName'])
 
@@ -236,14 +218,6 @@ export function podBucket(pod: Pod): Exclude<PodBucket, 'all' | 'restarting'> {
     default:
       return 'unknown'
   }
-}
-
-/** The failing container state on a pod, or null when nothing names one. */
-export function podFailureReason(pod: Pod): string | null {
-  for (const container of pod.containers) {
-    if (CONTAINER_FAILURES.has(container.state)) return container.state
-  }
-  return null
 }
 
 /**
@@ -1383,7 +1357,9 @@ export function nodeInsights(nodes: ClusterNode[], label: string): ResourceInsig
     headline:
       down.length === 0
         ? cordoned === 0
-          ? `All ${plural(nodes.length, 'node')} are ready and schedulable`
+          ? nodes.length === 1
+            ? '1 node, ready and schedulable'
+            : `All ${nodes.length} nodes are ready and schedulable`
           : `${plural(nodes.length, 'node')} ready, ${cordoned} cordoned`
         : `${plural(down.length, 'node')} not ready`,
     headlineTone: down.length > 0 ? 'bad' : cordoned > 0 ? 'warn' : 'ok',

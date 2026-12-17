@@ -695,12 +695,14 @@ export function Select({
   ...rest
 }: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { size?: 'sm' | 'md' }) {
   return (
-    <div className="relative inline-flex min-w-0 w-full items-center">
+    // The width belongs to the box, not the select: the chevron is placed against
+    // the box, so a narrowed select left it floating at the far end of the row.
+    <div className={`relative inline-flex min-w-0 items-center ${className ?? 'w-full'}`}>
       <select
         {...rest}
         className={`${CONTROL} cursor-pointer appearance-none pr-8 ${
           size === 'sm' ? 'h-8 text-[13px]' : 'h-9'
-        } ${className ?? ''}`}
+        }`}
       >
         {children}
       </select>
