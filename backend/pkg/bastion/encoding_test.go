@@ -4,8 +4,8 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
-	"io"
 	"net/http"
 	"strings"
 	"testing"
@@ -252,12 +252,16 @@ func TestProxyRouteNamesTheSettingForAKubectlCaller(t *testing.T) {
 		waitFor(t, func() bool { return h.gateway.Registry().Connected(1) })
 
 		resp := h.proxyRequest(http.MethodGet, "/api/v1/clusters/1/proxy/api/v1/secrets", h.token(admin))
-		body, _ := io.ReadAll(resp.Body)
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusBadGateway {
-			t.Fatalf("status = %d, want 502", resp.StatusCode)
+		// The Status's message, which is the part kubectl and helm print.
+		var status struct {
+			Message string `json:"message"`
 		}
-		text := string(body)
+		err := json.NewDecoder(resp.Body).Decode(&status)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusBadGateway || err != nil {
+			t.Fatalf("status = %d, decode error %v; want a 502 Status", resp.StatusCode, err)
+		}
+		text := status.Message
 		if n := strings.Count(text, "KUBEMG_TUNNEL_MAX_RESPONSE_BYTES"); n != 1 {
 			t.Errorf("%q: the setting is named %d times: %s", agentErr, n, text)
 		}
