@@ -1161,7 +1161,7 @@ function PodTable({
           {/* Ready rides beside the phase pill rather than a column of its own —
               1/1 only means something once you already know a pod is Running,
               so the two are one reading, not two. */}
-          <SortTh className="w-[28%] sm:w-[22%] md:w-[19%]" {...column('phase')}>
+          <SortTh className="w-[42%] sm:w-[22%] md:w-[19%]" {...column('phase')}>
             Phase
           </SortTh>
           {/* CPU and memory are the two numbers `kubectl top` answers with, in
@@ -1183,7 +1183,7 @@ function PodTable({
           <SortTh className="hidden xl:table-cell xl:w-[13%]" {...column('node')}>
             Node
           </SortTh>
-          <SortTh className="w-[14%] sm:w-[10%] md:w-[8%]" {...column('age')}>
+          <SortTh className="hidden sm:table-cell sm:w-[10%] md:w-[8%]" {...column('age')}>
             Age
           </SortTh>
           <ManifestHead onManifest={onManifest} />
@@ -1300,7 +1300,7 @@ const PodRow = memo(function PodRow({
         {pod.restarts}
       </Td>
       <Td className={`hidden xl:table-cell ${DATA}`}>{pod.node || '-'}</Td>
-      <Td className={`whitespace-nowrap ${AGE}`}><Age iso={pod.created_at} /></Td>
+      <Td className={`hidden whitespace-nowrap sm:table-cell ${AGE}`}><Age iso={pod.created_at} /></Td>
       <ManifestCell
         onManifest={onManifest}
         name={pod.name}

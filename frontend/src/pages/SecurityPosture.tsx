@@ -331,7 +331,7 @@ export function SecurityPosture() {
           {groups.map((group) => (
             <section key={group.key}>
               {group.label ? (
-                <h3 className="flex items-center gap-2 border-b border-line-soft bg-raised px-4 py-1.5">
+                <h3 className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line-soft bg-raised px-4 py-1.5">
                   {grouping === 'severity' ? (
                     <SeverityTag severity={group.key as PostureSeverity} />
                   ) : (
@@ -342,10 +342,10 @@ export function SecurityPosture() {
                   <span className="font-data text-meta text-faint">{group.findings.length}</span>
                   {grouping === 'rule' ? (
                     <>
-                      <span className="min-w-0 truncate text-meta text-muted">
+                      <span className="text-meta text-muted max-sm:order-last max-sm:w-full">
                         {RULE_LINE[group.findings[0].rule]}
                       </span>
-                      <span className="ml-auto shrink-0">
+                      <span className="sm:ml-auto">
                         <PSSBadge finding={group.findings[0]} />
                       </span>
                     </>

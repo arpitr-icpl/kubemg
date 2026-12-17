@@ -714,7 +714,7 @@ export function AppShell({
               className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3"
             >
               <div className="min-w-0">
-              <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
+              <nav aria-label="Breadcrumb" className="flex min-w-0 flex-wrap items-center gap-2">
                 {/* A cluster is a place, not a page below one — the switcher
                     takes the slot the parent breadcrumb would have, and the
                     view is named after it. */}
