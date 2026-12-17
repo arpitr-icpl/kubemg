@@ -129,7 +129,7 @@ export function TrafficMapPanel({
     [discovered],
   )
 
-  if (loading && !map) return <p className="text-[13px] text-muted">{reader.reading}</p>
+  if (loading && !map) return <p className="text-body text-muted">{reader.reading}</p>
   if (error && !map) return <Notice tone="error">{error}</Notice>
   if (!map) return null
 
@@ -291,13 +291,13 @@ export function TrafficMapView({
           title="Point at a hop to trace its path; open one to read it."
         >
           {problems.length === 0 ? (
-            <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ok">
+            <span className="inline-flex items-center gap-1.5 text-body font-medium text-ok">
               <CircleCheck aria-hidden="true" className="size-4" />
               Every hop answers
             </span>
           ) : (
             <span
-              className={`inline-flex items-center gap-1.5 text-[13px] font-medium ${broken > 0 ? 'text-danger' : 'text-warn'}`}
+              className={`inline-flex items-center gap-1.5 text-body font-medium ${broken > 0 ? 'text-danger' : 'text-warn'}`}
             >
               <CircleAlert aria-hidden="true" className="size-4" />
               {broken > 0
@@ -311,7 +311,7 @@ export function TrafficMapView({
             type="button"
             aria-pressed={narrow}
             onClick={() => setNarrow((value) => !value)}
-            className={`rounded-chip border px-2.5 py-1 text-[12.5px] font-medium transition-colors ${
+            className={`rounded-chip border px-2.5 py-1 text-body font-medium transition-colors ${
               narrow
                 ? 'border-accent-line bg-accent-soft text-fg'
                 : 'border-line text-muted hover:text-fg'
@@ -373,7 +373,7 @@ export function TrafficMapView({
               key={column.title}
               x={column.x}
               y={PADDING + 12}
-              className="fill-faint text-[11.5px] font-semibold"
+              className="fill-faint text-meta font-semibold"
             >
               {column.title}
             </text>
@@ -430,7 +430,7 @@ export function TrafficMapView({
                   x={labelX}
                   y={labelY + 4}
                   textAnchor="middle"
-                  className={`font-data text-[11px] ${edge.state === 'bad' ? 'fill-danger' : 'fill-muted'}`}
+                  className={`font-data text-meta ${edge.state === 'bad' ? 'fill-danger' : 'fill-muted'}`}
                 >
                   {text}
                 </text>
@@ -488,13 +488,13 @@ export function TrafficMapView({
                 />
                 <rect x={x + 1} y={y + 10} width={3} height={NODE_HEIGHT - 20} rx={1.5} className={tone.stripe} />
                 <Icon x={x + 12} y={y + 9} width={14} height={14} className="text-muted" aria-hidden="true" />
-                <text x={x + 32} y={y + 20} className="fill-faint text-[11px] font-medium">
+                <text x={x + 32} y={y + 20} className="fill-faint text-meta font-medium">
                   {clip(node.kind === 'More' ? 'Pods' : node.kind, NODE_WIDTH - 44, 11)}
                 </text>
-                <text x={x + 12} y={y + 41} className="fill-fg font-data text-[13px] font-semibold">
+                <text x={x + 12} y={y + 41} className="fill-fg font-data text-body font-semibold">
                   {clip(node.name, NODE_WIDTH - 24, 13)}
                 </text>
-                <text x={x + 12} y={y + 57} className={`${lineTone} text-[11.5px]`}>
+                <text x={x + 12} y={y + 57} className={`${lineTone} text-meta`}>
                   {clip(line, NODE_WIDTH - 24, 11.5)}
                 </text>
               </g>
@@ -517,7 +517,7 @@ export function TrafficMapView({
                   key={`${entry.id}-${index}`}
                   onMouseEnter={() => point(entry.id)}
                   onMouseLeave={() => point(null)}
-                  className="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-3 py-2 text-[13px]"
+                  className="flex flex-wrap items-baseline gap-x-2 gap-y-1 px-3 py-2 text-body"
                 >
                   <Pill tone={PILL_TONE[entry.state]}>{STATE_WORD[entry.state]}</Pill>
                   <span className="font-data text-fg">{entry.subject}</span>
@@ -526,7 +526,7 @@ export function TrafficMapView({
                     <button
                       type="button"
                       onClick={() => open(node)}
-                      className="text-[12.5px] text-accent hover:underline"
+                      className="text-body text-accent hover:underline"
                     >
                       Open
                     </button>
@@ -539,7 +539,7 @@ export function TrafficMapView({
       ) : null}
 
       {map.notes.length > 0 ? (
-        <ul className="flex flex-col gap-1 text-[11.5px] leading-snug text-faint">
+        <ul className="flex flex-col gap-1 text-meta text-faint">
           {map.notes.map((note) => (
             <li key={note} className="flex items-start gap-1.5">
               <Info aria-hidden="true" className="mt-px size-3.5 shrink-0" />
@@ -560,7 +560,7 @@ function Legend() {
     { label: 'Not checked, refused or outside your access', className: 'bg-faint', dashed: true },
   ]
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted">
       {items.map((item) => (
         <li key={item.label} className="flex items-center gap-1.5">
           <span aria-hidden="true" className={`inline-block h-2.5 w-1 rounded-full ${item.className}`} />

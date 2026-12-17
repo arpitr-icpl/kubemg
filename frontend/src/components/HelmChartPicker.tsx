@@ -114,9 +114,9 @@ export function HelmChartPicker({
           label="Search charts"
         />
         <div className="mt-2 max-h-52 overflow-y-auto rounded-control border border-line">
-          {loading ? <p className="px-3 py-2 text-[12.5px] text-muted">Searching…</p> : null}
+          {loading ? <p className="px-3 py-2 text-meta text-muted">Searching…</p> : null}
           {!loading && charts?.length === 0 ? (
-            <p className="px-3 py-2 text-[12.5px] text-muted">No charts matched.</p>
+            <p className="px-3 py-2 text-meta text-muted">No charts matched.</p>
           ) : null}
           {!loading &&
             charts?.map((entry) => (
@@ -134,14 +134,14 @@ export function HelmChartPicker({
                   entry.name === selection.chart ? 'bg-accent-soft' : ''
                 }`}
               >
-                <span className="truncate text-[13px] font-medium text-fg">
+                <span className="truncate text-body font-medium text-fg">
                   {entry.name}
                   {entry.deprecated ? (
-                    <span className="ml-1.5 text-[11px] text-warn">deprecated</span>
+                    <span className="ml-1.5 text-meta text-warn">deprecated</span>
                   ) : null}
                 </span>
                 {entry.description ? (
-                  <span className="truncate text-[12px] text-muted">{entry.description}</span>
+                  <span className="truncate text-meta text-muted">{entry.description}</span>
                 ) : null}
               </button>
             ))}

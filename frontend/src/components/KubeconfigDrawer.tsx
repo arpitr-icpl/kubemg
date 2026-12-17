@@ -169,7 +169,7 @@ export function KubeconfigDrawer({
             the token is the cluster's, and revoking access here does not reach
             it. */}
         {Number(ttl) > 86400 ? (
-          <p className="text-[12px] text-muted">
+          <p className="text-meta text-muted">
             {cluster.connection_mode === 'agent'
               ? 'A long-lived file, but not long-lived access: every call re-reads your grant, so revoking it stops this kubeconfig at once.'
               : 'This token is minted on the cluster and cannot be withdrawn before it expires - revoking access in kubemg does not reach it. Keep the file somewhere a laptop backup will not.'}
@@ -268,14 +268,14 @@ function IssuedCredential({ issued }: { issued: Kubeconfig }) {
         <div className="flex items-end justify-between gap-4">
           <div>
             <p className="label">Time left</p>
-            <p className={`mt-1 font-data text-[32px] leading-none font-semibold ${tone}`}>
+            <p className={`mt-1 font-data text-display ${tone}`}>
               {formatDuration(remaining)}
             </p>
           </div>
           {/* A time of day is enough for a credential that dies this afternoon
               and useless for one that dies in July, so the date joins it once
               the window is longer than a day. */}
-          <p className="text-right text-[11.5px] text-muted">
+          <p className="text-right text-meta text-muted">
             expires{' '}
             {issued.ttl_seconds > 86400
               ? formatInstant(issued.expires_at)
@@ -291,7 +291,7 @@ function IssuedCredential({ issued }: { issued: Kubeconfig }) {
         </div>
 
         {expired ? (
-          <p className="mt-3 text-[12.5px] text-muted">
+          <p className="mt-3 text-meta text-muted">
             This token no longer authenticates. Generate a new one to keep working.
           </p>
         ) : null}

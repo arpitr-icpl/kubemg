@@ -97,7 +97,7 @@ export function SeverityTag({ severity }: { severity: PostureSeverity }) {
   return (
     <span className="flex items-center gap-2">
       <span aria-hidden="true" className={`h-3 w-1 shrink-0 rounded-full ${style.bar}`} />
-      <span className={`text-[12.5px] font-medium ${style.text}`}>{style.label}</span>
+      <span className={`text-body font-medium ${style.text}`}>{style.label}</span>
     </span>
   )
 }

@@ -93,7 +93,7 @@ export function ObjectAlertsPanel({
         <h4 className="label">Firing now</h4>
         {noAlertmanager ? (
           <p
-            className="text-[12.5px] text-muted"
+            className="text-meta text-muted"
             title="An administrator connects one under the cluster's datasources."
           >
             No Alertmanager is registered for this cluster.
@@ -101,9 +101,9 @@ export function ObjectAlertsPanel({
         ) : alerts.error ? (
           <Notice tone="warn">{errorMessage(alerts.error, 'Could not read the Alertmanager.')}</Notice>
         ) : alerts.loading ? (
-          <p className="text-[12.5px] text-muted">Reading the Alertmanager…</p>
+          <p className="text-meta text-muted">Reading the Alertmanager…</p>
         ) : firing.length === 0 ? (
-          <p className="inline-flex items-center gap-1.5 text-[12.5px] text-ok">
+          <p className="inline-flex items-center gap-1.5 text-body text-ok">
             <CircleCheck aria-hidden="true" className="size-4" />
             Nothing is firing
           </p>
@@ -133,12 +133,12 @@ export function ObjectAlertsPanel({
         {alarms.error ? (
           <Notice tone="warn">{errorMessage(alarms.error, 'Could not read the alarms.')}</Notice>
         ) : alarms.data && !alarms.data.available ? (
-          <p className="text-[12.5px] text-muted">{alarms.data.reason}</p>
+          <p className="text-meta text-muted">{alarms.data.reason}</p>
         ) : alarms.loading ? (
-          <p className="text-[12.5px] text-muted">Reading the alarms…</p>
+          <p className="text-meta text-muted">Reading the alarms…</p>
         ) : own.length === 0 ? (
           <p
-            className="text-[12.5px] text-muted"
+            className="text-meta text-muted"
             title={`Create alarm at the top of this drawer writes one for this ${target.label.toLowerCase()}.`}
           >
             None yet
@@ -149,8 +149,8 @@ export function ObjectAlertsPanel({
               <li key={alarm.name} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
                 <Pill tone={severityTone(alarm.severity)}>{alarm.severity}</Pill>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13.5px] text-fg">{alarmSentence(alarm)}</p>
-                  <p className="mt-0.5 truncate text-[12px] text-muted">
+                  <p className="text-body text-fg">{alarmSentence(alarm)}</p>
+                  <p className="mt-0.5 truncate text-meta text-muted">
                     {alarm.created_by ? `by ${alarm.created_by} · ` : ''}
                     <Age iso={alarm.created_at} />
                     {alarm.note ? ` · ${alarm.note}` : ''}
@@ -191,10 +191,10 @@ function AlertRow({
       <div className="flex flex-wrap items-center gap-3">
         <Pill tone={alertTone(alert)}>{alertStateLabel(alert)}</Pill>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[13.5px] text-fg" title={alertSummary(alert)}>
+          <p className="truncate text-body text-fg" title={alertSummary(alert)}>
             {alertSummary(alert)}
           </p>
-          <p className="mt-0.5 text-[12px] text-muted">
+          <p className="mt-0.5 text-meta text-muted">
             <span className="font-data">{alert.name}</span> · since <Age iso={alert.starts_at} />
             {alert.kubemg ? ' · kubemg alarm' : ''}
           </p>
@@ -279,7 +279,7 @@ export function SilenceForm({
           {busy ? 'Silencing…' : 'Silence'}
         </Button>
       </div>
-      <p className="text-[11.5px] text-faint">
+      <p className="text-meta text-faint">
         Matches every label of this alert exactly, and is recorded in the audit trail under your name.
       </p>
     </form>

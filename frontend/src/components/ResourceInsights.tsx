@@ -176,12 +176,12 @@ export function ResourceInsights({
         <span aria-hidden="true" className="h-4 w-px shrink-0 bg-line" />
         <StateLine tone={insight.headlineTone} headline={headline} />
         {insight.alerting > 0 ? (
-          <span className="shrink-0 text-[12px] text-warn">
+          <span className="shrink-0 text-meta text-warn">
             {insight.alerting} need{insight.alerting === 1 ? 's' : ''} attention
           </span>
         ) : null}
         {summary.length > 0 ? (
-          <span className="ml-auto font-data text-[11.5px] text-faint tabular-nums">
+          <span className="ml-auto font-data text-meta text-faint tabular-nums">
             {summary.join(' · ')}
           </span>
         ) : null}
@@ -213,7 +213,7 @@ export function ResourceInsights({
           {usage ? (
             <span
               title={`Sampled on ${usage.sampled} of ${total.value}`}
-              className="font-data text-[11.5px] text-faint tabular-nums"
+              className="font-data text-meta text-faint tabular-nums"
             >
               CPU {formatCPU(usage.cpu)} · Memory {formatMemory(usage.memory)}
             </span>
@@ -275,7 +275,7 @@ export function ResourceInsights({
             ))}
           </div>
           {rest > 0 ? (
-            <span className="shrink-0 text-[12px] text-faint">
+            <span className="shrink-0 text-meta text-faint">
               and {rest} more in the table
             </span>
           ) : null}
@@ -324,7 +324,7 @@ function Total({
 }) {
   const body = (
     <>
-      <span className="font-data text-[22px] leading-none font-bold text-fg tabular-nums">
+      <span className="font-data text-figure text-fg tabular-nums">
         {stat.value}
       </span>
       <span className="label">{stat.label}</span>
@@ -355,7 +355,7 @@ function StateLine({ tone, headline }: { tone: InsightStat['tone']; headline: st
         aria-hidden="true"
         className={`size-2 shrink-0 rounded-full ${tone ? TONE_FILL[tone] : 'bg-faint'}`}
       />
-      <span className="truncate text-[12.5px] text-muted">{headline}</span>
+      <span className="truncate text-meta text-muted">{headline}</span>
     </p>
   )
 }
@@ -377,10 +377,10 @@ function SegmentChip({
   const body = (
     <>
       <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${segmentFill(segment)}`} />
-      <span className="font-data text-[13px] font-semibold text-fg tabular-nums">
+      <span className="font-data text-body font-semibold text-fg tabular-nums">
         {segment.value}
       </span>
-      <span className="min-w-0 truncate text-[12.5px] text-muted">
+      <span className="min-w-0 truncate text-meta text-muted">
         {segment.label}
         {segment.detail ? <span className="text-faint"> {segment.detail}</span> : null}
       </span>
@@ -423,14 +423,14 @@ function Reading({
   const body = (
     <>
       <span
-        className={`font-data text-[12.5px] font-semibold tabular-nums ${
+        className={`font-data text-body font-semibold tabular-nums ${
           stat.tone ? TONE_TEXT[stat.tone] : 'text-fg'
         }`}
       >
         {stat.value}
       </span>
-      <span className="text-[12px] text-muted">{stat.label}</span>
-      {stat.detail ? <span className="text-[11.5px] text-faint">{stat.detail}</span> : null}
+      <span className="text-meta text-muted">{stat.label}</span>
+      {stat.detail ? <span className="text-meta text-faint">{stat.detail}</span> : null}
     </>
   )
 
@@ -478,8 +478,8 @@ function Alert({
 
   const body = (
     <>
-      <span className="min-w-0 truncate font-data text-[12px] text-fg">{alert.name}</span>
-      <span className={`shrink-0 text-[12px] ${tint}`}>{alert.reason}</span>
+      <span className="min-w-0 truncate font-data text-meta text-fg">{alert.name}</span>
+      <span className={`shrink-0 text-meta ${tint}`}>{alert.reason}</span>
     </>
   )
 
@@ -529,7 +529,7 @@ function FoldButton({
       type="button"
       onClick={onClick}
       aria-expanded={!folded}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-control px-2 py-1 text-[12px] font-medium text-muted transition-colors hover:bg-raised hover:text-fg ${className ?? ''}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-control px-2 py-1 text-meta font-medium text-muted transition-colors hover:bg-raised hover:text-fg ${className ?? ''}`}
     >
       <Icon aria-hidden="true" className="size-3.5" />
       {folded ? 'Details' : 'Fold'}

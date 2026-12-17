@@ -103,7 +103,7 @@ export function SecretKeyValues({
     }
   }
 
-  if (keys.length === 0) return <p className="text-[13px] text-muted">This secret holds no keys.</p>
+  if (keys.length === 0) return <p className="text-body text-muted">This secret holds no keys.</p>
 
   return (
     <div className="flex flex-col gap-3">
@@ -115,13 +115,13 @@ export function SecretKeyValues({
         return (
           <div key={key} className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-3">
-              <span className="truncate font-data text-[12.5px] text-fg">{key}</span>
+              <span className="truncate font-data text-body text-fg">{key}</span>
               {value ? (
-                <span className="shrink-0 text-[12px] text-faint">{value.bytes} bytes</span>
+                <span className="shrink-0 text-meta text-faint">{value.bytes} bytes</span>
               ) : (
                 <span className="flex shrink-0 items-center gap-2">
                   {bytes !== undefined ? (
-                    <span className="text-[12px] text-faint">{bytes} bytes</span>
+                    <span className="text-meta text-faint">{bytes} bytes</span>
                   ) : null}
                   <Button
                     variant="ghost"

@@ -223,7 +223,7 @@ function SummaryCard({
           </span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {shown.map((segment) => (
-              <span key={segment.id} className="flex items-center gap-1.5 text-[12.5px] text-muted">
+              <span key={segment.id} className="flex items-center gap-1.5 text-meta text-muted">
                 <span
                   aria-hidden="true"
                   className={`size-2 rounded-full ${TONE_FILL[segment.tone ?? 'idle']}`}
@@ -275,13 +275,13 @@ function AttentionPanel({ cluster, rows }: { cluster: Cluster; rows: Attention[]
           >
             <Link
               to={eventsHref(cluster.id, row.namespace, row.kind, row.name)}
-              className={`${OBJECT_NAME} text-[13.5px]`}
+              className={`${OBJECT_NAME} text-body`}
               title={`${row.namespace}/${row.name}`}
             >
               {row.name}
             </Link>
-            <span className="font-data text-[12px] text-faint">{row.namespace}</span>
-            <span className="text-[12px] text-muted">{row.kind}</span>
+            <span className="font-data text-meta text-faint">{row.namespace}</span>
+            <span className="text-meta text-muted">{row.kind}</span>
             <span className="ml-auto shrink-0">
               <Pill tone={row.tone}>{row.reason}</Pill>
             </span>

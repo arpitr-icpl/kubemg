@@ -310,7 +310,7 @@ export function SessionRecordings() {
               Open now
             </Chip>
 
-            <span className="ml-auto text-[13px] text-muted">
+            <span className="ml-auto text-body text-muted">
               {total} {total === 1 ? 'session' : 'sessions'}
             </span>
           </div>
@@ -333,22 +333,22 @@ export function SessionRecordings() {
             <tbody>
               {sessions.map((session) => (
                 <Row key={session.id} title={session.error || sessionTarget(session)}>
-                  <Td className="truncate text-[12.5px] text-muted">
+                  <Td className="truncate text-meta text-muted">
                     <Age iso={session.started_at} />
                   </Td>
-                  <Td className="truncate font-data text-[12.5px] text-fg">
+                  <Td className="truncate font-data text-body text-fg">
                     {session.username || '-'}
                   </Td>
-                  <Td className="hidden truncate font-data text-[12.5px] text-muted md:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted md:table-cell">
                     {session.cluster || '-'}
                   </Td>
-                  <Td className="hidden truncate font-data text-[12px] text-muted lg:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted lg:table-cell">
                     {sessionTarget(session)}
                   </Td>
-                  <Td className="truncate font-data text-[12.5px] text-muted">
+                  <Td className="truncate font-data text-meta text-muted">
                     {session.open ? 'running' : formatDuration(session.duration_seconds)}
                   </Td>
-                  <Td className="hidden truncate font-data text-[12.5px] text-muted md:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted md:table-cell">
                     {formatMemory(session.byte_count)}
                   </Td>
                   <Td>
@@ -411,7 +411,7 @@ export function SessionRecordings() {
           </Table>
 
           {loading && sessions.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[13px] text-muted">Loading…</p>
+            <p className="px-4 py-8 text-center text-body text-muted">Loading…</p>
           ) : null}
 
           {!loading && sessions.length === 0 ? (
@@ -427,7 +427,7 @@ export function SessionRecordings() {
 
           {total > PAGE_SIZE ? (
             <div className="flex items-center justify-between border-t border-line-soft px-4 py-3">
-              <span className="text-[12.5px] text-muted">
+              <span className="text-meta text-muted">
                 Page {page} of {pages}
               </span>
               <div className="flex items-center gap-2">
@@ -452,13 +452,13 @@ export function SessionRecordings() {
           ) : null}
         </div>
 
-        <p className="text-[12px] text-muted">
+        <p className="text-meta text-muted">
           A recording is what was done in a shell, not just that one was opened - the audit trail
           says the second, this says the first. Only output is drawn on the terminal; what was typed
           has its own view, because a pty echoes keystrokes back and drawing both would double every
           character. Recordings are pruned on the same retention window as the audit trail.
         </p>
-        <p className="text-[12px] text-muted">
+        <p className="text-meta text-muted">
           Watching a recording is itself audited - the trail records who replayed which session,
           refusals included - and a recording written under a recording key is encrypted at rest.
         </p>
@@ -473,7 +473,7 @@ export function SessionRecordings() {
           title={sessionTarget(replaying)}
           onClose={() => setReplaying(null)}
         >
-          <Suspense fallback={<p className="text-[13px] text-muted">Loading the player…</p>}>
+          <Suspense fallback={<p className="text-body text-muted">Loading the player…</p>}>
             <TerminalSessionPlayer sessionId={replaying.session_id} session={replaying} />
           </Suspense>
         </Sheet>

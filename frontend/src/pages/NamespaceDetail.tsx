@@ -162,7 +162,7 @@ export function NamespaceDetail() {
       actions={
         <Link
           to={resourceHref(cluster.id, 'pods', namespaceQuery(name))}
-          className="text-[12.5px] text-accent hover:underline"
+          className="text-body text-accent hover:underline"
         >
           Open in Explore
         </Link>
@@ -209,7 +209,7 @@ export function NamespaceDetail() {
           {limits.loading && !limits.data ? <CardSkeleton lines={2} label="Reading quotas" /> : null}
           {limits.data ? (
             limits.data.quotas.length === 0 && limits.data.ranges.length === 0 ? (
-              <p className="px-4 py-6 text-center text-[13px] text-muted">
+              <p className="px-4 py-6 text-center text-body text-muted">
                 Nothing bounds this namespace: no ResourceQuota and no LimitRange.
               </p>
             ) : (
@@ -243,7 +243,7 @@ export function NamespaceDetail() {
           actions={
             <Link
               to={`${clusterPageHref(cluster.id, 'events')}?ns=${encodeURIComponent(name)}`}
-              className="inline-flex items-center gap-0.5 text-[12.5px] text-accent hover:underline"
+              className="inline-flex items-center gap-0.5 text-body text-accent hover:underline"
             >
               Open the timeline
               <ChevronRight aria-hidden="true" className="size-3.5" />
@@ -277,7 +277,7 @@ export function NamespaceDetail() {
 function NamespaceIdentity({ entry, loading }: { entry?: Namespace; loading: boolean }) {
   if (!entry) {
     return (
-      <div role="status" className="card flex items-center gap-3 px-5 py-4 text-[13px] text-muted">
+      <div role="status" className="card flex items-center gap-3 px-5 py-4 text-body text-muted">
         {loading
           ? 'Reading this namespace…'
           : // A scoped grant answers the namespace list from the grant itself, so
@@ -336,7 +336,7 @@ function NamespaceEvents({
   // cluster's answer, not a failure of the page.
   if (!available) {
     return (
-      <p className="px-4 py-6 text-center text-[13px] text-muted">
+      <p className="px-4 py-6 text-center text-body text-muted">
         {reason ?? 'The cluster did not answer for events here.'}
       </p>
     )

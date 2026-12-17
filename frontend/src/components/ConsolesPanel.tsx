@@ -91,7 +91,7 @@ export function ConsolesPanel({
       {error ? <Notice tone="error">{error}</Notice> : null}
 
       {loading ? (
-        <p className="py-2 text-[13px] text-muted">Loading…</p>
+        <p className="py-2 text-body text-muted">Loading…</p>
       ) : shown.length > 0 ? (
         <div className={INTEGRATION_GRID}>
           {shown.map((kind) => (
@@ -120,7 +120,7 @@ export function ConsolesPanel({
                 href={ui.url}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="inline-flex items-center gap-1.5 rounded-chip border border-line bg-raised px-2 py-1 font-data text-[12px] text-muted transition-colors hover:text-fg"
+                className="inline-flex items-center gap-1.5 rounded-chip border border-line bg-raised px-2 py-1 font-data text-meta text-muted transition-colors hover:text-fg"
                 title={ui.url}
               >
                 <ExternalLink aria-hidden="true" className="size-3.5" />
@@ -130,7 +130,7 @@ export function ConsolesPanel({
           </div>
           {/* Derived, never stored: it is the address the cluster already
               declared with the provider's UI path on the end. */}
-          <p className="text-[12px] leading-relaxed text-muted">
+          <p className="text-meta text-muted">
             Built from the cluster’s registered datasource address. A datasource reached through
             the agent tunnel has no such address - it is proxied by the cluster’s API server, not
             opened by a browser.
@@ -243,7 +243,7 @@ function ConsoleTile({
           href={link.url}
           target="_blank"
           rel="noreferrer noopener"
-          className="inline-flex max-w-full items-center gap-1.5 text-[12.5px] font-medium text-accent transition-colors hover:text-accent-hover"
+          className="inline-flex max-w-full items-center gap-1.5 text-body font-medium text-accent transition-colors hover:text-accent-hover"
           title={link.url}
         >
           <span className="truncate">Open {info.label}</span>
@@ -334,7 +334,7 @@ function ConsoleSheet({
       <div className="flex flex-col gap-4 p-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
 
-        <p className="text-[13px] leading-relaxed text-muted">{info.purpose}</p>
+        <p className="text-body text-muted">{info.purpose}</p>
 
         <Field
           label="Address"

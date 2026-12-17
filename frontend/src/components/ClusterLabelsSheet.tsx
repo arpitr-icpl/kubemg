@@ -102,7 +102,7 @@ export function ClusterLabelsSheet({
             />
             <span
               aria-hidden="true"
-              className="grid size-10 shrink-0 place-items-center rounded-control border border-line bg-rail font-data text-[10.5px] font-semibold text-rail-fg"
+              className="grid size-10 shrink-0 place-items-center rounded-control border border-line bg-rail font-data text-meta font-semibold text-rail-fg"
             >
               {railChip({ name: cluster.name, short_name: shortName })}
             </span>

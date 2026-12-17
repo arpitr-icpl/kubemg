@@ -144,7 +144,7 @@ export function LogExplorer({
         </Button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+      <div className="flex flex-wrap items-center gap-2 text-meta text-muted">
         <span className="font-data">{entries.length}</span>
         <span>lines</span>
         {/* The window is set in the header now, so the results say which one
@@ -192,16 +192,16 @@ export function LogExplorer({
 
       {!loading && entries.length === 0 && !error ? (
         <div className="py-6">
-          <p className="text-center text-[13px] text-muted">
+          <p className="text-center text-body text-muted">
             Nothing matched in this window.
           </p>
           <details className="mt-3">
-            <summary className="cursor-pointer text-center text-[12px] text-faint">
+            <summary className="cursor-pointer text-center text-meta text-faint">
               What kubemg asked for
             </summary>
             {/* An empty result is usually a shipper writing different field names
                 than the query expects, which is invisible without the query. */}
-            <pre className="mt-2 overflow-x-auto rounded-control border border-line bg-sunken p-2.5 font-mono text-[11.5px] text-muted">
+            <pre className="mt-2 overflow-x-auto rounded-control border border-line bg-sunken p-2.5 font-mono text-code text-muted">
               {result?.query}
             </pre>
           </details>
@@ -241,7 +241,7 @@ function LogLines({
         {entries.map((entry, index) => (
           <li
             key={`${entry.at}/${entry.pod ?? ''}/${index}`}
-            className="defer-row flex gap-3 px-3 py-1.5 font-mono text-[12px] leading-relaxed [contain-intrinsic-size:auto_28px]"
+            className="defer-row flex gap-3 px-3 py-1.5 font-mono text-code [contain-intrinsic-size:auto_28px]"
           >
             <span className="shrink-0 text-faint tabular-nums">{clockTime(entry.at)}</span>
 

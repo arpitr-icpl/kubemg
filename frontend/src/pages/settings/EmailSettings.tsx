@@ -238,7 +238,7 @@ export function EmailSettings() {
       <form id="email-settings-form" onSubmit={save} className="flex min-w-0 flex-col gap-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
         {notice && !dirty ? <Notice tone="ok">{notice}</Notice> : null}
-        {loading ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {relay ? (
           <Panel
@@ -251,7 +251,7 @@ export function EmailSettings() {
               <Field label="Host" htmlFor="smtp-host" hint="A host name or address, without a scheme or port.">
                 <TextInput
                   id="smtp-host"
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   placeholder="smtp.example.com"
                   value={draft.host}
                   onChange={(event) => update({ host: event.target.value })}
@@ -264,7 +264,7 @@ export function EmailSettings() {
                   min={1}
                   max={65535}
                   inputMode="numeric"
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   value={draft.port}
                   onChange={(event) => update({ port: event.target.value })}
                 />
@@ -300,7 +300,7 @@ export function EmailSettings() {
             >
               <TextInput
                 id="smtp-from"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder="kubemg@example.com"
                 value={draft.from}
                 onChange={(event) => update({ from: event.target.value })}
@@ -311,7 +311,7 @@ export function EmailSettings() {
                 <TextInput
                   id="smtp-username"
                   autoComplete="off"
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   value={draft.username}
                   onChange={(event) => update({ username: event.target.value })}
                 />
@@ -345,7 +345,7 @@ export function EmailSettings() {
               <button
                 type="button"
                 onClick={() => update({ keepPassword: false, password: '' })}
-                className="self-start text-[12.5px] text-muted transition-colors hover:text-fg hover:underline"
+                className="self-start text-meta text-muted transition-colors hover:text-fg hover:underline"
               >
                 Clear the stored password
               </button>
@@ -367,7 +367,7 @@ export function EmailSettings() {
             >
               <TextInput
                 id="smtp-test-to"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder={user?.email ?? 'you@example.com'}
                 value={testTo}
                 onChange={(event) => setTestTo(event.target.value)}

@@ -116,11 +116,11 @@ function NodeRow({
           aria-hidden="true"
           className={`size-2 shrink-0 rounded-full ${SEVERITY_DOT[node.severity]}`}
         />
-        <span className="min-w-0 truncate font-data text-[13.5px] font-semibold text-fg">
+        <span className="min-w-0 truncate font-data text-body font-semibold text-fg">
           {node.name}
         </span>
         {node.roles.map((role) => (
-          <span key={role} className="text-[12px] text-faint">
+          <span key={role} className="text-meta text-faint">
             {role}
           </span>
         ))}
@@ -154,7 +154,7 @@ function NodeRow({
         </div>
         <div className="flex min-w-0 flex-col justify-center gap-2">
           <SegmentBar label="QoS" segments={qosSegments(node.qos)} compact />
-          <p className="text-[11.5px] text-faint">
+          <p className="text-meta text-faint">
             Free{' '}
             {node.placeable ? (
               <span className="font-data text-fg tabular-nums">
@@ -179,7 +179,7 @@ function NodeRow({
               type="button"
               aria-expanded={open}
               onClick={() => setOpen((current) => !current)}
-              className="ml-auto inline-flex items-center gap-1 text-[12px] text-accent hover:underline"
+              className="ml-auto inline-flex items-center gap-1 text-meta text-accent hover:underline"
             >
               <ChevronDown
                 aria-hidden="true"
@@ -210,7 +210,7 @@ function NodeDetail({ node }: { node: NodeCapacityRow }) {
   return (
     <div className="mt-3 grid gap-4 rounded-control border border-line-soft bg-sunken p-3 lg:grid-cols-2">
       {node.concerns.length > 0 || node.taints.length > 0 ? (
-        <ul className="flex flex-col gap-1.5 text-[12.5px] leading-relaxed text-muted lg:col-span-2">
+        <ul className="flex flex-col gap-1.5 text-meta text-muted lg:col-span-2">
           {node.concerns.map((concern) => (
             <li key={concern.code}>
               <span className="font-medium text-fg">{concern.title}.</span> {concern.detail}
@@ -219,7 +219,7 @@ function NodeDetail({ node }: { node: NodeCapacityRow }) {
           {node.taints.length > 0 ? (
             <li>
               <span className="font-medium text-fg">Taints.</span>{' '}
-              <span className="font-mono text-[12px]">{node.taints.join(', ')}</span>
+              <span className="font-mono text-code">{node.taints.join(', ')}</span>
               {node.placeable
                 ? ' - none keeps an ordinary pod off.'
                 : ' - only pods that tolerate them land here.'}
@@ -380,7 +380,7 @@ function Placement({ placement }: { placement: PlacementSummary }) {
         free={formatMemory(free.memory)}
         node={memory.node}
       />
-      <p className="text-[11.5px] text-faint">
+      <p className="text-meta text-faint">
         <span className="font-data tabular-nums">{placement.placeable_nodes}</span>{' '}
         {placement.placeable_nodes === 1 ? 'node takes' : 'nodes take'} ordinary pods
       </p>
@@ -391,7 +391,7 @@ function Placement({ placement }: { placement: PlacementSummary }) {
 /** The one key every picture on the page shares. */
 function RingLegend() {
   return (
-    <span className="flex flex-wrap items-center gap-x-3 text-[11.5px] text-faint">
+    <span className="flex flex-wrap items-center gap-x-3 text-meta text-faint">
       <span className="inline-flex items-center gap-1.5">
         <span aria-hidden="true" className="h-2 w-4 rounded-full bg-ok" />
         reserved
@@ -538,7 +538,7 @@ export function NodeCapacity() {
             <div className="card grid min-w-0 gap-6 px-5 py-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,1.4fr)]">
               <section aria-labelledby="capacity-reserved" className="flex min-w-0 flex-col">
                 <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                  <h2 id="capacity-reserved" className="text-[16px] font-bold text-fg">
+                  <h2 id="capacity-reserved" className="text-heading text-fg">
                     Reserved
                   </h2>
                   <RingLegend />
@@ -584,10 +584,10 @@ export function NodeCapacity() {
 
               <div className="flex min-w-0 flex-col gap-5 border-line-soft lg:border-l lg:pl-6">
                 <section aria-labelledby="capacity-nodes" className="min-w-0">
-                  <h2 id="capacity-nodes" className="mb-2 flex items-baseline gap-2 text-[13px] font-semibold text-fg">
+                  <h2 id="capacity-nodes" className="mb-2 flex items-baseline gap-2 text-body font-semibold text-fg">
                     <Server aria-hidden="true" className="size-3.5 self-center text-muted" />
                     Nodes
-                    <span className="font-data text-[13px] text-fg tabular-nums">{summary.nodes}</span>
+                    <span className="font-data text-body text-fg tabular-nums">{summary.nodes}</span>
                     {attention > 0 ? (
                       <span className="ml-auto">
                         <Pill tone="warn">{attention} need attention</Pill>
@@ -602,7 +602,7 @@ export function NodeCapacity() {
                 <section aria-labelledby="capacity-fit" className="min-w-0">
                   <h2
                     id="capacity-fit"
-                    className="mb-2 text-[13px] font-semibold text-fg"
+                    className="mb-2 text-body font-semibold text-fg"
                     title="The most one node can take, against what is free across every node that takes ordinary pods. A pod asking for more will not schedule, however much is free in total."
                   >
                     Largest pod that fits
@@ -610,7 +610,7 @@ export function NodeCapacity() {
                   <Placement placement={summary.placement} />
                 </section>
                 <section aria-labelledby="capacity-qos" className="min-w-0">
-                  <h2 id="capacity-qos" className="mb-2 text-[13px] font-semibold text-fg">
+                  <h2 id="capacity-qos" className="mb-2 text-body font-semibold text-fg">
                     QoS
                   </h2>
                   <SegmentBar label="Pods by QoS class" segments={qosSegments(summary.qos)} />
@@ -619,7 +619,7 @@ export function NodeCapacity() {
             </div>
 
             <div className="card min-w-0 px-5 pt-4 pb-5">
-              <h2 className="mb-3 text-[16px] font-bold text-fg">Heatmap</h2>
+              <h2 className="mb-3 text-heading text-fg">Heatmap</h2>
               <CapacityHeatmap
                 nodes={nodes}
                 usageAvailable={usageAvailable}
@@ -636,10 +636,10 @@ export function NodeCapacity() {
 
         <div className="card min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 className="text-[16px] font-bold text-fg">Nodes</h2>
+            <h2 className="text-heading text-fg">Nodes</h2>
             <RingLegend />
             {loading ? (
-              <span role="status" className="text-[12.5px] text-muted">
+              <span role="status" className="text-meta text-muted">
                 Reading the cluster…
               </span>
             ) : null}
@@ -650,7 +650,7 @@ export function NodeCapacity() {
           ) : null}
 
           {!loading && loaded && nodes.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               This cluster reports no nodes.
             </p>
           ) : null}
@@ -674,7 +674,7 @@ export function NodeCapacity() {
           onOpenChange={setMethodologyOpen}
           summary="Where these numbers come from"
         >
-          <p className="text-[12px] leading-relaxed text-muted">
+          <p className="text-meta text-muted">
             Reserved and limit figures are read from the pod specs and are exact - the same
             arithmetic the scheduler does, sidecars and pod overhead included. Live usage comes
             from the cluster's Metrics API and is a single sample rather than a series; a pod

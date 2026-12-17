@@ -71,7 +71,7 @@ export function HelmObjectTable({ objects }: { objects: ObjectReport[] }) {
               <Td className="font-data">
                 {object.kind}
                 {object.hook ? (
-                  <span className="ml-1.5 text-[11px] text-muted">hook</span>
+                  <span className="ml-1.5 text-meta text-muted">hook</span>
                 ) : null}
               </Td>
               <Td className="truncate font-data">{object.name}</Td>
@@ -81,7 +81,7 @@ export function HelmObjectTable({ objects }: { objects: ObjectReport[] }) {
               <Td>
                 <Pill tone={actionTone(object.action)}>{object.action}</Pill>
                 {object.message ? (
-                  <p className="mt-1 text-[12px] leading-snug text-danger">{object.message}</p>
+                  <p className="mt-1 text-meta text-danger">{object.message}</p>
                 ) : null}
               </Td>
             </Row>

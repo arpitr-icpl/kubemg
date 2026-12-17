@@ -210,7 +210,7 @@ export function BulkActionSheet({
           decides this is the cluster's, not KubeMG's, and a selection can be
           half-permitted. */}
       {ran ? null : (
-        <p className="text-[12.5px] leading-relaxed text-muted">
+        <p className="text-meta text-muted">
           Each of these is a separate call, made as you and recorded in the audit trail. The
           cluster&apos;s own RBAC decides each one, so some may be refused while others go through.
         </p>
@@ -234,14 +234,14 @@ export function BulkActionSheet({
             <li key={row.key} className="flex items-start gap-2.5 px-3 py-2">
               <OutcomeGlyph state={outcome?.state} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-data text-[12.5px] text-fg">{row.name}</span>
-                <span className="block truncate text-[11.5px] text-faint">
+                <span className="block truncate font-data text-body text-fg">{row.name}</span>
+                <span className="block truncate text-meta text-faint">
                   {row.label}
                   {row.namespace ? ` · ${row.namespace}` : ''}
                 </span>
                 {managedBy ? (
                   <span
-                    className={`block truncate text-[11.5px] ${
+                    className={`block truncate text-meta ${
                       managedBy.reverts ? 'text-warn' : 'text-muted'
                     }`}
                   >
@@ -250,7 +250,7 @@ export function BulkActionSheet({
                 ) : null}
                 {outcome?.message ? (
                   <span
-                    className={`mt-0.5 block text-[11.5px] leading-relaxed ${
+                    className={`mt-0.5 block text-meta ${
                       outcome.state === 'failed' ? 'text-danger' : 'text-muted'
                     }`}
                   >

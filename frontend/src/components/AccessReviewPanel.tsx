@@ -237,7 +237,7 @@ export function AccessReviewPanel({
               value={subject}
               onChange={(event) => setSubject(event.target.value)}
               placeholder="system:serviceaccount:payments:deployer"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
             />
           </Field>
         </div>
@@ -267,7 +267,7 @@ export function AccessReviewPanel({
             value={resource}
             onChange={(event) => pickResource(event.target.value)}
             placeholder="pods"
-            className="font-data text-[12.5px]"
+            className="font-data text-body"
           />
           <datalist id="review-resources">
             {COMMON_RESOURCES.map((entry) => (
@@ -289,7 +289,7 @@ export function AccessReviewPanel({
               setGroup(event.target.value)
             }}
             placeholder="apps"
-            className="font-data text-[12.5px]"
+            className="font-data text-body"
           />
         </Field>
 
@@ -304,7 +304,7 @@ export function AccessReviewPanel({
         </div>
       </div>
 
-      <p className="text-[12px] text-muted">
+      <p className="text-meta text-muted">
         {scope ? (
           <>
             Asked in <span className="font-data">{scope}</span> - the namespace this page is open
@@ -358,8 +358,8 @@ function AccessReviewVerdict({ result }: { result: AccessReviewResult }) {
             </span>
           </span>
         </Notice>
-        <p className="text-[12.5px] text-muted">{question}</p>
-        <p className="font-data text-[12px] text-muted">{result.evaluation_error}</p>
+        <p className="text-meta text-muted">{question}</p>
+        <p className="font-data text-meta text-muted">{result.evaluation_error}</p>
       </div>
     )
   }
@@ -385,7 +385,7 @@ function AccessReviewVerdict({ result }: { result: AccessReviewResult }) {
       {/* The authorizer's own explanation, which usually names the binding that
           decided it — the one piece of this that no inventory could produce. */}
       {result.reason ? (
-        <p className="font-data text-[12px] leading-relaxed text-muted">{result.reason}</p>
+        <p className="font-data text-meta text-muted">{result.reason}</p>
       ) : null}
     </div>
   )

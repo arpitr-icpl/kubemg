@@ -120,16 +120,16 @@ export function CapacityRing({
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span
-            className={`font-data text-[26px] leading-none font-bold tabular-nums ${TEXT[tone]}`}
+            className={`font-data text-figure tabular-nums ${TEXT[tone]}`}
           >
             {measured ? percentText(reservedPercent) : '-'}
           </span>
-          <span className="mt-1 text-[12px] text-muted">{label}</span>
+          <span className="mt-1 text-meta text-muted">{label}</span>
         </div>
       </div>
-      <p className="-mt-2 font-data text-[12.5px] text-fg tabular-nums">{amount}</p>
+      <p className="-mt-2 font-data text-body text-fg tabular-nums">{amount}</p>
       {footer ? (
-        <div className="mt-1 flex flex-wrap justify-center gap-x-2.5 gap-y-0.5 text-[11.5px] text-faint">
+        <div className="mt-1 flex flex-wrap justify-center gap-x-2.5 gap-y-0.5 text-meta text-faint">
           {footer}
         </div>
       ) : null}
@@ -209,7 +209,7 @@ function TrackLine({
       title={title}
       className="grid grid-cols-[56px_minmax(0,1fr)_40px] items-center gap-x-2.5 sm:grid-cols-[56px_minmax(0,1fr)_40px_160px]"
     >
-      <span className="text-[12px] text-muted">{label}</span>
+      <span className="text-meta text-muted">{label}</span>
       <span
         role="meter"
         aria-label={`${label} reserved`}
@@ -244,13 +244,13 @@ function TrackLine({
         ) : null}
       </span>
       <span
-        className={`text-right font-data text-[12.5px] font-semibold tabular-nums ${
+        className={`text-right font-data text-body font-semibold tabular-nums ${
           percent === null ? 'text-faint' : TEXT[tone]
         }`}
       >
         {percent === null ? '-' : percentText(percent)}
       </span>
-      <span className="hidden truncate text-right font-data text-[12px] text-faint tabular-nums sm:block">
+      <span className="hidden truncate text-right font-data text-meta text-faint tabular-nums sm:block">
         {detail}
       </span>
     </div>
@@ -295,7 +295,7 @@ export function SegmentBar({
         ))}
       </div>
       {compact ? null : (
-        <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11.5px] text-muted">
+        <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-meta text-muted">
           {segments.map((segment) => (
             <li
               key={segment.key}
@@ -333,7 +333,7 @@ export function FitBar({
   const title = `${label}: the largest single node (${node}) can take ${largest} of ${free} free in total`
   return (
     <div title={title} className="min-w-0">
-      <div className="flex items-baseline gap-2 text-[12px]">
+      <div className="flex items-baseline gap-2 text-meta">
         <span className="text-muted">{label}</span>
         <span className="ml-auto font-data text-fg tabular-nums">{largest}</span>
         <span className="font-data text-faint tabular-nums">/ {free}</span>
@@ -353,7 +353,7 @@ export function FitBar({
           style={{ width: `${clampPercent(share)}%` }}
         />
       </div>
-      <p className="mt-0.5 truncate font-data text-[11.5px] text-faint">{node}</p>
+      <p className="mt-0.5 truncate font-data text-meta text-faint">{node}</p>
     </div>
   )
 }
@@ -377,7 +377,7 @@ export function ShareRow({
   return (
     <li
       title={`${namespace}/${name} - ${detail}`}
-      className="grid grid-cols-[minmax(0,1fr)_minmax(60px,30%)_44px] items-center gap-x-2.5 font-data text-[12px]"
+      className="grid grid-cols-[minmax(0,1fr)_minmax(60px,30%)_44px] items-center gap-x-2.5 font-data text-meta"
     >
       <span className="min-w-0 truncate">
         <span className="text-faint">{namespace}/</span>

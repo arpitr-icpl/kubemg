@@ -105,7 +105,7 @@ export function AuditSettingsPanel({
             <button
               type="button"
               onClick={() => onVerbsChange(null)}
-              className="text-[12.5px] text-accent hover:underline"
+              className="text-body text-accent hover:underline"
             >
               Record everything
             </button>
@@ -121,7 +121,7 @@ export function AuditSettingsPanel({
             <div className="flex flex-wrap gap-2">
               {group.verbs.map((verb) => (
                 <Chip key={verb} active={active(verb)} onClick={() => toggle(verb)}>
-                  <span className="font-data text-[12.5px]">{verb}</span>
+                  <span className="font-data text-body">{verb}</span>
                 </Chip>
               ))}
             </div>
@@ -143,7 +143,7 @@ export function AuditSettingsPanel({
         </Notice>
 
         {!selecting ? (
-          <p className="flex items-baseline gap-1.5 text-[12px] text-muted">
+          <p className="flex items-baseline gap-1.5 text-meta text-muted">
             <Info aria-hidden="true" className="size-3.5 translate-y-0.5 shrink-0" />
             Every verb is recorded. Untick one to start narrowing.
           </p>
@@ -171,7 +171,7 @@ export function AuditSettingsPanel({
             max={3650}
             step={1}
             inputMode="numeric"
-            className="max-w-40 font-data text-[12.5px]"
+            className="max-w-40 font-data text-body"
             placeholder={String(defaults.audit_retention_days)}
             value={retentionDays}
             onChange={(event) => onRetentionChange(event.target.value)}
@@ -193,7 +193,7 @@ export function AuditSettingsPanel({
             max={3650}
             step={1}
             inputMode="numeric"
-            className="max-w-40 font-data text-[12.5px]"
+            className="max-w-40 font-data text-body"
             placeholder={String(effective.audit_retention_days)}
             value={recordingRetentionDays}
             onChange={(event) => onRecordingRetentionChange(event.target.value)}
@@ -219,9 +219,9 @@ export function AuditSettingsPanel({
               onChange={(event) => onRecordManifestDiffsChange(event.target.checked)}
             />
             <span className="min-w-0">
-              <span className="text-[13px] text-fg">Keep the field-level diff of manifest writes</span>
+              <span className="text-body text-fg">Keep the field-level diff of manifest writes</span>
               {/* The part that is a warning stays on the page. */}
-              <span className="mt-0.5 block text-[12px] leading-snug text-muted">
+              <span className="mt-0.5 block text-meta text-muted">
                 Can keep sensitive values. A Secret's own diff is never stored.
               </span>
             </span>
@@ -263,7 +263,7 @@ export function AuditSettingsPanel({
                   checked={recordSessions}
                   onChange={(event) => onRecordSessionsChange(event.target.checked)}
                 />
-                <span className="min-w-0 text-[13px] text-fg">Record exec and attach sessions</span>
+                <span className="min-w-0 text-body text-fg">Record exec and attach sessions</span>
               </label>
               <InfoTip
                 label="About recording sessions"
@@ -292,7 +292,7 @@ function Effective({ label, value }: { label: string; value: string }) {
   return (
     <p className="flex flex-wrap items-baseline gap-2 rounded-control bg-raised px-3 py-2">
       <span className="label">{label}</span>
-      <span className="min-w-0 truncate font-data text-[12.5px] text-fg">{value}</span>
+      <span className="min-w-0 truncate font-data text-body text-fg">{value}</span>
     </p>
   )
 }

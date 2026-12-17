@@ -159,7 +159,7 @@ export function CostRatesSheet({
     >
       <div className="flex flex-col gap-5">
         {error ? <Notice tone="error">{error}</Notice> : null}
-        <p className="text-[13px] leading-relaxed text-muted">
+        <p className="text-body text-muted">
           Every figure on this cluster’s cost page is what its pods request, times these rates.
           They are yours, not a provider’s list price: take them from your bill or your contract.
           To split a node’s hourly price: where providers price the two separately, a core costs

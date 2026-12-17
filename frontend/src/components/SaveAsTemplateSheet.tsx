@@ -123,7 +123,7 @@ export function SaveAsTemplateSheet({
       {saveError ? <Notice tone="error">{saveError}</Notice> : null}
 
       {loading ? (
-        <p className="text-[13px] text-muted">Drafting a template from this object…</p>
+        <p className="text-body text-muted">Drafting a template from this object…</p>
       ) : (
         <>
           <Notice tone="info">
@@ -145,7 +145,7 @@ export function SaveAsTemplateSheet({
             >
               <TextInput
                 id="tpl_save_name"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />

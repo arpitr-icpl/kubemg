@@ -124,10 +124,10 @@ export function PasswordSheet({ onClose, onRevoked }: {
               className="mt-0.5 size-4 shrink-0 accent-[var(--color-accent)]"
             />
             <span className="min-w-0">
-              <span className="block text-[13.5px] text-fg">
+              <span className="block text-body text-fg">
                 Revoke my issued kubeconfigs as well
               </span>
-              <span className="mt-0.5 block text-[12px] leading-snug text-muted">
+              <span className="mt-0.5 block text-meta text-muted">
                 For a password you think has leaked. Anything using one of those files starts
                 failing at its next call; a kubeconfig for a cluster registered for direct API
                 access cannot be withdrawn from here and will be named in the result.

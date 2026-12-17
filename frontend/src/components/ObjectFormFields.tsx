@@ -36,8 +36,8 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
   return (
     <section className="flex flex-col gap-3 rounded-card border border-line-soft p-3.5">
       <div className="flex flex-col gap-1">
-        <h4 className="text-[13px] font-medium text-fg">{title}</h4>
-        {hint ? <p className="text-[12px] leading-snug text-muted">{hint}</p> : null}
+        <h4 className="text-body font-medium text-fg">{title}</h4>
+        {hint ? <p className="text-meta text-muted">{hint}</p> : null}
       </div>
       {children}
     </section>
@@ -73,7 +73,7 @@ function RowList<T extends { id: string }>({
       <div className="flex items-center justify-between gap-3">
         <div className="flex flex-col gap-0.5">
           <span className="label">{label}</span>
-          {hint ? <span className="text-[12px] leading-snug text-muted">{hint}</span> : null}
+          {hint ? <span className="text-meta text-muted">{hint}</span> : null}
         </div>
         <Button type="button" size="sm" onClick={() => onChange([...entries, create()])}>
           <Plus aria-hidden="true" className="size-3.5" />
@@ -81,7 +81,7 @@ function RowList<T extends { id: string }>({
         </Button>
       </div>
       {entries.length === 0 ? (
-        <p className="text-[12.5px] text-muted">{empty}</p>
+        <p className="text-meta text-muted">{empty}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {entries.map((entry, index) => (
@@ -228,7 +228,7 @@ function WorkloadFields({
               <Field label="Schedule" htmlFor={`${id}-schedule`} hint="Five-field cron.">
                 <TextInput
                   id={`${id}-schedule`}
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   value={values.schedule}
                   placeholder="0 3 * * *"
                   onChange={(event) => set({ schedule: event.target.value })}
@@ -264,7 +264,7 @@ function WorkloadFields({
           <Field label="Image" htmlFor={`${id}-image`}>
             <TextInput
               id={`${id}-image`}
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={values.image}
               placeholder="nginx"
               onChange={(event) => set({ image: event.target.value })}
@@ -277,7 +277,7 @@ function WorkloadFields({
           >
             <TextInput
               id={`${id}-tag`}
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={values.tag}
               placeholder="1.27-alpine"
               onChange={(event) => set({ tag: event.target.value })}
@@ -316,7 +316,7 @@ function WorkloadFields({
               />
               <TextInput
                 aria-label="Container port"
-                className="w-28 font-data text-[12.5px]"
+                className="w-28 font-data text-body"
                 value={entry.port}
                 placeholder="8080"
                 onChange={(event) => update({ port: event.target.value })}
@@ -355,7 +355,7 @@ function WorkloadFields({
             <>
               <TextInput
                 aria-label="Variable name"
-                className="w-40 font-data text-[12.5px]"
+                className="w-40 font-data text-body"
                 value={entry.name}
                 placeholder="LOG_LEVEL"
                 onChange={(event) => update({ name: event.target.value })}
@@ -390,7 +390,7 @@ function WorkloadFields({
                   />
                   <TextInput
                     aria-label="Key"
-                    className="w-32 font-data text-[12.5px]"
+                    className="w-32 font-data text-body"
                     value={entry.refKey}
                     placeholder="password"
                     onChange={(event) => update({ refKey: event.target.value })}
@@ -410,7 +410,7 @@ function WorkloadFields({
           <Field label="CPU request" htmlFor={`${id}-cpureq`}>
             <TextInput
               id={`${id}-cpureq`}
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={values.cpuRequest}
               placeholder="50m"
               onChange={(event) => set({ cpuRequest: event.target.value })}
@@ -419,7 +419,7 @@ function WorkloadFields({
           <Field label="CPU limit" htmlFor={`${id}-cpulim`}>
             <TextInput
               id={`${id}-cpulim`}
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={values.cpuLimit}
               placeholder="250m"
               onChange={(event) => set({ cpuLimit: event.target.value })}
@@ -428,7 +428,7 @@ function WorkloadFields({
           <Field label="Memory request" htmlFor={`${id}-memreq`}>
             <TextInput
               id={`${id}-memreq`}
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={values.memoryRequest}
               placeholder="64Mi"
               onChange={(event) => set({ memoryRequest: event.target.value })}
@@ -437,7 +437,7 @@ function WorkloadFields({
           <Field label="Memory limit" htmlFor={`${id}-memlim`}>
             <TextInput
               id={`${id}-memlim`}
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={values.memoryLimit}
               placeholder="128Mi"
               onChange={(event) => set({ memoryLimit: event.target.value })}
@@ -465,7 +465,7 @@ function WorkloadFields({
         title="Security"
         hint="On, the manifest declares non-root and forbids privilege escalation - what the workload posture scan reads. An image whose own USER is root will refuse to start under it, which is the point: change the image rather than the manifest."
       >
-        <label className="flex items-center gap-2 text-[13px] text-fg">
+        <label className="flex items-center gap-2 text-body text-fg">
           <input
             type="checkbox"
             className="size-4 accent-[var(--color-accent)]"
@@ -534,14 +534,14 @@ function ServiceFields({
             <>
               <TextInput
                 aria-label="Label key"
-                className="w-40 font-data text-[12.5px]"
+                className="w-40 font-data text-body"
                 value={entry.key}
                 placeholder="app"
                 onChange={(event) => update({ key: event.target.value })}
               />
               <TextInput
                 aria-label="Label value"
-                className="w-44 font-data text-[12.5px]"
+                className="w-44 font-data text-body"
                 value={entry.value}
                 placeholder="payments-api"
                 onChange={(event) => update({ value: event.target.value })}
@@ -572,14 +572,14 @@ function ServiceFields({
               />
               <TextInput
                 aria-label="Service port"
-                className="w-24 font-data text-[12.5px]"
+                className="w-24 font-data text-body"
                 value={entry.port}
                 placeholder="80"
                 onChange={(event) => update({ port: event.target.value })}
               />
               <TextInput
                 aria-label="Target port"
-                className="w-28 font-data text-[12.5px]"
+                className="w-28 font-data text-body"
                 value={entry.targetPort}
                 placeholder="8080"
                 onChange={(event) => update({ targetPort: event.target.value })}
@@ -673,7 +673,7 @@ function IngressFields({
               />
               <TextInput
                 aria-label="Path"
-                className="w-28 font-data text-[12.5px]"
+                className="w-28 font-data text-body"
                 value={entry.path}
                 placeholder="/"
                 onChange={(event) => update({ path: event.target.value })}
@@ -700,7 +700,7 @@ function IngressFields({
               />
               <TextInput
                 aria-label="Service port"
-                className="w-24 font-data text-[12.5px]"
+                className="w-24 font-data text-body"
                 value={entry.servicePort}
                 placeholder="80"
                 onChange={(event) => update({ servicePort: event.target.value })}
@@ -831,7 +831,7 @@ function HTTPRouteFields({
               </Select>
               <TextInput
                 aria-label="Path"
-                className="w-28 font-data text-[12.5px]"
+                className="w-28 font-data text-body"
                 value={entry.path}
                 placeholder="/"
                 onChange={(event) => update({ path: event.target.value })}
@@ -845,7 +845,7 @@ function HTTPRouteFields({
               />
               <TextInput
                 aria-label="Backend port"
-                className="w-24 font-data text-[12.5px]"
+                className="w-24 font-data text-body"
                 value={entry.backendPort}
                 placeholder="80"
                 onChange={(event) => update({ backendPort: event.target.value })}
@@ -898,7 +898,7 @@ function ConfigMapFields({
             <>
               <TextInput
                 aria-label="Key"
-                className="w-44 self-start font-data text-[12.5px]"
+                className="w-44 self-start font-data text-body"
                 value={entry.key}
                 placeholder="app.conf"
                 onChange={(event) => update({ key: event.target.value })}

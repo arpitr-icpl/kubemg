@@ -137,21 +137,21 @@ export function AppTemplates() {
                           <LayoutTemplate className="size-4" />
                         </span>
                         <span className="flex min-w-0 flex-col items-start gap-0.5">
-                        <span className="truncate text-[13.5px] font-semibold text-fg transition-colors group-hover/row:text-accent">
+                        <span className="truncate text-body font-semibold text-fg transition-colors group-hover/row:text-accent">
                           {templateDisplayName(template)}
                         </span>
                         <span className="flex items-center gap-1.5">
-                          <span className="font-data text-[11.5px] text-faint">{template.name}</span>
+                          <span className="font-data text-meta text-faint">{template.name}</span>
                           {template.seeded ? <Pill tone="idle">seeded</Pill> : null}
                         </span>
                         </span>
                       </button>
                     </Td>
-                    <Td className="hidden truncate text-[12.5px] text-muted md:table-cell">
+                    <Td className="hidden truncate text-meta text-muted md:table-cell">
                       {template.description ?? '-'}
                     </Td>
-                    <Td className="font-data text-[12.5px] text-muted">{template.parameters.length}</Td>
-                    <Td className="text-[12.5px] text-muted"><Age iso={template.updated_at} /></Td>
+                    <Td className="font-data text-meta text-muted">{template.parameters.length}</Td>
+                    <Td className="text-meta text-muted"><Age iso={template.updated_at} /></Td>
                     <Td className="text-right">
                       <span className="flex justify-end gap-1">
                         <IconButton
@@ -278,7 +278,7 @@ function TemplateEditorSheet({
         >
           <TextInput
             id="tpl_admin_name"
-            className="font-data text-[12.5px]"
+            className="font-data text-body"
             value={name}
             disabled={template !== null}
             onChange={(event) => setName(event.target.value)}
@@ -304,7 +304,7 @@ function TemplateEditorSheet({
       <div className="flex flex-col gap-1.5">
         <span className="label">Manifests</span>
         <YamlView value={manifests} onChange={setManifests} className="min-h-[320px] flex-1" />
-        <p className="text-[12px] text-muted">
+        <p className="text-meta text-muted">
           One or more documents, separated by <span className="font-mono">---</span>. A placeholder
           matches a declared parameter's name; the render call refuses one that is undeclared or, if
           required, left unfilled.

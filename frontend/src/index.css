@@ -486,6 +486,32 @@
   --shadow-deck: var(--deck-shadow);
   --shadow-lift: var(--deck-shadow-lift);
 
+  /*
+   * Type: seven roles and no others. The console had grown twenty-one sizes,
+   * eleven to fourteen pixels in half-pixel steps, and at that spacing a size
+   * says nothing. A role carries its line height and, where it is a heading or
+   * a figure, its weight. `typeScale.test.ts` keeps arbitrary sizes out.
+   */
+  --text-*: initial;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-heading: 1rem;
+  --text-heading--line-height: 1.5rem;
+  --text-heading--font-weight: 600;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-title--font-weight: 600;
+  --text-figure: 1.5rem;
+  --text-figure--line-height: 1.75rem;
+  --text-figure--font-weight: 600;
+  --text-display: 1.75rem;
+  --text-display--line-height: 2rem;
+  --text-display--font-weight: 600;
+  --text-code: 0.8125rem;
+  --text-code--line-height: 1.25rem;
+
   --font-sans: 'Inter', ui-sans-serif, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-brand: 'Archivo', ui-sans-serif, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-data: 'Inter', ui-sans-serif, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -503,8 +529,8 @@
     background: var(--deck-bg);
     color: var(--deck-text);
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     touch-action: manipulation;
@@ -601,7 +627,8 @@
  */
 @utility label {
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--text-meta);
+  line-height: var(--text-meta--line-height);
   font-weight: 600;
   letter-spacing: 0;
   color: var(--deck-faint);
@@ -664,7 +691,8 @@
 
 /* A group heading in the navigation: the name of the rows under it. */
 @utility nav-title {
-  font-size: 13px;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
   font-weight: 600;
   color: var(--deck-rail-text);
 }

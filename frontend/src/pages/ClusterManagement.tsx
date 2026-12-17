@@ -183,7 +183,7 @@ export function ClusterManagement() {
                 <X aria-hidden="true" className="size-3.5" />
               </Chip>
             ) : null}
-            <span className="ml-auto text-[13px] text-muted">
+            <span className="ml-auto text-body text-muted">
               {visible.length === clusters.length
                 ? `${clusters.length} ${clusters.length === 1 ? 'cluster' : 'clusters'}`
                 : `${visible.length} of ${clusters.length}`}
@@ -221,7 +221,7 @@ export function ClusterManagement() {
                     </span>
                   </Td>
                   <Td className="hidden md:table-cell">
-                    <span className="inline-grid h-8 min-w-8 place-items-center rounded-control border border-line-soft bg-raised px-1.5 font-data text-[11px] font-semibold text-fg">
+                    <span className="inline-grid h-8 min-w-8 place-items-center rounded-control border border-line-soft bg-raised px-1.5 font-data text-meta font-semibold text-fg">
                       {railChip(cluster)}
                     </span>
                   </Td>
@@ -234,7 +234,7 @@ export function ClusterManagement() {
                     <LinkStatus state={linkState(cluster)} />
                   </Td>
                   <Td
-                    className="hidden truncate font-data text-[12.5px] text-muted md:table-cell"
+                    className="hidden truncate font-data text-meta text-muted md:table-cell"
                     title={cluster.api_url}
                   >
                     {/* An agent cluster has no API URL here on purpose: KubeMG
@@ -244,12 +244,12 @@ export function ClusterManagement() {
                   <Td title={cluster.status_message}>
                     <span className="flex flex-col items-start gap-0.5">
                       <ClusterState cluster={cluster} />
-                      <span className="text-[11.5px] text-faint">
+                      <span className="text-meta text-faint">
                         {cluster.status === 'pending' ? '' : <Age iso={cluster.last_checked_at} />}
                       </span>
                     </span>
                   </Td>
-                  <Td className="hidden truncate font-data text-[12.5px] text-muted md:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted md:table-cell">
                     {cluster.kubernetes_version ?? '-'}
                   </Td>
                   <Td>
@@ -286,7 +286,7 @@ export function ClusterManagement() {
           </Table>
 
           {loading && clusters.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[13px] text-muted">Loading…</p>
+            <p className="px-4 py-8 text-center text-body text-muted">Loading…</p>
           ) : null}
 
           {!loading && clusters.length === 0 ? (
@@ -306,7 +306,7 @@ export function ClusterManagement() {
           ) : null}
 
           {clusters.length > 0 && visible.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               {behindOnly && !needle
                 ? 'Every agent is on the newest version running in the fleet.'
                 : `No cluster matches “${filter}”.`}

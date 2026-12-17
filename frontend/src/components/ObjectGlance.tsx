@@ -23,15 +23,15 @@ function ReplicaMarks({ desired, ready, noun }: { desired: number; ready: number
   return (
     <div className="flex min-w-0 items-center gap-4">
       <div className="shrink-0">
-        <p className={`font-data text-[28px] leading-none font-bold tabular-nums ${tone === 'ok' || tone === 'idle' ? 'text-fg' : TONE_TEXT[tone]}`}>
+        <p className={`font-data text-display tabular-nums ${tone === 'ok' || tone === 'idle' ? 'text-fg' : TONE_TEXT[tone]}`}>
           {ready}
-          <span className="text-[18px] font-semibold text-faint">/{desired}</span>
+          <span className="text-title text-faint">/{desired}</span>
         </p>
-        <p className="mt-1 text-[12px] text-muted">ready</p>
+        <p className="mt-1 text-meta text-muted">ready</p>
       </div>
       <div role="img" aria-label={label} title={label} className="flex min-w-0 flex-wrap gap-1.5">
         {desired === 0 ? (
-          <span className="text-[12px] text-faint">scaled to zero</span>
+          <span className="text-meta text-faint">scaled to zero</span>
         ) : (
           Array.from({ length: marks }, (_, index) => (
             <span
@@ -42,7 +42,7 @@ function ReplicaMarks({ desired, ready, noun }: { desired: number; ready: number
           ))
         )}
         {desired > MAX_MARKS ? (
-          <span className="self-center font-data text-[12px] text-faint">+{desired - MAX_MARKS}</span>
+          <span className="self-center font-data text-meta text-faint">+{desired - MAX_MARKS}</span>
         ) : null}
       </div>
     </div>
@@ -54,7 +54,7 @@ function ProgressBar({ label, value, of }: { label: string; value: number; of: n
   const tone: Tone = of === 0 ? 'idle' : value >= of ? 'ok' : 'warn'
   return (
     <div className="grid grid-cols-[92px_minmax(0,1fr)_48px] items-center gap-2.5" title={`${label}: ${value} of ${of}`}>
-      <span className="text-[12px] text-muted">{label}</span>
+      <span className="text-meta text-muted">{label}</span>
       <span
         role="meter"
         aria-label={label}
@@ -65,7 +65,7 @@ function ProgressBar({ label, value, of }: { label: string; value: number; of: n
       >
         <span aria-hidden="true" className={`block h-full rounded-full ${TONE_FILL[tone]}`} style={{ width: `${percent}%` }} />
       </span>
-      <span className="text-right font-data text-[12px] text-fg tabular-nums">
+      <span className="text-right font-data text-meta text-fg tabular-nums">
         {value}/{of}
       </span>
     </div>
@@ -79,7 +79,7 @@ function Chips({ chips }: { chips: readonly GlanceChip[] }) {
       {chips.map((chip) => (
         <li
           key={chip.label}
-          className={`flex max-w-full min-w-0 items-center overflow-hidden rounded-chip border text-[12px] ${
+          className={`flex max-w-full min-w-0 items-center overflow-hidden rounded-chip border text-meta ${
             chip.tone && chip.tone !== 'idle' ? 'border-transparent' : 'border-line'
           }`}
         >
@@ -125,7 +125,7 @@ function SegmentStrip({ label, total, parts }: NonNullable<Glance['segments']>) 
   const sum = Math.max(total, parts.reduce((acc, part) => acc + part.value, 0))
   return (
     <div className="min-w-0 md:col-span-2">
-      <p className="mb-2 font-data text-[13px] font-semibold text-fg tabular-nums">{label}</p>
+      <p className="mb-2 font-data text-body font-semibold text-fg tabular-nums">{label}</p>
       <div role="img" aria-label={label} className="flex h-3 gap-px overflow-hidden rounded-full bg-raised">
         {sum > 0
           ? parts
@@ -141,7 +141,7 @@ function SegmentStrip({ label, total, parts }: NonNullable<Glance['segments']>) 
               ))
           : null}
       </div>
-      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
+      <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-meta text-muted">
         {parts.map((part) => (
           <li key={part.key} className={`inline-flex items-center gap-1.5 ${part.value > 0 ? '' : 'opacity-50'}`}>
             <span aria-hidden="true" className={`size-2 rounded-full ${part.fill}`} />
@@ -178,14 +178,14 @@ export function ConditionTiles({ conditions }: { conditions: readonly ResourceCo
             <Glyph aria-hidden="true" className={`mt-0.5 size-4 shrink-0 ${TONE_TEXT[tone]}`} />
             <span className="min-w-0 flex-1">
               <span className="flex items-baseline gap-2">
-                <span className={`truncate font-data text-[12.5px] font-semibold ${tone === 'ok' ? 'text-fg' : ''}`}>
+                <span className={`truncate font-data text-body font-semibold ${tone === 'ok' ? 'text-fg' : ''}`}>
                   {condition.type}
                 </span>
-                <span className={`ml-auto shrink-0 text-[11.5px] ${tone === 'ok' ? 'text-faint' : ''}`}>
+                <span className={`ml-auto shrink-0 text-meta ${tone === 'ok' ? 'text-faint' : ''}`}>
                   {condition.last_transition_at ? <Age iso={condition.last_transition_at} /> : null}
                 </span>
               </span>
-              <span className={`block truncate text-[11.5px] ${tone === 'ok' ? 'text-muted' : ''}`}>
+              <span className={`block truncate text-meta ${tone === 'ok' ? 'text-muted' : ''}`}>
                 {condition.reason || condition.status}
               </span>
             </span>

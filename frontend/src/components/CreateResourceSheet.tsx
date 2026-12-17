@@ -275,7 +275,7 @@ export function CreateResourceSheet({
               },
             ]}
           />
-          <p className="text-[12px] text-muted">
+          <p className="text-meta text-muted">
             The form writes the YAML. What is sent is always the YAML.
           </p>
         </div>
@@ -301,7 +301,7 @@ export function CreateResourceSheet({
         />
       )}
 
-      <p className="text-[12px] text-muted">
+      <p className="text-meta text-muted">
         {created
           ? 'Open it from the list to change it - the manifest editor writes to the object that now exists.'
           : 'Sent to the cluster through the agent tunnel under your own identity. The cluster’s RBAC decides whether you may create this, and the call is recorded in the audit trail as a create.'}

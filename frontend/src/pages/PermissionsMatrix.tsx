@@ -176,7 +176,7 @@ export function PermissionsMatrix() {
               { value: 'group', label: 'Groups', count: groups.length },
             ]}
           />
-          <span className="text-[12.5px] text-muted">
+          <span className="text-meta text-muted">
             Click a cell to grant, change, or revoke access.
           </span>
         </div>
@@ -194,7 +194,7 @@ export function PermissionsMatrix() {
             onOpenChange={setScopeOpen}
             summary="What these grants govern, and what they do not"
           >
-            <p className="text-[12.5px] leading-relaxed text-muted">
+            <p className="text-meta text-muted">
               These grants govern kubemg. On an agent cluster the substantive
               &ldquo;may they&rdquo; is the cluster&rsquo;s, decided by its own RBAC through
               impersonation -{' '}
@@ -228,12 +228,12 @@ export function PermissionsMatrix() {
             {/* The matrix is the one place a sideways scroll is right: cluster
                 columns grow with the fleet. */}
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-[13.5px]">
+              <table className="w-full border-collapse text-body">
                 <thead>
                   <tr>
                     <th
                       scope="col"
-                      className="sticky left-0 z-2 min-w-[200px] border-b border-line bg-raised px-5 py-3 text-left align-bottom text-[12.5px] font-semibold text-fg"
+                      className="sticky left-0 z-2 min-w-[200px] border-b border-line bg-raised px-5 py-3 text-left align-bottom text-body font-semibold text-fg"
                     >
                       {tab === 'user' ? 'User' : 'Group'}
                     </th>
@@ -243,12 +243,12 @@ export function PermissionsMatrix() {
                         scope="col"
                         className="min-w-[150px] border-b border-l border-line border-l-line-soft bg-raised px-3 py-3 text-left align-bottom"
                       >
-                        <span className="block truncate font-data text-[13px] font-semibold text-fg">
+                        <span className="block truncate font-data text-body font-semibold text-fg">
                           {cluster.name}
                         </span>
                         <span className="mt-1 flex items-center gap-1.5">
                           <EnvironmentTag environment={cluster.environment} />
-                          <span className="font-data text-[10.5px] text-faint">
+                          <span className="font-data text-meta text-faint">
                             {cluster.connection_mode}
                           </span>
                         </span>
@@ -278,7 +278,7 @@ export function PermissionsMatrix() {
                             <span className="block truncate font-data font-semibold text-fg">
                               {subject.name}
                             </span>
-                            <span className="block truncate text-[12px] text-muted">
+                            <span className="block truncate text-meta text-muted">
                               {subject.detail}
                             </span>
                           </span>
@@ -299,13 +299,13 @@ export function PermissionsMatrix() {
                               {permission ? (
                                 <>
                                   <span
-                                    className={`inline-flex rounded-full border px-2 py-px text-[12px] font-medium ${
+                                    className={`inline-flex rounded-full border px-2 py-px text-meta font-medium ${
                                       ROLE_STYLE[permission.k8s_role] ?? ROLE_STYLE.view
                                     }`}
                                   >
                                     {permission.k8s_role}
                                   </span>
-                                  <span className="mt-1 block truncate text-[12px] text-muted">
+                                  <span className="mt-1 block truncate text-meta text-muted">
                                     {permission.namespaces.length > 0
                                       ? permission.namespaces.join(', ')
                                       : 'all namespaces'}
@@ -316,10 +316,10 @@ export function PermissionsMatrix() {
                                 // only under the pointer: a matrix of "Grant"
                                 // words would read as a form nobody filled in.
                                 <>
-                                  <span className="text-[13px] text-faint group-hover/cell:hidden group-focus-visible/cell:hidden">
+                                  <span className="text-body text-faint group-hover/cell:hidden group-focus-visible/cell:hidden">
                                     -
                                   </span>
-                                  <span className="hidden items-center gap-1 text-[12.5px] font-medium text-accent group-hover/cell:inline-flex group-focus-visible/cell:inline-flex">
+                                  <span className="hidden items-center gap-1 text-body font-medium text-accent group-hover/cell:inline-flex group-focus-visible/cell:inline-flex">
                                     <Plus aria-hidden="true" className="size-3.5" />
                                     Grant
                                   </span>
@@ -329,7 +329,7 @@ export function PermissionsMatrix() {
                                   it ends by itself and is not this page's to edit. */}
                               {temporary ? (
                                 <span
-                                  className="mt-1 flex items-center gap-1 text-[11px] text-warn"
+                                  className="mt-1 flex items-center gap-1 text-meta text-warn"
                                   title={`Temporary ${temporary.k8s_role} until ${
                                     temporary.expires_at
                                       ? formatInstant(temporary.expires_at)
@@ -354,7 +354,7 @@ export function PermissionsMatrix() {
           </div>
         )}
 
-        {loading ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
       </div>
 

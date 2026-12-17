@@ -343,7 +343,7 @@ function IdentityStep({
               />
               <span
                 aria-hidden="true"
-                className="grid size-10 shrink-0 place-items-center rounded-control border border-line bg-rail font-data text-[10.5px] font-semibold text-rail-fg"
+                className="grid size-10 shrink-0 place-items-center rounded-control border border-line bg-rail font-data text-meta font-semibold text-rail-fg"
               >
                 {railChip({ name: value.name, short_name: value.short_name })}
               </span>
@@ -451,7 +451,7 @@ function ConnectionStep({
                 id="api_url"
                 type="url"
                 required
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder="https://prod-eu.example.com:6443"
                 value={direct.api_url}
                 onChange={(event) => updateDirect('api_url', event.target.value)}
@@ -553,7 +553,7 @@ function ModeCard({
           aria-hidden="true"
           className={`size-4 shrink-0 ${selected ? 'text-accent' : 'text-muted'}`}
         />
-        <span className="text-[14px] font-semibold text-fg">{title}</span>
+        <span className="text-body font-semibold text-fg">{title}</span>
         <span className="ml-auto">
           <Pill tone={selected ? 'accent' : 'idle'} dot={false}>
             {tagline}
@@ -569,7 +569,7 @@ function ModeCard({
 
       <ul className="flex flex-col gap-1.5">
         {points.map((point) => (
-          <li key={point} className="text-[12.5px] leading-snug text-muted">
+          <li key={point} className="text-meta text-muted">
             {point}
           </li>
         ))}
@@ -595,7 +595,7 @@ function AgentInstaller({ install, onRenew }: { install: AgentInstall; onRenew: 
         <button
           type="button"
           onClick={() => saveManifest(install)}
-          className="inline-flex h-9 items-center gap-2 rounded-control border border-line px-3 text-[13px] text-muted transition-colors hover:text-fg"
+          className="inline-flex h-9 items-center gap-2 rounded-control border border-line px-3 text-body text-muted transition-colors hover:text-fg"
         >
           <Download aria-hidden="true" className="size-4" />
           Download YAML
@@ -731,7 +731,7 @@ function HandshakeStep({
           </span>
         </div>
 
-        <p className="text-[13px] leading-relaxed text-muted">
+        <p className="text-body text-muted">
           {connected
             ? viaAgent
               ? 'The agent is connected and the tunnel is open. Anything kubemg does on this cluster now travels along it.'
@@ -816,7 +816,7 @@ function ObservabilityStep({
       <DatasourcePanel cluster={cluster} eyebrow="Step 4" />
 
       <div className="card overflow-hidden">
-        <p className="px-4 py-3 text-[13px] leading-relaxed text-muted">
+        <p className="px-4 py-3 text-body text-muted">
           Optional. Skip it and the cluster still works - you just see the last couple of minutes
           the cluster keeps itself, and nothing before that. It can be connected later from the
           cluster page.
@@ -1032,11 +1032,11 @@ function AccessStep({
                 className="flex items-center gap-3 border-b border-line-soft px-4 py-2.5 last:border-b-0"
               >
                 <span className="label w-14 shrink-0">{permission.subject_type}</span>
-                <span className="min-w-0 flex-1 truncate font-data text-[13px] text-fg">
+                <span className="min-w-0 flex-1 truncate font-data text-body text-fg">
                   {permission.subject_name}
                 </span>
-                <span className="font-data text-[12.5px] text-muted">{permission.k8s_role}</span>
-                <span className="hidden truncate font-data text-[12px] text-faint sm:block">
+                <span className="font-data text-meta text-muted">{permission.k8s_role}</span>
+                <span className="hidden truncate font-data text-meta text-faint sm:block">
                   {permission.namespaces.length > 0
                     ? permission.namespaces.join(', ')
                     : 'all namespaces'}
@@ -1053,7 +1053,7 @@ function AccessStep({
             ))}
           </ul>
         ) : (
-          <p className="border-t border-line-soft px-4 py-8 text-center text-[13px] text-muted">
+          <p className="border-t border-line-soft px-4 py-8 text-center text-body text-muted">
             {loading ? 'Loading…' : 'No one has access yet. Admins can always reach every cluster.'}
           </p>
         )}
@@ -1082,7 +1082,7 @@ function AccessStep({
            go: on an agent cluster the grant decides reach and the cluster
            decides permission, which is only a meaningful statement if the
            console can show what the cluster decided. */
-        <p className="text-[12.5px] leading-relaxed text-muted">
+        <p className="text-meta text-muted">
           A grant here decides which cluster and namespaces kubemg will carry someone to; what they
           may then do is decided by this cluster&rsquo;s own RBAC through impersonation.{' '}
           <Link

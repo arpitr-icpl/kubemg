@@ -54,7 +54,7 @@ export function SlackLinkSheet({ user, onClose, onSaved }: {
       }
     >
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <p className="text-[13px] text-muted">
+      <p className="text-body text-muted">
         Approve and Reject on an access-request message in Slack count as this account only when the
         person who clicks is linked here. Find the member ID in their Slack profile, under the
         three-dot menu: <span className="font-data">Copy member ID</span>.

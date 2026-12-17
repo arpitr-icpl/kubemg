@@ -70,10 +70,10 @@ export function InsightTrend({
   return (
     <div className="flex min-w-0 flex-col gap-2.5 px-5 pt-4 pb-4">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-        <p className="text-[14px] font-semibold text-fg">
+        <p className="text-body font-semibold text-fg">
           {axis === 'cpu' ? 'Namespace CPU' : 'Namespace memory'}
         </p>
-        <span className="rounded-full border border-line px-2.5 py-0.5 text-[12px] text-muted">
+        <span className="rounded-full border border-line px-2.5 py-0.5 text-meta text-muted">
           {queryRangeLabel(range)}
         </span>
         {explore ? (
@@ -82,7 +82,7 @@ export function InsightTrend({
             target="_blank"
             rel="noreferrer noopener"
             title="Open this query in the cluster's Grafana"
-            className="inline-flex items-center gap-1 text-[12px] text-muted transition-colors duration-300 hover:text-accent"
+            className="inline-flex items-center gap-1 text-meta text-muted transition-colors duration-300 hover:text-accent"
           >
             <ExternalLink aria-hidden="true" className="size-3" />
             Grafana
@@ -105,20 +105,20 @@ export function InsightTrend({
           which is what lets the plot's own gutter stay narrow. */}
       {reading ? (
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-          <span className="font-data text-[22px] leading-none font-bold text-fg tabular-nums">
+          <span className="font-data text-figure text-fg tabular-nums">
             {format(reading.latest)}
           </span>
           {/* A namespace burning more CPU is a fact, not a fault — the catalogue
               calls these readings neutral — so the delta carries its direction in
               the glyph and spends no state colour on it. */}
           {reading.delta !== null ? (
-            <span className="rounded-chip bg-raised px-1.5 py-0.5 font-data text-[12px] font-semibold text-muted tabular-nums">
+            <span className="rounded-chip bg-raised px-1.5 py-0.5 font-data text-meta font-semibold text-muted tabular-nums">
               <span aria-hidden="true">{reading.delta >= 0 ? '▲' : '▼'}</span>
               <span className="sr-only">{reading.delta >= 0 ? 'up' : 'down'}</span>{' '}
               {Math.abs(Math.round(reading.delta))}%
             </span>
           ) : null}
-          <span className="text-[12px] text-faint">
+          <span className="text-meta text-faint">
             peak {format(reading.peak)} · {reading.series} series
           </span>
         </div>
@@ -130,11 +130,11 @@ export function InsightTrend({
         // A failed read is a sentence, not a Notice: the band is chrome over a
         // table somebody is reading, and a red panel in it would outrank the
         // list it sits above.
-        <p role="status" className="py-6 text-center text-[12.5px] text-warn">
+        <p role="status" className="py-6 text-center text-body text-warn">
           {error}
         </p>
       ) : empty ? (
-        <p className="py-6 text-center text-[12px] text-muted">
+        <p className="py-6 text-center text-meta text-muted">
           The datasource answered with nothing for this window.
         </p>
       ) : result ? (
@@ -142,7 +142,7 @@ export function InsightTrend({
           <Plot result={result} geometry={PLOT_COMPACT} axisLabels={false} />
         </div>
       ) : (
-        <p role="status" className="py-6 text-center text-[12.5px] text-muted">
+        <p role="status" className="py-6 text-center text-meta text-muted">
           Reading the series…
         </p>
       )}
@@ -187,18 +187,18 @@ function Unconfigured({ onConfigure }: { onConfigure?: () => void }) {
 
       <div className="absolute inset-0 grid place-items-center px-2">
         <div className="flex flex-col items-center gap-1.5 text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-chip border border-line bg-surface/85 px-2.5 py-1 text-[12px] font-medium text-muted">
+          <span className="inline-flex items-center gap-1.5 rounded-chip border border-line bg-surface/85 px-2.5 py-1 text-meta font-medium text-muted">
             <LineChart aria-hidden="true" className="size-3.5" />
             No datasource
           </span>
-          <span className="text-[11.5px] text-faint">
+          <span className="text-meta text-faint">
             This cluster has no metrics backend, so there is no history to read.
           </span>
           {onConfigure ? (
             <button
               type="button"
               onClick={onConfigure}
-              className="text-[11.5px] text-accent underline-offset-2 transition-colors hover:underline"
+              className="text-meta text-accent underline-offset-2 transition-colors hover:underline"
             >
               Register a datasource
             </button>

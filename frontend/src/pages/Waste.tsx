@@ -133,17 +133,17 @@ function DimensionCells({
 }) {
   return (
     <>
-      <Td className="text-[12.5px]">
+      <Td className="text-body">
         <Reading value={dimension.request} format={format} missing="No request is declared" />
       </Td>
-      <Td className="text-[12.5px] text-muted">
+      <Td className="text-meta text-muted">
         <Reading
           value={dimension.observed}
           format={format}
           missing={container.note ?? 'Not measured'}
         />
       </Td>
-      <Td className="text-[12.5px]">
+      <Td className="text-body">
         {dimension.over ? (
           <span className="font-data font-semibold text-fg tabular-nums">
             {format(dimension.recommended ?? 0)}
@@ -177,7 +177,7 @@ export function WorkloadSheet({
       width="lg"
     >
       <div className="flex flex-col gap-5">
-        <p className="text-[13px] leading-relaxed text-muted">
+        <p className="text-body text-muted">
           {workload.replicas} {workload.replicas === 1 ? 'pod' : 'pods'} running. Usage is the
           95th percentile of CPU and the peak memory of the busiest replica
           {sinceWindow(workload, report.window.start) ? (
@@ -215,11 +215,11 @@ export function WorkloadSheet({
               {workload.containers.map((container) => (
                 <Row key={container.name}>
                   <Td className="truncate">
-                    <span className="font-data text-[13px] font-semibold text-fg">
+                    <span className="font-data text-body font-semibold text-fg">
                       {container.name}
                     </span>
                     {container.sidecar ? (
-                      <span className="ml-1.5 text-[11.5px] text-faint">sidecar</span>
+                      <span className="ml-1.5 text-meta text-faint">sidecar</span>
                     ) : null}
                   </Td>
                   <DimensionCells dimension={container.cpu} format={formatCPU} container={container} />
@@ -235,7 +235,7 @@ export function WorkloadSheet({
         </div>
 
         {notes.map((container) => (
-          <p key={container.name} className="text-[12.5px] text-muted">
+          <p key={container.name} className="text-meta text-muted">
             <span className="font-data text-fg">{container.name}</span>: {container.note}
           </p>
         ))}
@@ -244,7 +244,7 @@ export function WorkloadSheet({
           <div className="flex flex-col gap-3">
             <CodeBlock label="Suggested change" value={patch} />
             <CodeBlock label="Apply it by hand" value={rightsizingCommand(workload)} />
-            <p className="text-[12.5px] leading-relaxed text-muted">
+            <p className="text-meta text-muted">
               Only the requests found over-asked change; limits and everything else stay as the
               manifest has them. Apply it where the manifest is kept - if Argo CD, Flux or Helm
               manages this workload, a patch here is put back at the next sync. Nothing on this
@@ -289,10 +289,10 @@ export function WorkloadsSection({
   return (
     <section className="card min-w-0 overflow-hidden" aria-labelledby="waste-workloads">
       <div className="border-b border-line-soft px-5 pt-4 pb-3.5">
-        <h2 id="waste-workloads" className="text-[16px] font-bold text-fg">
+        <h2 id="waste-workloads" className="text-heading text-fg">
           Over-requested workloads
         </h2>
-        <p className="mt-0.5 text-[13px] text-muted">
+        <p className="mt-0.5 text-body text-muted">
           Containers that ask for more than one and a half times what they used over the last{' '}
           {SPAN_LABEL[span]}
         </p>
@@ -319,7 +319,7 @@ export function WorkloadsSection({
       ) : null}
 
       {report && sized && report.workloads.length === 0 ? (
-        <p className="px-5 py-10 text-center text-[13px] text-muted">
+        <p className="px-5 py-10 text-center text-body text-muted">
           {unsized ? 'No workload could be sized yet.' : 'Nothing asks for much more than it uses.'}{' '}
           Checked {report.summary.workloads_checked ?? 0} workloads
           {report.summary.workloads_short_history
@@ -357,22 +357,22 @@ export function WorkloadsSection({
                       className="flex min-w-0 flex-col items-start gap-0.5 text-left"
                       onClick={() => onOpen(workload)}
                     >
-                      <span className="truncate font-data text-[13.5px] font-semibold text-fg transition-colors group-hover/row:text-accent">
+                      <span className="truncate font-data text-body font-semibold text-fg transition-colors group-hover/row:text-accent">
                         {workload.name}
                       </span>
-                      <span className="text-[11.5px] text-faint">
+                      <span className="text-meta text-faint">
                         {workload.kind}
                         {workload.rollout ? ' · rolling out' : ''}
                       </span>
                     </button>
                   </Td>
-                  <Td className="hidden truncate font-data text-[12.5px] text-muted md:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted md:table-cell">
                     {workload.namespace}
                   </Td>
-                  <Td className="font-data text-[12.5px] text-muted tabular-nums">
+                  <Td className="font-data text-meta text-muted tabular-nums">
                     {workload.replicas}
                   </Td>
-                  <Td className="text-[12.5px]">
+                  <Td className="text-body">
                     {workload.reclaimable.cpu > 0 ? (
                       <span className="font-data tabular-nums">
                         {formatCPU(workload.reclaimable.cpu)}
@@ -381,7 +381,7 @@ export function WorkloadsSection({
                       <span className="text-faint">-</span>
                     )}
                   </Td>
-                  <Td className="text-[12.5px]">
+                  <Td className="text-body">
                     {workload.reclaimable.memory > 0 ? (
                       <span className="font-data tabular-nums">
                         {formatMemory(workload.reclaimable.memory)}
@@ -391,7 +391,7 @@ export function WorkloadsSection({
                     )}
                   </Td>
                   {currency ? (
-                    <Td className="text-[12.5px]">
+                    <Td className="text-body">
                       <Money amount={workload.monthly} currency={currency} />
                     </Td>
                   ) : null}
@@ -400,7 +400,7 @@ export function WorkloadsSection({
             </tbody>
           </Table>
           {report.workloads_total > report.workloads.length ? (
-            <p className="border-t border-line-soft px-5 py-3 text-[12.5px] text-muted">
+            <p className="border-t border-line-soft px-5 py-3 text-meta text-muted">
               Showing the {report.workloads.length} that give back the most of{' '}
               {report.workloads_total}.
             </p>
@@ -435,7 +435,7 @@ export function ReservedSheet({
   return (
     <Sheet title={namespace.namespace} eyebrow="Namespace · reserved" onClose={onClose} width="lg">
       <div className="flex flex-col gap-4">
-        <p className="text-[13px] leading-relaxed text-muted">
+        <p className="text-body text-muted">
           {namespace.pods} {namespace.pods === 1 ? 'pod' : 'pods'} placed, reserving{' '}
           {formatCPU(namespace.cpu)} and {formatMemory(namespace.memory)}
           {currency && namespace.monthly !== undefined
@@ -459,19 +459,19 @@ export function ReservedSheet({
                 <Row key={`${workload.kind}/${workload.name}`}>
                   <Td className="truncate">
                     <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="truncate font-data text-[13px] font-semibold text-fg">
+                      <span className="truncate font-data text-body font-semibold text-fg">
                         {workload.name}
                       </span>
-                      <span className="text-[11.5px] text-faint">{workload.kind}</span>
+                      <span className="text-meta text-faint">{workload.kind}</span>
                     </span>
                   </Td>
-                  <Td className="font-data text-[12.5px] text-muted tabular-nums">{workload.pods}</Td>
-                  <Td className="font-data text-[12.5px] tabular-nums">{formatCPU(workload.cpu)}</Td>
-                  <Td className="font-data text-[12.5px] tabular-nums">
+                  <Td className="font-data text-meta text-muted tabular-nums">{workload.pods}</Td>
+                  <Td className="font-data text-body tabular-nums">{formatCPU(workload.cpu)}</Td>
+                  <Td className="font-data text-body tabular-nums">
                     {formatMemory(workload.memory)}
                   </Td>
                   {currency ? (
-                    <Td className="text-[12.5px]">
+                    <Td className="text-body">
                       <Money amount={workload.monthly} currency={currency} />
                     </Td>
                   ) : null}
@@ -481,7 +481,7 @@ export function ReservedSheet({
           </Table>
         </div>
         {namespace.workloads_total > namespace.workloads.length ? (
-          <p className="text-[12.5px] text-muted">
+          <p className="text-meta text-muted">
             Showing the {namespace.workloads.length} that reserve the most of{' '}
             {namespace.workloads_total}; the namespace’s total counts them all.
           </p>
@@ -515,22 +515,22 @@ export function ReservedSection({
     <section className="card min-w-0 overflow-hidden" aria-labelledby="cost-reserved">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
         <div className="min-w-0">
-          <h2 id="cost-reserved" className="text-[16px] font-bold text-fg">
+          <h2 id="cost-reserved" className="text-heading text-fg">
             What it reserves
           </h2>
-          <p className="mt-0.5 text-[13px] text-muted">
+          <p className="mt-0.5 text-body text-muted">
             The requests of every placed pod, by namespace - what a node-billed cluster pays for
           </p>
         </div>
         {reserved ? (
           <div className="flex flex-col items-end gap-0.5 text-right">
             {currency && reserved.monthly !== undefined ? (
-              <span className="font-data text-[18px] font-bold text-fg tabular-nums">
+              <span className="font-data text-title text-fg tabular-nums">
                 {formatMoney(reserved.monthly, currency)}
-                <span className="ml-1 text-[12.5px] font-normal text-muted">a month</span>
+                <span className="ml-1 text-meta font-normal text-muted">a month</span>
               </span>
             ) : null}
-            <span className="font-data text-[12.5px] text-muted tabular-nums">
+            <span className="font-data text-meta text-muted tabular-nums">
               {formatCPU(reserved.cpu)} · {formatMemory(reserved.memory)} · {reserved.pods}{' '}
               {reserved.pods === 1 ? 'pod' : 'pods'}
             </span>
@@ -542,7 +542,7 @@ export function ReservedSection({
 
       {report && !currency ? (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 py-3">
-          <p className="text-[12.5px] text-muted">
+          <p className="text-meta text-muted">
             {report.cost_reason ??
               (isAdmin
                 ? 'No rates are set for this cluster, so nothing is priced.'
@@ -558,7 +558,7 @@ export function ReservedSection({
       ) : null}
 
       {reserved && reserved.namespaces.length === 0 ? (
-        <p className="px-5 py-10 text-center text-[13px] text-muted">
+        <p className="px-5 py-10 text-center text-body text-muted">
           No placed pod reserves anything you can see.
         </p>
       ) : null}
@@ -580,19 +580,19 @@ export function ReservedSection({
                 <Td className="truncate">
                   <button
                     type="button"
-                    className="truncate text-left font-data text-[13.5px] font-semibold text-fg transition-colors group-hover/row:text-accent"
+                    className="truncate text-left font-data text-body font-semibold text-fg transition-colors group-hover/row:text-accent"
                     onClick={() => onOpen(namespace)}
                   >
                     {namespace.namespace}
                   </button>
                 </Td>
-                <Td className="font-data text-[12.5px] text-muted tabular-nums">{namespace.pods}</Td>
-                <Td className="font-data text-[12.5px] tabular-nums">{formatCPU(namespace.cpu)}</Td>
-                <Td className="font-data text-[12.5px] tabular-nums">
+                <Td className="font-data text-meta text-muted tabular-nums">{namespace.pods}</Td>
+                <Td className="font-data text-body tabular-nums">{formatCPU(namespace.cpu)}</Td>
+                <Td className="font-data text-body tabular-nums">
                   {formatMemory(namespace.memory)}
                 </Td>
                 {currency ? (
-                  <Td className="text-[12.5px]">
+                  <Td className="text-body">
                     <Money amount={namespace.monthly} currency={currency} />
                   </Td>
                 ) : null}
@@ -603,7 +603,7 @@ export function ReservedSection({
       ) : null}
 
       {reserved && (reserved.namespaces_total > reserved.namespaces.length || reserved.unscheduled > 0) ? (
-        <p className="border-t border-line-soft px-5 py-3 text-[12.5px] text-muted">
+        <p className="border-t border-line-soft px-5 py-3 text-meta text-muted">
           {reserved.namespaces_total > reserved.namespaces.length
             ? `Showing the ${reserved.namespaces.length} namespaces that reserve the most of ${reserved.namespaces_total}. `
             : ''}
@@ -734,7 +734,7 @@ export function Waste() {
         />
 
         {costSentence ? (
-          <p className="px-1 text-[13.5px] leading-relaxed text-fg">{costSentence}</p>
+          <p className="px-1 text-body text-fg">{costSentence}</p>
         ) : null}
 
         {summary ? (
@@ -789,10 +789,10 @@ export function Waste() {
 
         <section className="card min-w-0 overflow-hidden" aria-labelledby="waste-volumes">
           <div className="border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 id="waste-volumes" className="text-[16px] font-bold text-fg">
+            <h2 id="waste-volumes" className="text-heading text-fg">
               Storage nothing uses
             </h2>
-            <p className="mt-0.5 text-[13px] text-muted">
+            <p className="mt-0.5 text-body text-muted">
               Claims no running pod mounts, and volumes left released or never bound
             </p>
           </div>
@@ -802,7 +802,7 @@ export function Waste() {
             </div>
           ) : null}
           {loaded && loaded.volumes.length === 0 ? (
-            <p className="px-5 py-10 text-center text-[13px] text-muted">
+            <p className="px-5 py-10 text-center text-body text-muted">
               Every claim is mounted, and no volume is waiting unbound.
             </p>
           ) : null}
@@ -825,10 +825,10 @@ export function Waste() {
                   <Row key={`${volume.kind}/${volume.namespace ?? ''}/${volume.name}`}>
                     <Td className="truncate">
                       <span className="flex min-w-0 flex-col gap-0.5">
-                        <span className="truncate font-data text-[13px] font-semibold text-fg">
+                        <span className="truncate font-data text-body font-semibold text-fg">
                           {volume.name}
                         </span>
-                        <span className="truncate text-[11.5px] text-faint">
+                        <span className="truncate text-meta text-faint">
                           {volume.kind === 'PersistentVolume'
                             ? 'PersistentVolume'
                             : `PersistentVolumeClaim · ${volume.namespace}`}
@@ -840,15 +840,15 @@ export function Waste() {
                         {VOLUME_STATE_LABEL[volume.state]}
                       </Pill>
                     </Td>
-                    <Td className="font-data text-[12.5px] tabular-nums">
+                    <Td className="font-data text-body tabular-nums">
                       {volume.capacity > 0 ? formatMemory(volume.capacity) : '-'}
                     </Td>
-                    <Td className="hidden truncate font-data text-[12.5px] text-muted lg:table-cell">
+                    <Td className="hidden truncate font-data text-meta text-muted lg:table-cell">
                       {volume.storage_class || '-'}
                     </Td>
-                    <Td className="text-[12.5px] text-muted">{volumeExplanation(volume)}</Td>
+                    <Td className="text-meta text-muted">{volumeExplanation(volume)}</Td>
                     {currency && loaded.cost?.rates.storage_gib_month !== undefined ? (
-                      <Td className="text-[12.5px]">
+                      <Td className="text-body">
                         <Money amount={volume.monthly} currency={currency} />
                       </Td>
                     ) : null}
@@ -861,10 +861,10 @@ export function Waste() {
 
         <section className="card min-w-0 overflow-hidden" aria-labelledby="waste-balancers">
           <div className="border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 id="waste-balancers" className="text-[16px] font-bold text-fg">
+            <h2 id="waste-balancers" className="text-heading text-fg">
               Idle load balancers
             </h2>
-            <p className="mt-0.5 text-[13px] text-muted">
+            <p className="mt-0.5 text-body text-muted">
               LoadBalancer Services with no ready endpoint behind them
             </p>
           </div>
@@ -874,7 +874,7 @@ export function Waste() {
             </div>
           ) : null}
           {loaded && loaded.load_balancers_available && loaded.load_balancers.length === 0 ? (
-            <p className="px-5 py-10 text-center text-[13px] text-muted">
+            <p className="px-5 py-10 text-center text-body text-muted">
               Every load balancer has something ready behind it.
             </p>
           ) : null}
@@ -896,10 +896,10 @@ export function Waste() {
                   <Row key={`${balancer.namespace}/${balancer.name}`}>
                     <Td className="truncate">
                       <span className="flex min-w-0 flex-col gap-0.5">
-                        <span className="truncate font-data text-[13px] font-semibold text-fg">
+                        <span className="truncate font-data text-body font-semibold text-fg">
                           {balancer.name}
                         </span>
-                        <span className="truncate font-data text-[11.5px] text-faint">
+                        <span className="truncate font-data text-meta text-faint">
                           {balancer.namespace}
                         </span>
                       </span>
@@ -907,16 +907,16 @@ export function Waste() {
                     <Td>
                       <Pill tone="warn">{BALANCER_STATE_LABEL[balancer.state]}</Pill>
                     </Td>
-                    <Td className="truncate font-data text-[12.5px] text-muted">
+                    <Td className="truncate font-data text-meta text-muted">
                       {balancer.addresses.length > 0
                         ? balancer.addresses.join(', ')
                         : 'no address assigned'}
                     </Td>
-                    <Td className="text-[12.5px] text-muted">
+                    <Td className="text-meta text-muted">
                       <Age iso={balancer.created_at} />
                     </Td>
                     {currency && loaded.cost?.rates.load_balancer_hour !== undefined ? (
-                      <Td className="text-[12.5px]">
+                      <Td className="text-body">
                         <Money amount={balancer.monthly} currency={currency} />
                       </Td>
                     ) : null}
@@ -933,7 +933,7 @@ export function Waste() {
           summary="Where these numbers come from"
         >
           <div className="flex flex-col gap-3">
-            <p className="text-[12px] leading-relaxed text-muted">
+            <p className="text-meta text-muted">
               Requests are read from the running pods and are exact. Usage is read from this
               cluster’s metrics datasource over the window: the 95th percentile of each container’s
               five-minute CPU rate, and its peak memory working set, taking the busiest replica. A
@@ -944,7 +944,7 @@ export function Waste() {
               datasource’s first sample of it, whichever is later - is not sized. Jobs, CronJobs and bare pods
               are left out. Nothing here changes the cluster.
             </p>
-            <p className="text-[12px] leading-relaxed text-muted">
+            <p className="text-meta text-muted">
               What a pod reserves is the scheduler’s own sum - its containers and sidecars, the largest
               init step, and the runtime’s overhead - counted only once it is placed on a node. A
               figure in money is that reservation times this cluster’s rates over a 730-hour month,

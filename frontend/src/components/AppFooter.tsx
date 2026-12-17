@@ -52,7 +52,7 @@ export function AppFooter() {
     <footer className="mt-2 border-t border-line px-4 py-3 xl:px-6">
       <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-1">
         {info ? (
-          <span className="font-data text-[11.5px] text-faint">
+          <span className="font-data text-meta text-faint">
             kubemg <span className="text-muted">{info.version}</span>
           </span>
         ) : null}
@@ -61,7 +61,7 @@ export function AppFooter() {
             a standing fact about the install, and drawing it as an alert would
             teach people to stop seeing it. */}
         {notice ? (
-          <span className="min-w-0 truncate text-[12px] font-medium text-muted">{notice}</span>
+          <span className="min-w-0 truncate text-meta font-medium text-muted">{notice}</span>
         ) : null}
         {info ? (
           <span className="ml-auto inline-flex items-center gap-4">
@@ -75,7 +75,7 @@ export function AppFooter() {
               <button
                 type="button"
                 onClick={() => setFeedback(true)}
-                className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-muted transition-colors hover:text-fg"
+                className="inline-flex cursor-pointer items-center gap-1.5 text-meta text-muted transition-colors hover:text-fg"
               >
                 Feedback
                 <MessageSquarePlus aria-hidden="true" className="size-3.5" />
@@ -85,7 +85,7 @@ export function AppFooter() {
               href={info.docs_url}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex items-center gap-1.5 text-[12px] text-muted transition-colors hover:text-fg"
+              className="inline-flex items-center gap-1.5 text-meta text-muted transition-colors hover:text-fg"
             >
               Documentation
               <ExternalLink aria-hidden="true" className="size-3.5" />

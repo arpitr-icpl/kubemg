@@ -83,8 +83,8 @@ export function Login() {
         />
       ) : (
         <>
-          <h2 className="text-[22px] font-bold tracking-[-0.02em] text-fg">Sign in</h2>
-          <p className="mt-1.5 text-[13px] text-muted">
+          <h2 className="text-title text-fg">Sign in</h2>
+          <p className="mt-1.5 text-body text-muted">
             {setupRequired
               ? 'This bastion has not been set up yet. Sign in as the administrator to configure it.'
               : forCLI

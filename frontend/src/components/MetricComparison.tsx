@@ -109,10 +109,10 @@ export function MetricComparison({
     <section className="card overflow-hidden">
       <header className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
         <div className="min-w-0">
-          <h3 className="text-[16px] font-bold text-fg">
+          <h3 className="text-heading text-fg">
             Top {result?.topk ?? 5} by {readingName(kinds.find((entry) => entry.kind === kind)?.label ?? '')}
           </h3>
-          <p className="mt-0.5 text-[13px] text-muted">
+          <p className="mt-0.5 text-body text-muted">
             {queryRangeLabel(range)}, against the window before it
           </p>
         </div>
@@ -168,7 +168,7 @@ export function MetricComparison({
             <tbody>
               {rows.map((row) => (
                 <Row key={row.name}>
-                  <Td className="font-data text-[13px] text-fg" title={row.name}>
+                  <Td className="font-data text-body text-fg" title={row.name}>
                     {/* The rank, drawn: each row's reading against the largest
                         in the list, with a tick where it stood before. */}
                     <span className="block max-w-[28rem] truncate" translate="no">
@@ -211,17 +211,17 @@ export function MetricComparison({
 
       {!loading && rows.length === 0 && !error ? (
         <div className="px-4 py-8">
-          <p className="text-center text-[13px] text-muted">
+          <p className="text-center text-body text-muted">
             Nothing reported this reading in the window.
           </p>
           <details className="mt-3">
-            <summary className="cursor-pointer text-center text-[12px] text-faint">
+            <summary className="cursor-pointer text-center text-meta text-faint">
               What kubemg asked for
             </summary>
             {/* An empty table is nearly always a backend that labels its series
                 differently, or an exporter that is not installed — neither of
                 which is visible without the query. */}
-            <pre className="mt-2 overflow-x-auto rounded-control border border-line bg-sunken p-2.5 font-mono text-[11.5px] text-muted">
+            <pre className="mt-2 overflow-x-auto rounded-control border border-line bg-sunken p-2.5 font-mono text-code text-muted">
               {result?.query}
             </pre>
           </details>
@@ -251,7 +251,7 @@ function Delta({
   if (row.previous === undefined) {
     // New in this window. It is deliberately not an increase from zero: nothing
     // and "was quiet" are different things to be told.
-    return <span className="text-[12.5px] text-muted">new</span>
+    return <span className="text-meta text-muted">new</span>
   }
 
   const delta = row.delta ?? 0
@@ -261,7 +261,7 @@ function Delta({
 
   if (still) {
     return (
-      <span className="inline-flex items-center justify-end gap-1 text-[12.5px] text-faint">
+      <span className="inline-flex items-center justify-end gap-1 text-meta text-faint">
         <Minus aria-hidden="true" className="size-3.5" />
         no change
       </span>
@@ -282,7 +282,7 @@ function Delta({
 
   return (
     <span
-      className={`inline-flex items-center justify-end gap-1 rounded-chip px-1.5 py-0.5 font-data text-[12.5px] font-semibold tabular-nums ${tone}`}
+      className={`inline-flex items-center justify-end gap-1 rounded-chip px-1.5 py-0.5 font-data text-body font-semibold tabular-nums ${tone}`}
     >
       <Arrow aria-hidden="true" className="size-3.5 shrink-0" />
       <span className="sr-only">{rising ? 'up' : 'down'} </span>

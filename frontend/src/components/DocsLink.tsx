@@ -46,7 +46,7 @@ export function DocsLink({ to, children = 'Read more' }: { to: DocTarget; childr
       href={docsHref(docs, to)}
       target="_blank"
       rel="noreferrer noopener"
-      className="inline-flex items-center gap-1 text-[12.5px] font-medium text-accent transition-colors hover:text-accent-hover motion-reduce:transition-none"
+      className="inline-flex items-center gap-1 text-body font-medium text-accent transition-colors hover:text-accent-hover motion-reduce:transition-none"
     >
       {children}
       <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />

@@ -501,7 +501,7 @@ function NamespaceHead({ show }: { show: boolean }) {
 function NamespaceCell({ show, namespace }: { show: boolean; namespace?: string }) {
   if (!show) return null
   return (
-    <Td className="truncate font-data text-[12.5px] text-muted" title={namespace}>
+    <Td className="truncate font-data text-meta text-muted" title={namespace}>
       {namespace || '-'}
     </Td>
   )
@@ -531,8 +531,8 @@ function List({ values, empty = '-' }: { values: string[] | undefined; empty?: s
   )
 }
 
-const DATA = 'truncate font-data text-[12.5px] text-muted'
-const AGE = 'text-[12.5px] text-muted'
+const DATA = 'truncate font-data text-meta text-muted'
+const AGE = 'text-meta text-muted'
 
 /**
  * The width the row actions actually need. A `table-fixed` table hands a column
@@ -963,7 +963,7 @@ function HelmReleaseTable({
             <Td className={`hidden md:table-cell ${DATA}`}>{release.chart_name || '-'}</Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>{release.chart_version || '-'}</Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>{release.app_version || '-'}</Td>
-            <Td className="font-data text-[12.5px] text-muted">{release.revision}</Td>
+            <Td className="font-data text-meta text-muted">{release.revision}</Td>
             <Td>
               <Pill tone={helmTone(release.status)}>{release.status || 'unknown'}</Pill>
             </Td>
@@ -1285,7 +1285,7 @@ const PodRow = memo(function PodRow({
           <Pill tone={podTone(pod)} title={podStateWord(pod)}>
             {podStateWord(pod)}
           </Pill>
-          <span className="shrink-0 font-data text-[12.5px] text-muted">
+          <span className="shrink-0 font-data text-meta text-muted">
             {pod.ready}/{pod.total}
           </span>
         </span>
@@ -1293,7 +1293,7 @@ const PodRow = memo(function PodRow({
       <UsageCell metrics={metrics} used={cpu} pod={pod} resource="cpu" format={formatCPU} />
       <UsageCell metrics={metrics} used={memory} pod={pod} resource="memory" format={formatMemory} />
       <Td
-        className={`hidden font-data text-[12.5px] md:table-cell ${
+        className={`hidden font-data text-body md:table-cell ${
           pod.restarts > 0 ? 'text-warn' : 'text-muted'
         }`}
       >
@@ -1341,7 +1341,7 @@ function UsageCell({
 }) {
   if (used === undefined) {
     return (
-      <Td className="hidden font-data text-[12.5px] text-faint sm:table-cell">
+      <Td className="hidden font-data text-meta text-faint sm:table-cell">
         <span title={metrics ? 'No sample for this pod yet' : 'This cluster serves no Metrics API'}>
           -
         </span>
@@ -1355,7 +1355,7 @@ function UsageCell({
   return (
     <Td className="hidden whitespace-nowrap sm:table-cell">
       <span
-        className={`font-data text-[12.5px] ${
+        className={`font-data text-body ${
           percent === null ? 'text-muted' : USAGE_TEXT[usageTone(percent)]
         }`}
         title={limit > 0 ? `${format(used)} of a ${format(limit)} limit` : `${format(used)}, no limit`}
@@ -1363,7 +1363,7 @@ function UsageCell({
         {format(used)}
       </span>
       {percent === null ? null : (
-        <span className="ml-1.5 font-data text-[11.5px] text-faint">{Math.round(percent)}%</span>
+        <span className="ml-1.5 font-data text-meta text-faint">{Math.round(percent)}%</span>
       )}
     </Td>
   )
@@ -1537,9 +1537,9 @@ const WorkloadRow = memo(function WorkloadRow({
         <VulnBadge kind={workload.kind} namespace={workload.namespace} name={workload.name} />
       </Td>
       <NamespaceCell show={showNamespace} namespace={workload.namespace} />
-      <Td className="text-[12.5px] text-muted">{workload.kind}</Td>
+      <Td className="text-meta text-muted">{workload.kind}</Td>
       <Td
-        className={`font-data text-[12.5px] ${
+        className={`font-data text-body ${
           workload.ready === workload.desired ? 'text-muted' : 'text-warn'
         }`}
       >
@@ -1616,11 +1616,11 @@ function JobTable({
             <Td>
               <Pill tone={jobTone(job.state)}>{job.state}</Pill>
             </Td>
-            <Td className="font-data text-[12.5px] text-muted">
+            <Td className="font-data text-meta text-muted">
               {job.succeeded}/{job.completions}
             </Td>
             <Td
-              className={`hidden font-data text-[12.5px] md:table-cell ${
+              className={`hidden font-data text-body md:table-cell ${
                 job.failed > 0 ? 'text-danger' : 'text-muted'
               }`}
             >
@@ -1652,18 +1652,18 @@ function JobTable({
  */
 function NextRun({ cronjob }: { cronjob: CronJob }) {
   if (cronjob.suspended) {
-    return <span className="font-data text-[12.5px] text-faint">suspended</span>
+    return <span className="font-data text-meta text-faint">suspended</span>
   }
   if (cronjob.schedule_error) {
     return (
-      <span className="text-[12.5px] text-warn" title={cronjob.schedule_error}>
+      <span className="text-body text-warn" title={cronjob.schedule_error}>
         unreadable
       </span>
     )
   }
   if (!cronjob.next_schedule_at) {
     return (
-      <span className="font-data text-[12.5px] text-faint" title="This schedule has no further run">
+      <span className="font-data text-meta text-faint" title="This schedule has no further run">
         never
       </span>
     )
@@ -1671,7 +1671,7 @@ function NextRun({ cronjob }: { cronjob: CronJob }) {
 
   const at = new Date(cronjob.next_schedule_at)
   return (
-    <span className="font-data text-[12.5px] text-fg" title={formatInstant(at, { seconds: true })}>
+    <span className="font-data text-body text-fg" title={formatInstant(at, { seconds: true })}>
       {formatCountdown(secondsUntil(cronjob.next_schedule_at))}
     </span>
   )
@@ -1754,7 +1754,7 @@ function CronJobTable({
               <VulnBadge kind="CronJob" namespace={cronjob.namespace} name={cronjob.name} />
             </Td>
             <NamespaceCell show={showNamespace} namespace={cronjob.namespace} />
-            <Td className="hidden truncate font-data text-[12.5px] text-fg md:table-cell">
+            <Td className="hidden truncate font-data text-body text-fg md:table-cell">
               {cronjob.schedule}
               {cronjob.time_zone ? (
                 <span className="ml-1.5 font-sans text-faint">{cronjob.time_zone}</span>
@@ -1768,7 +1768,7 @@ function CronJobTable({
                 {cronjob.suspended ? 'Suspended' : 'Active'}
               </Pill>
             </Td>
-            <Td className="hidden font-data text-[12.5px] text-muted md:table-cell">
+            <Td className="hidden font-data text-meta text-muted md:table-cell">
               {cronjob.active}
             </Td>
             <Td className={`hidden md:table-cell ${AGE}`}>
@@ -1880,8 +1880,8 @@ function ReplicaSetTable({
             <Td className={`hidden md:table-cell ${DATA}`} title={replicaset.owner}>
               {replicaset.owner || '-'}
             </Td>
-            <Td className="font-data text-[12.5px] text-muted">{replicaset.revision || '-'}</Td>
-            <Td className="font-data text-[12.5px] text-fg">
+            <Td className="font-data text-meta text-muted">{replicaset.revision || '-'}</Td>
+            <Td className="font-data text-body text-fg">
               {replicaset.ready}/{replicaset.desired}
             </Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>
@@ -1979,10 +1979,10 @@ function AutoscalerTable({
             <Td className={`hidden md:table-cell ${DATA}`}>
               {hpa.target_kind}/{hpa.target_name}
             </Td>
-            <Td className="font-data text-[12.5px] text-fg">
+            <Td className="font-data text-body text-fg">
               {hpa.current_replicas} → {hpa.desired_replicas}
             </Td>
-            <Td className="font-data text-[12.5px] text-muted">
+            <Td className="font-data text-meta text-muted">
               {hpa.min_replicas}–{hpa.max_replicas}
             </Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>
@@ -2189,7 +2189,7 @@ function DisruptionBudgetTable({
               {budget.selector || 'nothing'}
             </Td>
             <Td className={`hidden md:table-cell ${DATA}`}>{budgetRule(budget)}</Td>
-            <Td className="font-data text-[12.5px] text-fg">
+            <Td className="font-data text-body text-fg">
               {budget.current_healthy}/{budget.desired_healthy}
             </Td>
             <Td>
@@ -2264,7 +2264,7 @@ function ServiceTable({
               </Name>
             </Td>
             <NamespaceCell show={showNamespace} namespace={service.namespace} />
-            <Td className="text-[12.5px] text-muted">{service.type}</Td>
+            <Td className="text-meta text-muted">{service.type}</Td>
             <Td className={`hidden md:table-cell ${DATA}`}>{service.cluster_ip || '-'}</Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>
               <List values={service.external_ips} />
@@ -2338,7 +2338,7 @@ function IngressTable({
             <Td className={`hidden lg:table-cell ${DATA}`}>
               <List values={ingress.addresses} />
             </Td>
-            <Td className="hidden font-data text-[12.5px] text-muted md:table-cell">
+            <Td className="hidden font-data text-meta text-muted md:table-cell">
               {ingress.rules}
             </Td>
             <Td className={AGE}><Age iso={ingress.created_at} /></Td>
@@ -2409,10 +2409,10 @@ function NetworkPolicyTable({
                   the cell looking like the read came back with nothing. */}
               {policy.pod_selector || 'all pods'}
             </Td>
-            <Td className="text-[12.5px] text-muted">
+            <Td className="text-meta text-muted">
               <List values={policy.policy_types} />
             </Td>
-            <Td className="hidden font-data text-[12.5px] text-muted lg:table-cell">
+            <Td className="hidden font-data text-meta text-muted lg:table-cell">
               {policy.ingress_rules} in / {policy.egress_rules} out
             </Td>
             <Td className={AGE}><Age iso={policy.created_at} /></Td>
@@ -2473,7 +2473,7 @@ function RouteTable({
             <Td className={`hidden md:table-cell ${DATA}`}>
               <List values={route.parents} />
             </Td>
-            <Td className="hidden font-data text-[12.5px] text-muted md:table-cell">
+            <Td className="hidden font-data text-meta text-muted md:table-cell">
               {route.rules}
             </Td>
             <Td className={AGE}><Age iso={route.created_at} /></Td>
@@ -2529,7 +2529,7 @@ function PersistentVolumeTable({
             <Td>
               <Pill tone={phaseTone(volume.status)}>{volume.status}</Pill>
             </Td>
-            <Td className="font-data text-[12.5px] text-fg">{volume.capacity || '-'}</Td>
+            <Td className="font-data text-body text-fg">{volume.capacity || '-'}</Td>
             <Td className={`hidden md:table-cell ${DATA}`}>
               <List values={volume.access_modes} />
             </Td>
@@ -2597,7 +2597,7 @@ function ClaimTable({
             <Td>
               <Pill tone={phaseTone(claim.status)}>{claim.status}</Pill>
             </Td>
-            <Td className="font-data text-[12.5px] text-fg">{claim.capacity || '-'}</Td>
+            <Td className="font-data text-body text-fg">{claim.capacity || '-'}</Td>
             <Td className={`hidden md:table-cell ${DATA}`}>
               <List values={claim.access_modes} />
             </Td>
@@ -2726,7 +2726,7 @@ function ConfigTable({
             </Td>
             <NamespaceCell show={showNamespace} namespace={entry.namespace} />
             {secrets ? <Td className={`hidden md:table-cell ${DATA}`}>{entry.type || '-'}</Td> : null}
-            <Td className="font-data text-[12.5px] text-muted">{entry.keys?.length ?? 0}</Td>
+            <Td className="font-data text-meta text-muted">{entry.keys?.length ?? 0}</Td>
             {/* Key names, never values: a value is not in the response at all. */}
             <Td className={`hidden lg:table-cell ${DATA}`}>
               <List values={entry.keys} empty="none" />
@@ -2789,7 +2789,7 @@ function CRDTable({
             <Td>
               <Name title={crd.name} onOpen={opener(onManifest, crd)}>{crd.name}</Name>
             </Td>
-            <Td className="truncate text-[12.5px] text-fg">{crd.kind}</Td>
+            <Td className="truncate text-body text-fg">{crd.kind}</Td>
             <Td className={`hidden md:table-cell ${DATA}`}>{crd.group || 'core'}</Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>{crd.scope}</Td>
             <Td className={DATA}>
@@ -2875,7 +2875,7 @@ function RoleTable({
               </span>
             </Td>
             <NamespaceCell show={showNamespace} namespace={role.namespace} />
-            <Td className="font-data text-[12.5px] text-muted">{role.rule_count}</Td>
+            <Td className="font-data text-meta text-muted">{role.rule_count}</Td>
             <Td className={`hidden md:table-cell ${DATA}`}>
               <List values={role.verbs} empty="none" />
             </Td>
@@ -2981,10 +2981,10 @@ function BindingTable({
                     pointing at a ClusterRole applies that ClusterRole's rules
                     inside this namespace only, and reading it as cluster-wide
                     (or the reverse) is the classic RBAC misreading. */}
-                <span className="shrink-0 text-[11px] text-faint">
+                <span className="shrink-0 text-meta text-faint">
                   {binding.role_kind === 'ClusterRole' ? 'ClusterRole' : 'Role'}
                 </span>
-                <span className="truncate font-data text-[12.5px] text-fg" title={binding.role_name}>
+                <span className="truncate font-data text-body text-fg" title={binding.role_name}>
                   {binding.role_name}
                 </span>
               </span>
@@ -3064,8 +3064,8 @@ function ServiceAccountTable({
               </span>
             </Td>
             <NamespaceCell show={showNamespace} namespace={account.namespace} />
-            <Td className="font-data text-[12.5px] text-muted">{account.secrets}</Td>
-            <Td className="hidden font-data text-[12.5px] text-muted md:table-cell">
+            <Td className="font-data text-meta text-muted">{account.secrets}</Td>
+            <Td className="hidden font-data text-meta text-muted md:table-cell">
               {account.image_pull_secrets}
             </Td>
             {/* Three states, not two: unset is the common case and means the pod
@@ -3133,7 +3133,7 @@ function CustomResourceTable({
               </Name>
             </Td>
             <NamespaceCell show={showNamespace} namespace={row.namespace} />
-            <Td className="hidden truncate text-[12.5px] text-fg md:table-cell">
+            <Td className="hidden truncate text-body text-fg md:table-cell">
               {row.kind || '-'}
             </Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>{row.api_version || '-'}</Td>
@@ -3288,9 +3288,9 @@ function NamespaceTable({
             </Td>
             <Td className="hidden md:table-cell">
               {namespace.granted ? (
-                <span className="text-[12.5px] text-muted">granted</span>
+                <span className="text-meta text-muted">granted</span>
               ) : (
-                <span className="text-[12.5px] text-faint">not granted</span>
+                <span className="text-meta text-faint">not granted</span>
               )}
             </Td>
             <Td className={AGE}>

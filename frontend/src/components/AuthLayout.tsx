@@ -79,11 +79,11 @@ export function AuthLayout({
           </div>
 
           <div className="relative max-w-md">
-            <h1 className="text-[34px] leading-[1.1] font-bold tracking-[-0.03em] text-rail-fg">{headline}</h1>
-            <p className="mt-4 text-[14px] leading-relaxed text-rail-muted">{lede}</p>
+            <h1 className="text-display text-rail-fg">{headline}</h1>
+            <p className="mt-4 text-body text-rail-muted">{lede}</p>
           </div>
 
-          <p className="relative text-[12px] text-rail-faint">kubemg · centralized Kubernetes access</p>
+          <p className="relative text-meta text-rail-faint">kubemg · centralized Kubernetes access</p>
         </section>
 
         {/* The right half keeps the left half's three rails — a top row, the
@@ -124,7 +124,7 @@ export function AuthLayout({
               </div>
             </div>
 
-            <p className="text-[12px] text-faint">{footnote}</p>
+            <p className="text-meta text-faint">{footnote}</p>
           </div>
         </section>
       </main>

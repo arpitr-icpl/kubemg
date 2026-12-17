@@ -297,7 +297,7 @@ export function SecurityPosture() {
 
         <div className="card min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 className="text-[16px] font-bold text-fg">
+            <h2 className="text-heading text-fg">
               {visible.length === findings.length
                 ? `${findings.length} ${findings.length === 1 ? 'finding' : 'findings'}`
                 : `${visible.length} of ${findings.length} findings`}
@@ -307,7 +307,7 @@ export function SecurityPosture() {
             ) : findings.length > 0 ? (
               <Pill tone="ok">all acknowledged</Pill>
             ) : null}
-            {loading ? <span className="text-[12px] text-muted">Reading the cluster…</span> : null}
+            {loading ? <span className="text-meta text-muted">Reading the cluster…</span> : null}
 
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <SearchInput
@@ -331,7 +331,7 @@ export function SecurityPosture() {
                   decision somebody recorded with a reason, and it stays
                   reviewable. It is off by default because the work is what is
                   left. */}
-              <label className="flex shrink-0 items-center gap-1.5 text-[12.5px] text-muted">
+              <label className="flex shrink-0 items-center gap-1.5 text-meta text-muted">
                 <input
                   type="checkbox"
                   checked={filter.showAcknowledged}
@@ -352,13 +352,13 @@ export function SecurityPosture() {
           {loading && !loaded ? <TableSkeleton columns={4} rows={8} label="Reading posture" /> : null}
 
           {!loading && loaded && findings.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               Nothing here trips one of the seven rules. That is the answer you want.
             </p>
           ) : null}
 
           {findings.length > 0 && visible.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               Nothing matches this filter. {findings.length} finding
               {findings.length === 1 ? '' : 's'} {findings.length === 1 ? 'is' : 'are'} hidden by it.
             </p>
@@ -371,11 +371,11 @@ export function SecurityPosture() {
                   {grouping === 'severity' ? (
                     <SeverityTag severity={group.key as PostureSeverity} />
                   ) : (
-                    <span className="min-w-0 truncate font-data text-[12.5px] text-fg">
+                    <span className="min-w-0 truncate font-data text-body text-fg">
                       {group.label}
                     </span>
                   )}
-                  <span className="font-data text-[11.5px] text-faint">{group.findings.length}</span>
+                  <span className="font-data text-meta text-faint">{group.findings.length}</span>
                 </h3>
               ) : null}
               <ul className="divide-y divide-line-soft">
@@ -437,7 +437,7 @@ function ScopeDisclosure({
 
   return (
     <Disclosure open={open} onOpenChange={setOpen} summary="What this checks, and what it does not">
-      <div className="flex flex-col gap-3 text-[12.5px] leading-relaxed text-muted">
+      <div className="flex flex-col gap-3 text-meta text-muted">
         <p>{view.non_goal_notice}</p>
         <p>{view.pss_notice}</p>
         {view.pss_unchecked.length > 0 ? (
@@ -511,24 +511,24 @@ function FindingRow({
 
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-[13.5px] font-medium text-fg">{finding.title}</span>
-          <span className="text-[11px] text-faint">{finding.kind}</span>
-          <span className="truncate font-data text-[13px] text-fg">
+          <span className="text-body font-medium text-fg">{finding.title}</span>
+          <span className="text-meta text-faint">{finding.kind}</span>
+          <span className="truncate font-data text-body text-fg">
             {finding.namespace ? <span className="text-faint">{finding.namespace}/</span> : null}
             {finding.name}
           </span>
           {finding.container ? (
-            <span className="font-data text-[11.5px] text-faint">{finding.container}</span>
+            <span className="font-data text-meta text-faint">{finding.container}</span>
           ) : null}
           <PSSBadge finding={finding} />
           {finding.acknowledged ? <Pill tone="idle">Acknowledged</Pill> : null}
         </div>
 
-        <p className="mt-1 max-w-3xl text-[12.5px] leading-relaxed text-muted">{finding.message}</p>
-        <p className="mt-1 font-data text-[11.5px] text-faint">{finding.field}</p>
+        <p className="mt-1 max-w-3xl text-meta text-muted">{finding.message}</p>
+        <p className="mt-1 font-data text-meta text-faint">{finding.field}</p>
 
         {finding.acknowledged ? (
-          <p className="mt-1 text-[12px] text-muted">
+          <p className="mt-1 text-meta text-muted">
             {finding.ack_by} - {finding.ack_reason}
             {finding.ack_at ? <> · <Age iso={finding.ack_at} /></> : null}
           </p>
@@ -539,7 +539,7 @@ function FindingRow({
             to={`/clusters/${clusterId}/explore/${resource}${
               finding.namespace ? `?ns=${encodeURIComponent(finding.namespace)}` : ''
             }`}
-            className="mt-1 inline-block text-[12px] text-accent hover:underline"
+            className="mt-1 inline-block text-meta text-accent hover:underline"
           >
             Open {finding.namespace || 'this'} in Explore
           </Link>

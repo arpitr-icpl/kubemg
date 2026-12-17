@@ -67,7 +67,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
   return (
     <span
       aria-hidden="true"
-      className={`grid size-8 shrink-0 place-items-center rounded-full border border-line-soft bg-raised text-[11.5px] font-semibold text-fg ${className ?? ''}`}
+      className={`grid size-8 shrink-0 place-items-center rounded-full border border-line-soft bg-raised text-meta font-semibold text-fg ${className ?? ''}`}
     >
       {name.slice(0, 2).toUpperCase()}
     </span>
@@ -94,7 +94,7 @@ export function Pill({
   return (
     <span
       title={title}
-      className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-px text-[12px] font-medium whitespace-nowrap ${TONE_CHIP[tone]} ${TONE_EDGE[tone]}`}
+      className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-px text-meta font-medium whitespace-nowrap ${TONE_CHIP[tone]} ${TONE_EDGE[tone]}`}
     >
       {icon ? (
         <span aria-hidden="true" className="flex shrink-0">
@@ -197,7 +197,7 @@ const ENVIRONMENT_DOT: Record<Environment, string> = {
 export function EnvironmentTag({ environment }: { environment: Environment }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-px text-[11.5px] font-semibold ${ENVIRONMENT_TAG[environment]}`}
+      className={`inline-flex items-center rounded-full border px-2 py-px text-meta font-semibold ${ENVIRONMENT_TAG[environment]}`}
     >
       {ENVIRONMENT_WORD[environment]}
     </span>
@@ -220,8 +220,8 @@ export function Spinner({ className }: { className?: string }) {
 /* ---------------------------------------------------------------- actions --- */
 
 const BUTTON_SIZE = {
-  sm: 'h-8 gap-1.5 px-2.5 text-[13px]',
-  md: 'h-9 gap-2 px-3.5 text-[13.5px]',
+  sm: 'h-8 gap-1.5 px-2.5 text-body',
+  md: 'h-9 gap-2 px-3.5 text-body',
 }
 
 const BUTTON_VARIANT = {
@@ -416,7 +416,7 @@ export function RowMenuItem({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`flex cursor-pointer items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-[12.5px] transition-colors ${
+      className={`flex cursor-pointer items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-body transition-colors ${
         danger ? 'text-danger hover:bg-danger-soft' : 'text-fg hover:bg-raised'
       }`}
     >
@@ -443,7 +443,7 @@ export function Chip({
       onClick={onClick}
       title={title}
       aria-pressed={active}
-      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control border px-2.5 text-[13px] transition-colors ${
+      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control border px-2.5 text-body whitespace-nowrap transition-colors ${
         active
           ? 'border-accent-line bg-accent-soft font-medium text-accent'
           : 'border-line bg-surface text-muted hover:bg-raised hover:text-fg'
@@ -487,7 +487,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-chip px-2.5 text-[13px] transition-colors duration-300 ${
+            className={`inline-flex h-7 items-center gap-1.5 rounded-chip px-2.5 text-body transition-colors duration-300 ${
               active
                 ? 'bg-surface font-medium text-fg shadow-deck'
                 : 'text-muted hover:text-fg'
@@ -496,7 +496,7 @@ export function Segmented<T extends string>({
             {option.icon}
             {option.label}
             {option.count === undefined ? null : (
-              <span className="font-data text-[11.5px] text-faint">{option.count}</span>
+              <span className="font-data text-meta text-faint">{option.count}</span>
             )}
           </button>
         )
@@ -579,7 +579,7 @@ export function Tabs<T extends string>({
             onKeyDown={(event) => {
               if (onKeyDown(index, event.key)) event.preventDefault()
             }}
-            className={`relative inline-flex h-10 shrink-0 items-center gap-1.5 rounded-t-control px-3 text-[13.5px] transition-colors duration-300 focus-visible:outline-offset-[-2px] motion-reduce:transition-none ${
+            className={`relative inline-flex h-10 shrink-0 items-center gap-1.5 rounded-t-control px-3 text-body transition-colors duration-300 focus-visible:outline-offset-[-2px] motion-reduce:transition-none ${
               active ? 'font-semibold text-fg' : 'font-medium text-muted hover:bg-raised hover:text-fg'
             }`}
           >
@@ -590,7 +590,7 @@ export function Tabs<T extends string>({
             {option.count === undefined ? null : ' '}
             {option.count === undefined ? null : (
               <span
-                className={`rounded-chip px-1.5 py-px font-data text-[11.5px] tabular-nums transition-colors duration-300 motion-reduce:transition-none ${
+                className={`rounded-chip px-1.5 py-px font-data text-meta tabular-nums transition-colors duration-300 motion-reduce:transition-none ${
                   active ? 'bg-accent-soft text-accent' : 'bg-raised text-muted'
                 }`}
               >
@@ -612,7 +612,7 @@ export function Tabs<T extends string>({
 
 export function KeyHint({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded-chip border border-line bg-raised px-1.5 py-px font-data text-[11px] text-faint">
+    <kbd className="rounded-chip border border-line bg-raised px-1.5 py-px font-data text-meta text-faint">
       {children}
     </kbd>
   )
@@ -621,7 +621,7 @@ export function KeyHint({ children }: { children: ReactNode }) {
 /* ----------------------------------------------------------------- inputs --- */
 
 const CONTROL =
-  'w-full rounded-control border border-line bg-surface px-3 text-[13.5px] text-fg transition-colors placeholder:text-faint hover:border-faint/60 focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:bg-raised disabled:opacity-60'
+  'w-full rounded-control border border-line bg-surface px-3 text-body text-fg transition-colors placeholder:text-faint hover:border-faint/60 focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:bg-raised disabled:opacity-60'
 
 export function Field({
   label,
@@ -658,11 +658,11 @@ export function Field({
       )}
       {children}
       {error ? (
-        <p role="alert" className="text-[12px] leading-snug text-danger">
+        <p role="alert" className="text-meta text-danger">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-[12px] leading-snug text-muted">{hint}</p>
+        <p className="text-meta text-muted">{hint}</p>
       ) : null}
     </div>
   )
@@ -683,7 +683,7 @@ export function TextArea({
   return (
     <textarea
       {...rest}
-      className={`${CONTROL} resize-y py-2 leading-relaxed ${prose ? 'text-[13.5px]' : 'font-mono text-[12.5px]'} ${className ?? ''}`}
+      className={`${CONTROL} resize-y py-2 ${prose ? 'text-code' : 'font-mono text-code'} ${className ?? ''}`}
     />
   )
 }
@@ -701,7 +701,7 @@ export function Select({
       <select
         {...rest}
         className={`${CONTROL} cursor-pointer appearance-none pr-8 ${
-          size === 'sm' ? 'h-8 text-[13px]' : 'h-9'
+          size === 'sm' ? 'h-8 text-body' : 'h-9'
         }`}
       >
         {children}
@@ -742,7 +742,7 @@ export function SearchInput({
         autoComplete="off"
         spellCheck={false}
         onChange={(event) => onChange(event.target.value)}
-        className={`${CONTROL} h-9 pl-8 text-[13px]`}
+        className={`${CONTROL} h-9 pl-8 text-body`}
       />
     </div>
   )
@@ -783,16 +783,16 @@ export function Panel({
           {/* Where the panel is one of a set — a step, a section — the set is
               named in a quiet pill beside the title rather than above it. */}
           <div className="flex min-w-0 items-center gap-2">
-            <h2 className="truncate text-[16px] font-bold text-fg">{title}</h2>
+            <h2 className="truncate text-heading text-fg">{title}</h2>
             {info ? <InfoTip tip={info} label={`About ${title}`} /> : null}
             {eyebrow ? (
-              <span className="shrink-0 rounded-full border border-line px-2 py-px text-[11.5px] font-medium text-muted">
+              <span className="shrink-0 rounded-full border border-line px-2 py-px text-meta font-medium text-muted">
                 {eyebrow}
               </span>
             ) : null}
           </div>
           {description ? (
-            <p className="mt-0.5 max-w-2xl text-[13px] leading-relaxed text-muted">{description}</p>
+            <p className="mt-0.5 max-w-2xl text-body text-muted">{description}</p>
           ) : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
@@ -874,18 +874,18 @@ export function StatTile({
         <Icon aria-hidden="true" className="size-4.5" />
       </span>
       <span
-        className={`text-[14px] text-fg ${interactive ? 'transition-colors duration-300 group-hover:text-accent' : ''}`}
+        className={`text-body text-fg ${interactive ? 'transition-colors duration-300 group-hover:text-accent' : ''}`}
       >
         {label}
       </span>
       <span
-        className={`mt-1 min-w-0 leading-tight font-bold break-words ${
-          data ? 'font-data text-[22px] tabular-nums' : 'text-[18px]'
+        className={`mt-1 min-w-0 break-words ${
+          data ? 'font-data text-figure tabular-nums' : 'text-title'
         } ${dim ? 'text-muted' : STAT_VALUE[tone]}`}
       >
         {value}
       </span>
-      {sub ? <span className="mt-1 min-w-0 truncate text-[12.5px] text-muted">{sub}</span> : null}
+      {sub ? <span className="mt-1 min-w-0 truncate text-meta text-muted">{sub}</span> : null}
       {children ? <span className="mt-3 flex min-w-0 flex-col gap-2">{children}</span> : null}
     </>
   )
@@ -988,7 +988,7 @@ export function Disclosure({
       open={open}
       onToggle={(event) => onOpenChange(event.currentTarget.open)}
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-[13px] font-medium text-muted transition-colors duration-300 hover:text-fg [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-body font-medium text-muted transition-colors duration-300 hover:text-fg [&::-webkit-details-marker]:hidden">
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
         {summary}
       </summary>
@@ -1009,10 +1009,10 @@ export function SectionHeading({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <h2 className="text-[16px] font-bold text-fg">{title}</h2>
+      <h2 className="text-heading text-fg">{title}</h2>
       {children}
       <span aria-hidden="true" className="h-px min-w-6 flex-1 bg-line" />
-      {meta ? <span className="text-[12.5px] text-muted">{meta}</span> : null}
+      {meta ? <span className="text-meta text-muted">{meta}</span> : null}
     </div>
   )
 }
@@ -1044,7 +1044,7 @@ export function Notice({
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`flex items-start gap-3 rounded-card border px-3.5 py-3 text-[13px] leading-relaxed ${NOTICE_TONE[tone]}`}
+      className={`flex items-start gap-3 rounded-card border px-3.5 py-3 text-body ${NOTICE_TONE[tone]}`}
     >
       <span
         aria-hidden="true"
@@ -1087,13 +1087,13 @@ export function EmptyState({
       ) : null}
       {children && detail === 'tip' ? (
         <InfoTip tip={children} label={`About ${title}`}>
-          <h3 className="text-[16px] font-bold text-fg">{title}</h3>
+          <h3 className="text-heading text-fg">{title}</h3>
         </InfoTip>
       ) : (
-        <h3 className="text-[16px] font-bold text-fg">{title}</h3>
+        <h3 className="text-heading text-fg">{title}</h3>
       )}
       {children && detail === 'visible' ? (
-        <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-muted">{children}</p>
+        <p className="mt-1.5 max-w-md text-body text-muted">{children}</p>
       ) : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
@@ -1265,7 +1265,7 @@ export function InfoTip({
           hidden={!open}
           onPointerEnter={show}
           onPointerLeave={leave}
-          className="fixed top-0 left-0 z-50 w-max max-w-[min(20rem,calc(100vw-1rem))] rounded-control border border-line bg-raised px-3 py-2 text-left text-[12.5px] leading-relaxed font-normal text-muted shadow-deck"
+          className="fixed top-0 left-0 z-50 w-max max-w-[min(20rem,calc(100vw-1rem))] rounded-control border border-line bg-raised px-3 py-2 text-left text-meta font-normal text-muted shadow-deck"
         >
           {tip}
         </span>,
@@ -1348,7 +1348,7 @@ export function Table({
   )
 
   const table = (
-    <table className={`w-full table-fixed border-collapse text-[13.5px] ${className ?? ''}`}>
+    <table className={`w-full table-fixed border-collapse text-body ${className ?? ''}`}>
       {children}
     </table>
   )
@@ -1440,7 +1440,7 @@ function useColumnResize(columnKey?: string) {
  * the foreground tone, on a raised band — not the quiet `label` a field name
  * wears, which left the heading row looking like one more row of data.
  */
-const HEADING = 'text-[12.5px] font-semibold whitespace-nowrap text-fg'
+const HEADING = 'text-meta font-semibold whitespace-nowrap text-fg'
 
 /**
  * Th is a column heading, and where it sits vertically is not its own decision:
@@ -1810,13 +1810,13 @@ export function Sheet({
       >
         <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
           <div className="min-w-0">
-            <h2 id={titleId} className="truncate text-[18px] font-bold text-fg">
+            <h2 id={titleId} className="truncate text-title text-fg">
               {title}
             </h2>
             {/* What the sheet is about, said under its title rather than as a
                 micro-label above it. */}
             {eyebrow ? (
-              <p className="mt-0.5 truncate text-[13px] text-muted">{eyebrow}</p>
+              <p className="mt-0.5 truncate text-body text-muted">{eyebrow}</p>
             ) : null}
           </div>
           <IconButton label="Close" onClick={onClose} type="button" className="rounded-full">
@@ -1883,13 +1883,13 @@ export function Dialog({
         className="pop-in relative flex w-full max-w-[460px] flex-col rounded-card border border-line bg-surface shadow-lift outline-none"
       >
         <div className="px-6 pt-5 pb-4">
-          <h2 id={titleId} className="text-[18px] font-bold text-fg">
+          <h2 id={titleId} className="text-title text-fg">
             {title}
           </h2>
           {subject ? (
-            <p className="mt-0.5 truncate font-data text-[13px] text-muted">{subject}</p>
+            <p className="mt-0.5 truncate font-data text-body text-muted">{subject}</p>
           ) : null}
-          <div id={bodyId} className="mt-3 text-[13.5px] leading-relaxed text-muted">
+          <div id={bodyId} className="mt-3 text-body text-muted">
             {children}
           </div>
         </div>
@@ -1937,7 +1937,7 @@ export function CodeBlock({
       {label ? <span className="label">{label}</span> : null}
       <div className="flex items-start gap-1 rounded-control border border-line bg-sunken p-1 pl-3">
         <pre
-          className={`min-w-0 flex-1 overflow-x-auto py-1.5 font-mono text-[12.5px] leading-relaxed text-fg ${
+          className={`min-w-0 flex-1 overflow-x-auto py-1.5 font-mono text-code text-fg ${
             wrap ? 'whitespace-pre-wrap' : 'whitespace-pre'
           }`}
         >
@@ -1974,7 +1974,7 @@ export function CodeBlock({
 export function Slab({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <pre
-      className={`overflow-auto rounded-control border border-line bg-sunken px-3 py-2.5 font-mono text-[12px] leading-relaxed text-fg ${className ?? ''}`}
+      className={`overflow-auto rounded-control border border-line bg-sunken px-3 py-2.5 font-mono text-code text-fg ${className ?? ''}`}
     >
       {children}
     </pre>
@@ -2022,9 +2022,9 @@ export function Meter({
   return (
     <div className={`min-w-0 ${className ?? ''}`}>
       <div className="flex items-baseline gap-2">
-        <span className="text-[12.5px] text-muted">{label}</span>
+        <span className="text-meta text-muted">{label}</span>
         {bounded ? (
-          <span className="ml-auto font-data text-[13px] font-semibold text-fg tabular-nums">
+          <span className="ml-auto font-data text-body font-semibold text-fg tabular-nums">
             {formatPercent(percent)}
           </span>
         ) : null}
@@ -2057,7 +2057,7 @@ export function Meter({
           />
         )}
       </div>
-      <p className="mt-1.5 flex items-baseline gap-1.5 text-[12px] text-faint">
+      <p className="mt-1.5 flex items-baseline gap-1.5 text-meta text-faint">
         <span className="font-data text-fg tabular-nums">{value}</span>
         <span className="font-data tabular-nums">{bounded ? `/ ${capacity}` : 'no limit'}</span>
       </p>
@@ -2100,7 +2100,7 @@ export function MiniMeter({
       title={title}
       className={`grid grid-cols-[30px_minmax(0,1fr)_36px] items-center gap-x-2 ${className ?? ''}`}
     >
-      <span className="text-[11.5px] font-medium text-faint">{label}</span>
+      <span className="text-meta font-medium text-faint">{label}</span>
       <span
         role="meter"
         aria-label={label}
@@ -2127,7 +2127,7 @@ export function MiniMeter({
           />
         )}
       </span>
-      <span className="text-right font-data text-[11.5px] font-semibold text-fg tabular-nums">
+      <span className="text-right font-data text-meta font-semibold text-fg tabular-nums">
         {bounded ? formatPercent(percent) : '-'}
       </span>
     </div>
@@ -2239,21 +2239,21 @@ export function ArcGauge({
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span
-            className={`font-data text-[28px] leading-none font-bold tabular-nums ${
+            className={`font-data text-display tabular-nums ${
               tone === 'ok' || tone === 'idle' ? 'text-fg' : TONE_TEXT[tone]
             }`}
           >
             {bounded ? formatPercent(percent) : '-'}
           </span>
-          <span className="mt-1.5 text-[12.5px] text-muted">{label}</span>
+          <span className="mt-1.5 text-meta text-muted">{label}</span>
         </div>
       </div>
-      <p className="-mt-3 flex items-baseline gap-1.5 text-[12.5px] text-faint">
+      <p className="-mt-3 flex items-baseline gap-1.5 text-meta text-faint">
         <span className="font-data font-semibold text-fg tabular-nums">{value}</span>
         <span className="font-data tabular-nums">{bounded ? `/ ${capacity}` : 'no limit'}</span>
       </p>
       {free ? (
-        <p className="mt-0.5 text-[12px] text-muted">
+        <p className="mt-0.5 text-meta text-muted">
           <span className="font-data tabular-nums">{free}</span> free
         </p>
       ) : null}
@@ -2295,7 +2295,7 @@ export function TickMeter({
       title={title}
       className={`grid grid-cols-[52px_minmax(0,1fr)_44px] items-center gap-x-3 sm:grid-cols-[52px_minmax(0,1fr)_44px_112px] ${className ?? ''}`}
     >
-      <span className="text-[12px] text-muted">{label}</span>
+      <span className="text-meta text-muted">{label}</span>
       <span
         role="meter"
         aria-label={label}
@@ -2327,11 +2327,11 @@ export function TickMeter({
           />
         )}
       </span>
-      <span className="text-right font-data text-[12.5px] font-semibold text-fg tabular-nums">
+      <span className="text-right font-data text-body font-semibold text-fg tabular-nums">
         {bounded ? formatPercent(percent) : '-'}
       </span>
       {detail ? (
-        <span className="hidden truncate text-right font-data text-[12px] text-faint tabular-nums sm:block">
+        <span className="hidden truncate text-right font-data text-meta text-faint tabular-nums sm:block">
           {detail}
         </span>
       ) : null}
@@ -2397,7 +2397,7 @@ export function DetailList({
         <div key={row.term} className="min-w-0">
           <dt className="label">{row.term}</dt>
           <dd
-            className={`mt-0.5 truncate font-data text-[13px] ${
+            className={`mt-0.5 truncate font-data text-body ${
               row.tone === 'bad' ? 'text-danger' : row.tone === 'warn' ? 'text-warn' : 'text-fg'
             }`}
           >

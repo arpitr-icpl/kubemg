@@ -205,14 +205,14 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
 
         <section className="card min-w-0 overflow-hidden" aria-label="Firing">
           <header className="border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 className="text-[16px] font-bold text-fg">Firing</h2>
-            <p className="mt-0.5 text-[13px] text-muted">
+            <h2 className="text-heading text-fg">Firing</h2>
+            <p className="mt-0.5 text-body text-muted">
               Everything the Alertmanager holds that your grant covers, worst first.
             </p>
           </header>
           {alerts.loading && !alerts.data ? <TableSkeleton columns={4} rows={4} label="Reading alerts" /> : null}
           {alerts.data && firing.length === 0 ? (
-            <p className="px-5 py-8 text-center text-[13px] text-muted">Nothing is firing.</p>
+            <p className="px-5 py-8 text-center text-body text-muted">Nothing is firing.</p>
           ) : null}
           {firing.length > 0 ? (
             <ul className="divide-y divide-line-soft">
@@ -223,10 +223,10 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
                     <div className="flex flex-wrap items-center gap-3">
                       <Pill tone={alertTone(alert)}>{alertStateLabel(alert)}</Pill>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-[13.5px] text-fg" title={alertSummary(alert)}>
+                        <p className="truncate text-body text-fg" title={alertSummary(alert)}>
                           {alertSummary(alert)}
                         </p>
-                        <p className="mt-0.5 flex flex-wrap gap-x-2 text-[12px] text-muted">
+                        <p className="mt-0.5 flex flex-wrap gap-x-2 text-meta text-muted">
                           <span className="font-data">{alert.name}</span>
                           {alert.namespace ? <span className="font-data">{alert.namespace}</span> : <span>cluster</span>}
                           {object ? (
@@ -270,13 +270,13 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
 
         <section className="card min-w-0 overflow-hidden" aria-label="Alarms">
           <header className="border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 className="text-[16px] font-bold text-fg">Alarms kubemg wrote</h2>
-            <p className="mt-0.5 text-[13px] text-muted">
+            <h2 className="text-heading text-fg">Alarms kubemg wrote</h2>
+            <p className="mt-0.5 text-body text-muted">
               PrometheusRules created from an object&rsquo;s drawer. Open the object to add one.
             </p>
           </header>
           {!tunnel ? (
-            <p className="px-5 py-6 text-[13px] text-muted">
+            <p className="px-5 py-6 text-body text-muted">
               Alarms are read from the cluster through its agent, which is not connected.
             </p>
           ) : alarms.error ? (
@@ -284,11 +284,11 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
               <Notice tone="warn">{errorMessage(alarms.error, 'Could not read the alarms.')}</Notice>
             </div>
           ) : alarms.data && !alarms.data.available ? (
-            <p className="px-5 py-6 text-[13px] text-muted">{alarms.data.reason}</p>
+            <p className="px-5 py-6 text-body text-muted">{alarms.data.reason}</p>
           ) : alarms.loading ? (
             <TableSkeleton columns={4} rows={3} label="Reading alarms" />
           ) : own.length === 0 ? (
-            <p className="px-5 py-8 text-center text-[13px] text-muted">
+            <p className="px-5 py-8 text-center text-body text-muted">
               No alarms yet. Open a Deployment, pod or volume claim and choose{' '}
               <span className="text-fg">Create alarm</span>.
             </p>
@@ -298,8 +298,8 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
                 <li key={`${alarm.namespace}/${alarm.name}`} className="flex flex-wrap items-center gap-3 px-5 py-3">
                   <Pill tone={severityTone(alarm.severity)}>{alarm.severity}</Pill>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13.5px] text-fg">{alarmSentence(alarm)}</p>
-                    <p className="mt-0.5 flex flex-wrap gap-x-2 text-[12px] text-muted">
+                    <p className="text-body text-fg">{alarmSentence(alarm)}</p>
+                    <p className="mt-0.5 flex flex-wrap gap-x-2 text-meta text-muted">
                       <span className="font-data">{alarm.namespace}</span>
                       <ObjectLink
                         clusterId={cluster.id}
@@ -326,8 +326,8 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
 
         <section className="card min-w-0 overflow-hidden" aria-label="Silences">
           <header className="border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 className="text-[16px] font-bold text-fg">Silences</h2>
-            <p className="mt-0.5 text-[13px] text-muted">
+            <h2 className="text-heading text-fg">Silences</h2>
+            <p className="mt-0.5 text-body text-muted">
               Active and scheduled silences pinned to a namespace your grant covers.
             </p>
           </header>
@@ -337,7 +337,7 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
             </div>
           ) : null}
           {silences.data && live.length === 0 ? (
-            <p className="px-5 py-8 text-center text-[13px] text-muted">Nothing is silenced.</p>
+            <p className="px-5 py-8 text-center text-body text-muted">Nothing is silenced.</p>
           ) : null}
           {live.length > 0 ? (
             <ul className="divide-y divide-line-soft">
@@ -345,11 +345,11 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
                 <li key={silence.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
                   <Pill tone={silence.state === 'active' ? 'accent' : 'idle'}>{silence.state}</Pill>
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13.5px] text-fg">{silence.comment || 'No reason given'}</p>
-                    <p className="mt-0.5 truncate font-data text-[12px] text-muted" title={matcherText(silence)}>
+                    <p className="text-body text-fg">{silence.comment || 'No reason given'}</p>
+                    <p className="mt-0.5 truncate font-data text-meta text-muted" title={matcherText(silence)}>
                       {matcherText(silence)}
                     </p>
-                    <p className="mt-0.5 text-[12px] text-faint">
+                    <p className="mt-0.5 text-meta text-faint">
                       {silence.created_by} · ends <Age iso={silence.ends_at} />
                     </p>
                   </div>

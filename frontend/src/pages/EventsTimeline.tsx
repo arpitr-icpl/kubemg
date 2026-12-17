@@ -303,7 +303,7 @@ export function EventsTimeline() {
 
         <div className="card min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 className="text-[16px] font-bold text-fg">By object, newest first</h2>
+            <h2 className="text-heading text-fg">By object, newest first</h2>
 
             {/* The filter, not the ordering. Newest first stays underneath it. */}
             <Chip
@@ -322,7 +322,7 @@ export function EventsTimeline() {
               </Chip>
             ) : null}
 
-            {loading ? <span className="text-[12px] text-muted">Reading the cluster…</span> : null}
+            {loading ? <span className="text-meta text-muted">Reading the cluster…</span> : null}
 
             {totals.objects > 0 ? (
               <SearchInput
@@ -363,7 +363,7 @@ export function EventsTimeline() {
           ) : null}
 
           {!timeline.loading && loaded && groups.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               {needle
                 ? `Nothing matches “${filter}”.`
                 : warningsOnly
@@ -373,7 +373,7 @@ export function EventsTimeline() {
           ) : null}
 
           {!loading && !namespace ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               Select a namespace to read events.
             </p>
           ) : null}
@@ -382,7 +382,7 @@ export function EventsTimeline() {
         {/* The window is ours; the ceiling is the cluster's, and saying so is the
             difference between an empty page reading as "nothing happened" and
             reading as "the cluster no longer has it". */}
-        <p className="text-[12px] text-muted">
+        <p className="text-meta text-muted">
           {loaded?.buffered ? (
             <>
               Kept current by a single watch on this cluster, so opening this page costs it nothing

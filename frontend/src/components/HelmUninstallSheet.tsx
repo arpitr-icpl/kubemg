@@ -115,7 +115,7 @@ export function HelmUninstallSheet({
         ) : (
           <>
             {error ? <Notice tone="error">{error}</Notice> : null}
-            <p className="text-[13px] leading-relaxed text-muted">{UNINSTALL_BLURB}</p>
+            <p className="text-body text-muted">{UNINSTALL_BLURB}</p>
             <Notice tone="warn">{UNINSTALL_LIMITS}</Notice>
           </>
         )}

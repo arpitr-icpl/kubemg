@@ -178,7 +178,7 @@ export function DatasourcePanel({
       {error ? <Notice tone="error">{error}</Notice> : null}
 
       {loading ? (
-        <p className="py-2 text-[13px] text-muted">Loading…</p>
+        <p className="py-2 text-body text-muted">Loading…</p>
       ) : (
         <div className={INTEGRATION_GRID}>
           {DATASOURCE_KINDS.map((kind) => (
@@ -206,7 +206,7 @@ export function DatasourcePanel({
       ) : null}
 
       {!loading && !viaTunnel && editable ? (
-        <p className="text-[12px] leading-relaxed text-muted">
+        <p className="text-meta text-muted">
           {cluster.connection_mode === 'agent'
             ? 'No agent is attached right now, so kubemg cannot scan this cluster or reach a backend inside it. An external address still works.'
             : 'This cluster is registered in direct mode and has no tunnel, so a datasource has to be one kubemg can dial itself.'}
@@ -338,7 +338,7 @@ function SourceTile({
             href={source.ui_url}
             target="_blank"
             rel="noreferrer noopener"
-            className="inline-flex max-w-full items-center gap-1.5 text-[12.5px] font-medium text-accent transition-colors hover:text-accent-hover"
+            className="inline-flex max-w-full items-center gap-1.5 text-body font-medium text-accent transition-colors hover:text-accent-hover"
             title={source.ui_url}
           >
             <span className="truncate">Open {datasourceUILabel(source.provider)}</span>
@@ -409,7 +409,7 @@ function Discovered({
       </div>
 
       {candidates.length === 0 ? (
-        <p className="px-4 pb-3 text-[12.5px] leading-relaxed text-muted">
+        <p className="px-4 pb-3 text-meta text-muted">
           Nothing recognisable is running here. kubemg looks for VictoriaMetrics, Prometheus,
           Thanos, Mimir, VictoriaLogs and Loki by Service name and port - a backend behind an
           unusual name still works, entered by hand.
@@ -423,7 +423,7 @@ function Discovered({
             >
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="font-data text-[13px] text-fg">
+                  <span className="font-data text-body text-fg">
                     {candidate.service_namespace}/{candidate.service_name}:{candidate.service_port}
                   </span>
                   <Pill tone={candidate.score > 1 ? 'ok' : 'warn'} dot={false}>
@@ -431,7 +431,7 @@ function Discovered({
                   </Pill>
                   <span className="label">{KIND_LABEL[candidate.kind]}</span>
                 </span>
-                <span className="mt-0.5 block text-[12px] leading-snug text-muted">
+                <span className="mt-0.5 block text-meta text-muted">
                   {candidate.reason}
                 </span>
               </span>
@@ -681,7 +681,7 @@ export function DatasourceSheet({
             <Check aria-hidden="true" className="mr-1.5 -mt-0.5 inline size-3.5" />
           ) : null}
           {check.message}
-          <span className="mt-1 block font-data text-[11.5px] opacity-80">
+          <span className="mt-1 block font-data text-meta opacity-80">
             {check.endpoint}
             {check.path}
           </span>
@@ -701,7 +701,7 @@ export function DatasourceSheet({
                 key={`${candidate.service_namespace}/${candidate.service_name}`}
                 type="button"
                 onClick={() => applyCandidate(candidate)}
-                className="rounded-control border border-line bg-surface px-2.5 py-1.5 text-left font-data text-[12px] text-muted transition-colors hover:bg-raised hover:text-fg"
+                className="rounded-control border border-line bg-surface px-2.5 py-1.5 text-left font-data text-meta text-muted transition-colors hover:bg-raised hover:text-fg"
               >
                 {candidate.service_namespace}/{candidate.service_name}:{candidate.service_port}
               </button>
@@ -760,7 +760,7 @@ export function DatasourceSheet({
               <TextInput
                 id="service_namespace"
                 required
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder="monitoring"
                 value={draft.service_namespace}
                 onChange={(event) => update('service_namespace', event.target.value)}
@@ -770,7 +770,7 @@ export function DatasourceSheet({
               <TextInput
                 id="service_name"
                 required
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder="prometheus-server"
                 value={draft.service_name}
                 onChange={(event) => update('service_name', event.target.value)}
@@ -780,7 +780,7 @@ export function DatasourceSheet({
               <TextInput
                 id="service_port"
                 required
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder={info.defaultPort}
                 value={draft.service_port}
                 onChange={(event) => update('service_port', event.target.value)}
@@ -809,14 +809,14 @@ export function DatasourceSheet({
               id="url"
               type="url"
               required
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder="https://vmselect.example.com:8481"
               value={draft.url}
               onChange={(event) => update('url', event.target.value)}
             />
           </Field>
 
-          <label className="flex items-start gap-2.5 text-[12.5px] leading-relaxed text-muted">
+          <label className="flex items-start gap-2.5 text-meta text-muted">
             <input
               type="checkbox"
               className="mt-0.5 size-3.5 accent-[var(--color-accent)]"
@@ -838,7 +838,7 @@ export function DatasourceSheet({
       >
         <TextInput
           id="path_prefix"
-          className="font-data text-[12.5px]"
+          className="font-data text-body"
           placeholder={info.defaultPrefix || '/'}
           value={draft.path_prefix}
           onChange={(event) => update('path_prefix', event.target.value)}
@@ -866,7 +866,7 @@ export function DatasourceSheet({
       >
         <TextInput
           id="grafana_datasource"
-          className="font-data text-[12.5px]"
+          className="font-data text-body"
           placeholder="P1809F7CD0C75ACF3"
           value={draft.grafana_datasource}
           onChange={(event) => update('grafana_datasource', event.target.value)}
@@ -940,7 +940,7 @@ export function DatasourceSheet({
         </Notice>
       ) : null}
 
-      <label className="flex items-center gap-2.5 text-[12.5px] text-muted">
+      <label className="flex items-center gap-2.5 text-meta text-muted">
         <input
           type="checkbox"
           className="size-3.5 accent-[var(--color-accent)]"
@@ -1009,7 +1009,7 @@ function RuleLabelsField({
         <div className="flex gap-2">
           <TextInput
             id="rule_labels"
-            className="min-w-0 flex-1 font-data text-[12.5px]"
+            className="min-w-0 flex-1 font-data text-body"
             placeholder="release=kube-prometheus-stack"
             value={value}
             onChange={(event) => onChange(event.target.value)}

@@ -156,7 +156,7 @@ export function NamespaceSignals({
 
   if (!source) {
     return (
-      <p role="status" className="px-5 py-6 text-center text-[12.5px] text-muted">
+      <p role="status" className="px-5 py-6 text-center text-meta text-muted">
         {own.error ? 'Could not read this namespace’s pods.' : 'Reading this namespace’s pods…'}
       </p>
     )
@@ -278,8 +278,8 @@ function Composition({
     <div className="flex h-full min-w-0 flex-col gap-3 px-5 py-4">
       <div className="flex items-center gap-2">
         <ChartPie aria-hidden="true" className="size-3.5 text-faint" />
-        <p className="truncate text-[13px] font-semibold text-fg">Consumption by workload</p>
-        <span className="shrink-0 text-[11.5px] text-faint">live</span>
+        <p className="truncate text-body font-semibold text-fg">Consumption by workload</p>
+        <span className="shrink-0 text-meta text-faint">live</span>
         <div className="ml-auto">
           <Segmented<ConsumptionAxis>
             ariaLabel="Which reading to divide"
@@ -296,15 +296,15 @@ function Composition({
       {!reading ? (
         <div className="flex flex-1 items-center gap-4">
           <Ring />
-          <p className="min-w-0 text-[12px] text-muted">
+          <p className="min-w-0 text-meta text-muted">
             No live sample for this namespace.
-            {reason ? <span className="mt-1 block text-[11.5px] text-faint">{reason}</span> : null}
+            {reason ? <span className="mt-1 block text-meta text-faint">{reason}</span> : null}
           </p>
         </div>
       ) : reading.slices.length === 0 ? (
         <div className="flex flex-1 items-center gap-4">
           <Ring />
-          <p className="text-[12px] text-muted">Nothing here is spending {axis === 'cpu' ? 'CPU' : 'memory'}.</p>
+          <p className="text-meta text-muted">Nothing here is spending {axis === 'cpu' ? 'CPU' : 'memory'}.</p>
         </div>
       ) : (
         <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-3">
@@ -332,7 +332,7 @@ function Composition({
               />
             ))}
             {reading.sampled < reading.pods ? (
-              <li className="pt-1 text-[11px] text-faint">
+              <li className="pt-1 text-meta text-faint">
                 Sampled {reading.sampled} of {reading.pods} pods
               </li>
             ) : null}
@@ -358,7 +358,7 @@ function Composition({
               }`}
             />
           </Button>
-          <span className="text-[11.5px] text-faint">{range} · CPU and memory per pod</span>
+          <span className="text-meta text-faint">{range} · CPU and memory per pod</span>
         </div>
       ) : null}
     </div>
@@ -437,10 +437,10 @@ function Donut({
         })}
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-data text-[16px] leading-tight font-bold text-fg tabular-nums">
+        <span className="font-data text-heading text-fg tabular-nums">
           {center}
         </span>
-        <span className="text-[11px] text-faint">{caption}</span>
+        <span className="text-meta text-faint">{caption}</span>
       </div>
     </div>
   )
@@ -487,9 +487,9 @@ function LegendRow({
       }`}
     >
       <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${SLICE_FILL[slice.slot]}`} />
-      <span className="min-w-0 flex-1 truncate font-data text-[12px] text-fg">{slice.label}</span>
-      <span className="shrink-0 font-data text-[12px] text-muted tabular-nums">{value}</span>
-      <span className="w-9 shrink-0 text-right font-data text-[11.5px] text-faint tabular-nums">
+      <span className="min-w-0 flex-1 truncate font-data text-meta text-fg">{slice.label}</span>
+      <span className="shrink-0 font-data text-meta text-muted tabular-nums">{value}</span>
+      <span className="w-9 shrink-0 text-right font-data text-meta text-faint tabular-nums">
         {Math.round(slice.share * 100)}%
       </span>
     </li>
@@ -528,7 +528,7 @@ function SignalCell({
   const tint = lead !== null && lead > 0 && worst ? TONE_TEXT[worst] : 'text-fg'
 
   const figure = (
-    <span className={`font-data text-[22px] leading-none font-bold tabular-nums ${lead === null ? 'text-faint' : tint}`}>
+    <span className={`font-data text-figure tabular-nums ${lead === null ? 'text-faint' : tint}`}>
       {lead === null ? '-' : lead}
     </span>
   )
@@ -556,7 +556,7 @@ function SignalCell({
         ) : (
           figure
         )}
-        <span className="text-[11.5px] leading-snug text-muted">{caption}</span>
+        <span className="text-meta text-muted">{caption}</span>
       </div>
 
       {named.length > 0 ? (
@@ -565,10 +565,10 @@ function SignalCell({
             const onClick = open(pod.name)
             const body = (
               <>
-                <span className="min-w-0 flex-1 truncate text-left font-data text-[12px] text-fg">
+                <span className="min-w-0 flex-1 truncate text-left font-data text-meta text-fg">
                   {pod.name}
                 </span>
-                <span className={`shrink-0 font-data text-[11.5px] tabular-nums ${TONE_TEXT[pod.tone]}`}>
+                <span className={`shrink-0 font-data text-meta tabular-nums ${TONE_TEXT[pod.tone]}`}>
                   {pod.detail}
                 </span>
               </>
@@ -597,7 +597,7 @@ function SignalCell({
               </li>
             )
           })}
-          {rest > 0 ? <li className="pt-0.5 text-[11.5px] text-faint">and {rest} more</li> : null}
+          {rest > 0 ? <li className="pt-0.5 text-meta text-faint">and {rest} more</li> : null}
         </ul>
       ) : null}
     </div>

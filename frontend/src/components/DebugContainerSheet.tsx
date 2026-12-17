@@ -162,10 +162,10 @@ export function DebugContainerSheet({
         ) : (
           <>
             {error ? <Notice tone="error">{error}</Notice> : null}
-            <p className="text-[13px] leading-relaxed text-muted">{DEBUG_BLURB}</p>
+            <p className="text-body text-muted">{DEBUG_BLURB}</p>
             <Notice tone="warn">{DEBUG_LIMITS}</Notice>
             {pod.containers.length > 1 ? (
-              <label className="flex flex-col gap-1.5 text-[12px] text-muted">
+              <label className="flex flex-col gap-1.5 text-meta text-muted">
                 Share the process namespace of
                 <Select
                   aria-label="Container to debug"
