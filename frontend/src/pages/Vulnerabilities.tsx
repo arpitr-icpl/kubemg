@@ -182,7 +182,7 @@ export function Vulnerabilities() {
 
             <div className="card min-w-0 overflow-hidden">
               <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-                <h2 className="text-[16px] font-bold text-fg">
+                <h2 className="text-heading text-fg">
                   {rows.length} {rows.length === 1 ? 'workload' : 'workloads'}
                 </h2>
                 <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -201,7 +201,7 @@ export function Vulnerabilities() {
               {state.loading && !data ? (
                 <TableSkeleton rows={6} />
               ) : rows.length === 0 ? (
-                <p className="px-5 py-6 text-[13px] text-muted">
+                <p className="px-5 py-6 text-body text-muted">
                   {filter === 'attention'
                     ? 'No workload has a known-exploited, or a fixable critical or high, finding.'
                     : 'Nothing matches.'}
@@ -243,8 +243,8 @@ function Figure({ label, value, tone }: { label: string; value: number; tone: 'b
   const colour = tone === 'bad' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-fg'
   return (
     <div className="card px-4 py-3">
-      <p className="text-[12px] text-muted">{label}</p>
-      <p className={`font-data text-[22px] font-bold tabular-nums ${colour}`}>{value}</p>
+      <p className="text-meta text-muted">{label}</p>
+      <p className={`font-data text-figure tabular-nums ${colour}`}>{value}</p>
     </div>
   )
 }
@@ -290,9 +290,9 @@ function FindingsTable({
                 ) : (
                   <span className="font-data font-semibold text-fg">{row.name}</span>
                 )}
-                <span className="text-[12px] text-muted">{row.kind}</span>
+                <span className="text-meta text-muted">{row.kind}</span>
               </Td>
-              <Td className="font-data text-[12.5px] text-muted">{row.namespace || 'cluster-wide'}</Td>
+              <Td className="font-data text-meta text-muted">{row.namespace || 'cluster-wide'}</Td>
               <Td>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {tone ? (
@@ -300,7 +300,7 @@ function FindingsTable({
                       {vulnBadgeText(row)}
                     </Pill>
                   ) : (
-                    <span className="text-[12.5px] text-muted" title={vulnBadgeTitle(row)}>
+                    <span className="text-meta text-muted" title={vulnBadgeTitle(row)}>
                       no fix waiting
                     </span>
                   )}
@@ -311,13 +311,13 @@ function FindingsTable({
                   ) : null}
                 </span>
               </Td>
-              <Td className="text-right font-data text-[12.5px] tabular-nums">{row.critical}</Td>
-              <Td className="text-right font-data text-[12.5px] tabular-nums">{row.high}</Td>
-              <Td className="hidden font-data text-[12.5px] text-muted lg:table-cell" title={row.images.join(', ')}>
+              <Td className="text-right font-data text-body tabular-nums">{row.critical}</Td>
+              <Td className="text-right font-data text-body tabular-nums">{row.high}</Td>
+              <Td className="hidden font-data text-meta text-muted lg:table-cell" title={row.images.join(', ')}>
                 {row.images[0] ?? '-'}
                 {row.images.length > 1 ? ` +${row.images.length - 1}` : ''}
               </Td>
-              <Td className="text-[12.5px] text-muted">
+              <Td className="text-meta text-muted">
                 <Age iso={row.scanned_at} />
               </Td>
             </Row>

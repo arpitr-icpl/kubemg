@@ -216,7 +216,7 @@ export function JitApprovalsPanel({
           </Button>
         }
       >
-        {loading && !list ? <p className="px-4 py-6 text-[13px] text-muted">Loading…</p> : null}
+        {loading && !list ? <p className="px-4 py-6 text-body text-muted">Loading…</p> : null}
         {!loading && waiting.length === 0 ? (
           <EmptyState
             icon={<Inbox aria-hidden="true" className="size-4" />}
@@ -241,26 +241,26 @@ export function JitApprovalsPanel({
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Avatar name={request.requester_username} />
-                  <span className="font-data text-[13.5px] font-semibold text-fg">
+                  <span className="font-data text-body font-semibold text-fg">
                     {request.requester_username}
                   </span>
-                  <span className="text-[13px] text-muted">wants</span>
+                  <span className="text-body text-muted">wants</span>
                   <Pill tone="warn" dot={false}>
                     <span className="font-data">{request.requested_role}</span>
                   </Pill>
-                  <span className="text-[13px] text-muted">on</span>
-                  <span className="font-data text-[13px] text-fg">{request.cluster_name}</span>
-                  <span className="text-[13px] text-muted">for</span>
-                  <span className="font-data text-[13px] text-fg">
+                  <span className="text-body text-muted">on</span>
+                  <span className="font-data text-body text-fg">{request.cluster_name}</span>
+                  <span className="text-body text-muted">for</span>
+                  <span className="font-data text-body text-fg">
                     {formatWindow(request.duration_minutes)}
                   </span>
-                  <span className="ml-auto text-[12.5px] text-muted">
+                  <span className="ml-auto text-meta text-muted">
                     asked <Age iso={request.created_at} />
                   </span>
                 </div>
 
                 {/* The reason, in full. It is the only thing an approver has. */}
-                <p className="max-w-3xl rounded-control bg-raised px-3 py-2 text-[13px] leading-relaxed text-fg">
+                <p className="max-w-3xl rounded-control bg-raised px-3 py-2 text-body text-fg">
                   {request.reason}
                 </p>
 
@@ -302,7 +302,7 @@ export function JitApprovalsPanel({
                 </div>
 
                 {canApprove && request.requester_id === user?.id ? (
-                  <p className="text-[12px] text-muted">
+                  <p className="text-meta text-muted">
                     This is your own request - an approval needs somebody else.
                   </p>
                 ) : null}
@@ -345,21 +345,21 @@ export function JitApprovalsPanel({
                 const mine = request.requester_id === user?.id
                 return (
                   <Row key={request.id} title={request.reason}>
-                    <Td className="truncate font-data text-[13px]">{request.requester_username}</Td>
-                    <Td className="truncate font-data text-[13px]">{request.cluster_name}</Td>
+                    <Td className="truncate font-data text-body">{request.requester_username}</Td>
+                    <Td className="truncate font-data text-body">{request.cluster_name}</Td>
                     <Td>
                       <Pill tone="ok" dot={false}>
                         <span className="font-data">{request.requested_role}</span>
                       </Pill>
                     </Td>
-                    <Td className="hidden truncate font-data text-[12.5px] text-muted md:table-cell">
+                    <Td className="hidden truncate font-data text-meta text-muted md:table-cell">
                       {request.namespaces.length > 0 ? request.namespaces.join(', ') : 'all'}
                     </Td>
                     <Td>
                       {/* Amber under five minutes: the point at which somebody
                           mid-task needs to know they are about to lose it. */}
                       <span
-                        className={`font-data text-[13px] tabular-nums ${
+                        className={`font-data text-body tabular-nums ${
                           left < 300 ? 'text-warn' : 'text-fg'
                         }`}
                       >
@@ -415,16 +415,16 @@ export function JitApprovalsPanel({
             <tbody>
               {history.map((request) => (
                 <Row key={request.id} title={request.reason}>
-                  <Td className="truncate font-data text-[13px]">{request.requester_username}</Td>
-                  <Td className="truncate font-data text-[13px]">{request.cluster_name}</Td>
-                  <Td className="font-data text-[12.5px]">{request.requested_role}</Td>
+                  <Td className="truncate font-data text-body">{request.requester_username}</Td>
+                  <Td className="truncate font-data text-body">{request.cluster_name}</Td>
+                  <Td className="font-data text-body">{request.requested_role}</Td>
                   <Td>
                     <Pill tone={STATUS_TONE[request.status]}>{request.status}</Pill>
                   </Td>
-                  <Td className="hidden truncate text-[13px] text-muted md:table-cell">
+                  <Td className="hidden truncate text-body text-muted md:table-cell">
                     {request.approver_username ?? '-'}
                   </Td>
-                  <Td className="text-[12.5px] text-muted"><Age iso={request.updated_at} /></Td>
+                  <Td className="text-meta text-muted"><Age iso={request.updated_at} /></Td>
                 </Row>
               ))}
             </tbody>

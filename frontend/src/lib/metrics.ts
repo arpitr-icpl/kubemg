@@ -31,7 +31,7 @@ export interface PlotGeometry {
   bottom: number
 }
 
-export const PLOT_FULL: PlotGeometry = { height: 220, left: 48, right: 14, top: 12, bottom: 26 }
+export const PLOT_FULL: PlotGeometry = { height: 220, left: 56, right: 14, top: 12, bottom: 26 }
 
 /**
  * The band inside the Explore pilot header. Shorter, and with a tighter gutter

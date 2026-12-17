@@ -147,7 +147,7 @@ export function WorkloadActionPanel({
       }}
     >
       <div className="flex items-start gap-2">
-        <h3 className="min-w-0 flex-1 text-[13.5px] font-semibold text-fg">
+        <h3 className="min-w-0 flex-1 text-body font-semibold text-fg">
           {scaling ? 'Scale workload' : 'Rollout restart'}
         </h3>
         <button
@@ -200,7 +200,7 @@ export function WorkloadActionPanel({
 
       {!done && !scaling ? (
         <>
-          <p className="text-[13px] leading-relaxed text-muted">
+          <p className="text-body text-muted">
             Every pod of this {target.label.toLowerCase()} will be replaced, following its own
             update strategy - the same thing <span className="font-mono">kubectl rollout restart</span>{' '}
             does. Nothing about its configuration changes: the workload is stamped with the time you

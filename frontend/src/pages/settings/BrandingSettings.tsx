@@ -184,7 +184,7 @@ export function BrandingSettings() {
                   className="size-10 shrink-0 rounded-control border border-line object-contain"
                 />
               ) : (
-                <span className="grid size-10 shrink-0 place-items-center rounded-control border border-dashed border-line text-[11px] text-faint">
+                <span className="grid size-10 shrink-0 place-items-center rounded-control border border-dashed border-line text-meta text-faint">
                   none
                 </span>
               )}
@@ -206,7 +206,7 @@ export function BrandingSettings() {
                 onChange={pickMark}
               />
             </div>
-            <p className="text-[12px] text-muted">
+            <p className="text-meta text-muted">
               A PNG, JPEG, GIF or WebP up to 64 KB, stored in the database rather than fetched from
               anywhere - so it renders in an air-gapped install, and the sign-in page never tells a
               third party who is looking at it. SVG is refused: it can carry script, and this is
@@ -258,7 +258,7 @@ export function BrandingSettings() {
             <div className="flex flex-col gap-1.5">
               <p className="label">As drawn</p>
               <div
-                className={`flex items-center justify-center rounded-control border px-4 py-1.5 text-center text-[12.5px] font-medium tracking-[0.02em] ${
+                className={`flex items-center justify-center rounded-control border px-4 py-1.5 text-center text-body font-medium ${
                   BANNER_TONE_CLASS[bannerTone(draft)]
                 }`}
               >
@@ -295,8 +295,8 @@ export function BrandingSettings() {
               onChange={(event) => set('feedback_hidden', !event.target.checked)}
             />
             <span className="min-w-0">
-              <span className="text-[13px] text-fg">Show the Feedback link</span>
-              <span className="mt-0.5 block text-[12px] leading-snug text-muted">
+              <span className="text-body text-fg">Show the Feedback link</span>
+              <span className="mt-0.5 block text-meta text-muted">
                 It opens a public discussion on the kubemg GitHub repository. Turn it off for an
                 install that should not send its users there.
               </span>

@@ -125,7 +125,7 @@ export function WorkloadHistoryPanel({
       {pending ? (
         <div className="flex flex-col gap-3 rounded-card border border-accent/40 bg-accent-soft/40 p-3">
           <div className="flex items-start gap-2">
-            <h3 className="min-w-0 flex-1 text-[13.5px] font-semibold text-fg">
+            <h3 className="min-w-0 flex-1 text-body font-semibold text-fg">
               Roll back to revision {pending.revision}
             </h3>
             <button
@@ -138,7 +138,7 @@ export function WorkloadHistoryPanel({
             </button>
           </div>
 
-          <p className="text-[13px] leading-relaxed text-muted">
+          <p className="text-body text-muted">
             Revision {pending.revision}’s pod template will be written back onto this{' '}
             {label.toLowerCase()}, through the agent tunnel under your own identity. The cluster’s RBAC
             decides whether you may, and the write is in the audit trail.
@@ -167,7 +167,7 @@ export function WorkloadHistoryPanel({
       ) : null}
 
       {loading && revisions.length === 0 ? (
-        <p className="text-[13px] text-muted">Reading the rollout history…</p>
+        <p className="text-body text-muted">Reading the rollout history…</p>
       ) : (
         <Table>
           <thead>
@@ -189,12 +189,12 @@ export function WorkloadHistoryPanel({
                 <Row key={entry.revision}>
                   <Td className="font-data">
                     {entry.revision}
-                    {isCurrent ? <span className="ml-2 text-[12px] text-muted">current</span> : null}
+                    {isCurrent ? <span className="ml-2 text-meta text-muted">current</span> : null}
                   </Td>
                   <Td className="font-data text-muted" title={entry.created_at}>
                     {entry.created_at ? <Age iso={entry.created_at} /> : '-'}
                   </Td>
-                  <Td className="truncate font-data text-[12.5px]" title={entry.images.join(', ')}>
+                  <Td className="truncate font-data text-body" title={entry.images.join(', ')}>
                     {entry.images.length > 0 ? entry.images.join(', ') : '-'}
                   </Td>
                   <Td className="hidden truncate text-muted md:table-cell" title={entry.change_cause}>
@@ -222,7 +222,7 @@ export function WorkloadHistoryPanel({
         </Table>
       )}
 
-      <p className="flex items-center gap-1.5 text-[12px] text-muted">
+      <p className="flex items-center gap-1.5 text-meta text-muted">
         <History aria-hidden="true" className="size-3.5" />
         Every revision is already in the cluster - a ReplicaSet or a ControllerRevision - and nothing
         here is stored by kubemg.

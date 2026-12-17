@@ -36,7 +36,7 @@ export function AgentInstallBody({
       {install.pull_secret_command ? (
         <>
           <CodeBlock label="First, the pull secret" value={install.pull_secret_command} />
-          <p className="text-[12px] leading-snug text-muted">
+          <p className="text-meta text-muted">
             The agent image comes from a registry that needs credentials. The package names the
             Secret <code>{install.image_pull_secret}</code> and KubeMG never holds what is in it:
             create it once on this cluster, from <code>REGISTRY_USERNAME</code> and{' '}
@@ -47,7 +47,7 @@ export function AgentInstallBody({
       ) : null}
       <CodeBlock label="Install command" value={install.apply_command} />
       <p
-        className={`flex flex-wrap items-baseline gap-x-2 text-[12px] leading-snug ${link.expired ? 'text-warn' : 'text-muted'}`}
+        className={`flex flex-wrap items-baseline gap-x-2 text-meta ${link.expired ? 'text-warn' : 'text-muted'}`}
       >
         <span>{link.note}</span>
         {onRenew ? (
@@ -62,11 +62,11 @@ export function AgentInstallBody({
       </p>
 
       <details className="group">
-        <summary className="cursor-pointer text-[12.5px] text-muted transition-colors hover:text-fg">
+        <summary className="cursor-pointer text-meta text-muted transition-colors hover:text-fg">
           Prefer Kustomize?
         </summary>
         <div className="mt-2.5 flex flex-col gap-2">
-          <p className="text-[12px] leading-snug text-muted">
+          <p className="text-meta text-muted">
             Kustomize only accepts local paths and Git specs as remote targets, so the package is
             fetched and extracted first.
           </p>
@@ -86,7 +86,7 @@ export function AgentInstallBody({
       </div>
 
       <CodeBlock label="Registration token" value={install.agent_token} secret />
-      <p className="flex items-start gap-1.5 text-[12px] leading-snug text-warn">
+      <p className="flex items-start gap-1.5 text-meta text-warn">
         <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
         This token authenticates the tunnel for this cluster. It is not in the URL above; it is inside
         the package that URL downloads - treat the package like a credential.
@@ -96,7 +96,7 @@ export function AgentInstallBody({
         <button
           type="button"
           onClick={() => setShowManifest((current) => !current)}
-          className="text-[12.5px] text-muted transition-colors hover:text-fg"
+          className="text-meta text-muted transition-colors hover:text-fg"
         >
           {showManifest ? 'Hide' : 'Review'} the manifest before applying
         </button>
@@ -173,7 +173,7 @@ export function AgentInstallSheet({
             <button
               type="button"
               onClick={() => saveManifest(install)}
-              className="inline-flex h-9 items-center gap-2 rounded-control border border-line px-3 text-[13px] text-muted transition-colors hover:text-fg"
+              className="inline-flex h-9 items-center gap-2 rounded-control border border-line px-3 text-body text-muted transition-colors hover:text-fg"
             >
               <Download aria-hidden="true" className="size-4" />
               Download YAML
@@ -189,7 +189,7 @@ export function AgentInstallSheet({
           until this package is applied to {cluster.name}.
         </Notice>
       ) : null}
-      <p className="text-[13px] leading-relaxed text-muted">
+      <p className="text-body text-muted">
         Run this against {cluster.name} with a kubeconfig that can create resources in{' '}
         {install?.namespace ?? 'the agent namespace'}. Applying it again is also how the agent is
         upgraded - the manifests are rendered from this cluster's current registration token, so

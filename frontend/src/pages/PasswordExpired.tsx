@@ -74,10 +74,10 @@ export function PasswordExpiredBody({ user, onSignOut }: { user: User | null; on
     <div className="flex min-w-0 flex-col">
       <div className="flex items-center gap-2 text-muted">
         <KeyRound aria-hidden="true" className="size-4" />
-        <span className="text-[12.5px] font-medium">Password expired</span>
+        <span className="text-body font-medium">Password expired</span>
       </div>
-      <h2 className="mt-2 text-[22px] font-bold tracking-[-0.02em] text-fg">Choose a new password</h2>
-      <p className="mt-1.5 text-[13px] text-muted">
+      <h2 className="mt-2 text-title text-fg">Choose a new password</h2>
+      <p className="mt-1.5 text-body text-muted">
         {due ? (
           <>
             The password for <span className="font-data text-fg">{user?.username}</span> expired on{' '}
@@ -102,7 +102,7 @@ export function PasswordExpiredBody({ user, onSignOut }: { user: User | null; on
       <button
         type="button"
         onClick={onSignOut}
-        className="mt-4 self-start text-[12.5px] text-muted transition-colors hover:text-fg hover:underline"
+        className="mt-4 self-start text-meta text-muted transition-colors hover:text-fg hover:underline"
       >
         Sign out instead
       </button>

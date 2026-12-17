@@ -89,7 +89,7 @@ export function NetworkPolicyCoveragePanel({
           examples={coverage.egress_uncovered_examples}
         />
       </div>
-      <p className="border-t border-line-soft px-5 py-3.5 text-[12.5px] leading-relaxed text-muted">
+      <p className="border-t border-line-soft px-5 py-3.5 text-meta text-muted">
         {coverage.disclaimer}
       </p>
     </Panel>
@@ -128,8 +128,8 @@ function CoverageReading({
         <span className="grid size-9 shrink-0 place-items-center rounded-full border border-line-soft bg-surface text-muted shadow-deck">
           <Icon aria-hidden="true" className="size-4" />
         </span>
-        <span className="text-[14px] font-semibold text-fg">{label}</span>
-        <span className="ml-auto text-[12.5px] text-muted">
+        <span className="text-body font-semibold text-fg">{label}</span>
+        <span className="ml-auto text-meta text-muted">
           <span className="font-data font-semibold text-fg tabular-nums">{covered}</span> of{' '}
           <span className="font-data tabular-nums">{total}</span> covered
         </span>
@@ -148,7 +148,7 @@ function CoverageReading({
         ) : null}
       </div>
 
-      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-muted">
+      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-body text-muted">
         <li className="flex items-center gap-2">
           <span aria-hidden="true" className="size-2.5 rounded-full bg-ok" />
           Covered
@@ -164,7 +164,7 @@ function CoverageReading({
       </ul>
 
       {uncovered > 0 && shown.length > 0 ? (
-        <p className="min-w-0 text-[12.5px] text-muted">
+        <p className="min-w-0 text-meta text-muted">
           <span className="text-faint">Not selected: </span>
           <span className="font-data text-fg [overflow-wrap:anywhere]" title={examples?.join(', ')}>
             {shown.join(', ')}

@@ -111,7 +111,7 @@ export function CapacityHeatmap({
   return (
     <div className="min-w-0">
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] border-separate border-spacing-0 text-[12.5px]">
+        <table className="w-full min-w-[760px] border-separate border-spacing-0 text-body">
           <thead className="text-left text-muted">
             <tr>
               <th scope="col" className="px-2 pt-1" />
@@ -156,7 +156,7 @@ export function CapacityHeatmap({
                     <th
                       scope="colgroup"
                       colSpan={HEAT_COLUMNS.length + 3}
-                      className="px-2 pt-3 pb-1 text-left text-[12px] font-semibold text-muted"
+                      className="px-2 pt-3 pb-1 text-left text-meta font-semibold text-muted"
                     >
                       {group.role} · {group.nodes.length}
                     </th>
@@ -186,7 +186,7 @@ export function CapacityHeatmap({
                         <span className="truncate font-data text-fg">{node.name}</span>
                       </button>
                       {!node.ready || !node.schedulable || !node.placeable ? (
-                        <span className="block pl-3 text-[11.5px] text-faint">
+                        <span className="block pl-3 text-meta text-faint">
                           {!node.ready
                             ? 'not ready'
                             : !node.schedulable
@@ -232,7 +232,7 @@ export function CapacityHeatmap({
       {/* The thresholds are the legend's tooltip: a shade is only as good as
           the line it stands for, but the line need not be read every visit. */}
       <div
-        className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-muted"
+        className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-meta text-muted"
         title="Warning lines: reserved and slots 90%, memory in use 90%, CPU limits 200%, memory limits 100%. CPU in use has none - every pod still gets the CPU it requested."
       >
         <span className="inline-flex items-center gap-1.5">

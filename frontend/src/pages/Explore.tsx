@@ -1094,7 +1094,7 @@ export function Explore() {
         cluster && namespaced && namespace && namespace !== ALL_NAMESPACES ? (
           <Link
             to={namespaceHref(cluster.id, namespace)}
-            className="text-[12.5px] text-accent hover:underline"
+            className="text-body text-accent hover:underline"
           >
             Open namespace
           </Link>
@@ -1213,12 +1213,12 @@ export function Explore() {
 
         <div className="card min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 className="text-[16px] font-bold text-fg">{item.label}</h2>
-            <span className="font-data text-[12.5px] text-faint">
+            <h2 className="text-heading text-fg">{item.label}</h2>
+            <span className="font-data text-meta text-faint">
               {count !== totalCount ? `${count} of ${totalCount}` : count}
             </span>
             {namespaced && namespace ? (
-              <span className="text-[12.5px] text-muted">
+              <span className="text-meta text-muted">
                 {allNamespaces ? (
                   scoped ? (
                     'across your granted namespaces'
@@ -1249,7 +1249,7 @@ export function Explore() {
                 <span className="sr-only">Show every {item.label.toLowerCase()}</span>
               </Chip>
             ) : null}
-            {loading ? <span className="text-[12px] text-muted">Reading the cluster…</span> : null}
+            {loading ? <span className="text-meta text-muted">Reading the cluster…</span> : null}
             {totalCount > 0 ? (
               <SearchInput
                 value={objectFilter}
@@ -1341,11 +1341,11 @@ export function Explore() {
               absent one. */}
           {selection ? (
             <div className="flex flex-wrap items-center gap-2 border-b border-line-soft bg-raised/40 px-4 py-2.5">
-              <span className="font-data text-[12.5px] text-fg">
+              <span className="font-data text-body text-fg">
                 {selected.length} selected
               </span>
               {selected.length === 0 ? (
-                <span className="text-[12.5px] text-muted">
+                <span className="text-meta text-muted">
                   Tick the rows you want to act on.
                 </span>
               ) : null}
@@ -1382,7 +1382,7 @@ export function Explore() {
               rather than a notice: metrics-server is missing on plenty of
               clusters and the pod list is still the thing being read. */}
           {loaded?.kind === 'pods' && loaded.usageReason && count > 0 ? (
-            <p className="border-b border-line-soft px-4 py-2 text-[12px] text-muted">
+            <p className="border-b border-line-soft px-4 py-2 text-meta text-muted">
               {loaded.usageReason}
             </p>
           ) : null}
@@ -1473,26 +1473,26 @@ export function Explore() {
           ) : null}
 
           {!loading && namespaced && !namespace ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               Select a namespace to read {item.label.toLowerCase()}.
             </p>
           ) : null}
 
           {!loading && !unavailable && loaded && count === 0 && needle ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               Nothing matches “{objectFilter}”
               {bucketLabel ? <> under {bucketLabel.toLowerCase()}</> : null}.
             </p>
           ) : null}
 
           {!loading && !unavailable && loaded && count === 0 && !needle && bucketLabel ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               No {item.label.toLowerCase()} under {bucketLabel.toLowerCase()}.
             </p>
           ) : null}
 
           {!loading && !unavailable && loaded && count === 0 && !needle && !bucketLabel ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               No {item.label.toLowerCase()}
               {allNamespaces || !namespaced ? (
                 ' in this cluster'
@@ -1519,7 +1519,7 @@ export function Explore() {
           ) : null}
         </div>
 
-        <p className="text-[12px] text-muted">
+        <p className="text-meta text-muted">
           Read live through the agent tunnel under your own identity - the cluster&rsquo;s RBAC
           decides what comes back, and every read is in the audit trail. Secrets are listed as
           metadata only: a value leaves the cluster one key at a time, only when asked for, and

@@ -270,7 +270,7 @@ export function GeneralSettings() {
           </Notice>
         ))}
         {saved && !dirty ? <Notice tone="ok">Saved.</Notice> : null}
-        {loading ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {settings ? (
           <Panel
@@ -287,7 +287,7 @@ export function GeneralSettings() {
             >
               <TextInput
                 id="public_url"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder={settings.defaults.public_url}
                 value={publicUrl}
                 onChange={(event) => {
@@ -321,7 +321,7 @@ export function GeneralSettings() {
                 max={MAX_CEILING_HOURS}
                 step={1}
                 inputMode="numeric"
-                className="max-w-40 font-data text-[12.5px]"
+                className="max-w-40 font-data text-body"
                 placeholder={String(settings.defaults.kubeconfig_max_ttl_hours)}
                 value={ceiling}
                 onChange={(event) => {
@@ -355,7 +355,7 @@ export function GeneralSettings() {
                 max={720}
                 step={1}
                 inputMode="numeric"
-                className="max-w-40 font-data text-[12.5px]"
+                className="max-w-40 font-data text-body"
                 placeholder={String(settings.defaults.cli_session_max_hours)}
                 value={cliHours}
                 onChange={(event) => {
@@ -418,7 +418,7 @@ export function GeneralSettings() {
                 max={MAX_RATE_PER_SECOND}
                 step={1}
                 inputMode="numeric"
-                className="max-w-40 font-data text-[12.5px]"
+                className="max-w-40 font-data text-body"
                 placeholder={String(settings.defaults.proxy_rate_limit_per_second)}
                 value={ratePerSecond}
                 onChange={(event) => {
@@ -441,7 +441,7 @@ export function GeneralSettings() {
                 max={MAX_RATE_BURST}
                 step={1}
                 inputMode="numeric"
-                className="max-w-40 font-data text-[12.5px]"
+                className="max-w-40 font-data text-body"
                 placeholder={String(settings.defaults.proxy_rate_limit_burst)}
                 value={rateBurst}
                 onChange={(event) => {
@@ -507,7 +507,7 @@ export function GeneralSettings() {
                 max={3650}
                 step={1}
                 inputMode="numeric"
-                className="max-w-40 font-data text-[12.5px]"
+                className="max-w-40 font-data text-body"
                 placeholder="Never"
                 value={passwordDays}
                 onChange={(event) => {

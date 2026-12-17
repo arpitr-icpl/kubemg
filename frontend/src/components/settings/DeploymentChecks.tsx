@@ -43,11 +43,11 @@ export function DeploymentCheck({ check }: { check: SetupCheck }) {
 
   return (
     <div className={`flex flex-col gap-2 rounded-card border p-3.5 ${tone}`}>
-      <p className="flex items-center gap-2 text-[13px] font-medium">
+      <p className="flex items-center gap-2 text-body font-medium">
         <Icon aria-hidden="true" className="size-4 shrink-0" />
         {check.title}
       </p>
-      <p className="text-[12.5px] leading-relaxed text-muted">
+      <p className="text-meta text-muted">
         {check.detail}
         {CHECK_DOCS[check.key] ? (
           <>
@@ -65,7 +65,7 @@ export function DeploymentCheck({ check }: { check: SetupCheck }) {
     same as an empty panel that might still be loading. */
 export function DeploymentCheckList({ checks }: { checks: SetupCheck[] }) {
   if (checks.length === 0) {
-    return <p className="text-[13px] text-muted">Nothing to report.</p>
+    return <p className="text-body text-muted">Nothing to report.</p>
   }
   return (
     <>

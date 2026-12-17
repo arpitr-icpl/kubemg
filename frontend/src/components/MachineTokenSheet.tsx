@@ -163,7 +163,7 @@ export function IssueMachineTokenSheet({
           }))}
         />
         {ttl === '0' ? (
-          <p className="text-[12px] text-warn">
+          <p className="text-meta text-warn">
             Nothing closes this credential except revoking it here or disabling the account. Review
             it against its last-used time - that column is what replaces the clock.
           </p>
@@ -239,7 +239,7 @@ function IssuedCredential({
       <div className="flex flex-col gap-1.5">
         <span className="label">Token</span>
         <div className="flex items-center gap-2">
-          <code className="min-w-0 flex-1 truncate rounded-control border border-line bg-raised/50 px-3 py-2 font-mono text-[12.5px] text-fg">
+          <code className="min-w-0 flex-1 truncate rounded-control border border-line bg-raised/50 px-3 py-2 font-mono text-code text-fg">
             {issued.secret}
           </code>
           <Button type="button" variant="ghost" onClick={() => copy('secret')}>
@@ -251,7 +251,7 @@ function IssuedCredential({
             Copy
           </Button>
         </div>
-        <p className="text-[12px] text-muted">
+        <p className="text-meta text-muted">
           A CI job can use this as a bearer token against{' '}
           <span className="font-data">{issued.server}</span>, but the kubeconfig below is the form
           kubectl and most tooling expect.
@@ -295,7 +295,7 @@ function IssuedCredential({
           ].join('\n')}
           numbered={false}
         />
-        <p className="text-[12px] text-muted">
+        <p className="text-meta text-muted">
           It acts as <span className="font-data">{account.username}</span> with the{' '}
           <span className="font-data">{issued.k8s_role}</span> role, and every call it makes is in
           the audit trail under that name. In a pipeline, keep the file in the runner&rsquo;s own

@@ -516,7 +516,7 @@ export function AppShell({
                   to={clusterHref(cluster)}
                   title={cluster.name}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative grid size-10 shrink-0 place-items-center rounded-control font-data text-[11px] font-semibold transition-colors duration-500 ${
+                  className={`relative grid size-10 shrink-0 place-items-center rounded-control font-data text-meta font-semibold transition-colors duration-500 ${
                     active
                       ? 'rail-arc bg-rail-raised text-rail-fg'
                       : 'text-rail-muted hover:bg-rail-raised hover:text-accent'
@@ -664,7 +664,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-control border border-line bg-surface px-3 text-[13.5px] text-faint transition-colors duration-300 hover:border-faint/60 hover:text-muted sm:max-w-sm"
+              className="flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-control border border-line bg-surface px-3 text-body text-faint transition-colors duration-300 hover:border-faint/60 hover:text-muted sm:max-w-sm"
             >
               <Search aria-hidden="true" className="size-4 shrink-0" />
               <span className="min-w-0 flex-1 truncate text-left">
@@ -735,7 +735,7 @@ export function AppShell({
                   <>
                     <Link
                       to={parent.to}
-                      className="shrink-0 text-[14px] text-muted transition-colors hover:text-fg"
+                      className="shrink-0 text-body text-muted transition-colors hover:text-fg"
                     >
                       {parent.label}
                     </Link>
@@ -744,10 +744,10 @@ export function AppShell({
                     </span>
                   </>
                 ) : null}
-                <h1 className="min-w-0 truncate text-[20px] font-bold text-fg">{title}</h1>
+                <h1 className="min-w-0 truncate text-title text-fg">{title}</h1>
               </nav>
               {description ? (
-                <p className="mt-1 max-w-3xl text-[13.5px] leading-relaxed text-muted">
+                <p className="mt-1 max-w-3xl text-body text-muted">
                   {description}
                   {docs ? (
                     <>
@@ -792,7 +792,7 @@ export function AppShell({
 /* A row in the panel. `NavLink` sets `aria-current`, which is what lights the
    pill, so the class does not branch on whether the row is current. */
 const RAIL_LINK =
-  'nav-pill flex h-10 items-center gap-2.5 rounded-control px-3 text-[14px] font-medium text-rail-muted'
+  'nav-pill flex h-10 items-center gap-2.5 rounded-control px-3 text-body font-medium text-rail-muted'
 
 /* A top-bar control: round, bordered, the template's shape. */
 const ROUND = 'size-10 rounded-full border border-line bg-surface hover:text-accent'
@@ -895,13 +895,13 @@ function PanelContext({
                 environment already has its tag on the line below. */}
             <LinkStatus state={linkState(cluster)} variant="glyph" surface="rail" size="lg" />
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate font-data text-[13.5px] font-semibold text-rail-fg">
+              <span className="block truncate font-data text-body font-semibold text-rail-fg">
                 {cluster.name}
               </span>
               <span className="mt-1 flex items-center gap-1.5">
                 <EnvironmentTag environment={cluster.environment} />
                 {cluster.kubernetes_version ? (
-                  <span className="truncate font-data text-[11px] text-rail-faint">
+                  <span className="truncate font-data text-meta text-rail-faint">
                     {cluster.kubernetes_version}
                   </span>
                 ) : null}
@@ -912,10 +912,10 @@ function PanelContext({
           <>
             <Layers aria-hidden="true" className="size-4.5 shrink-0 text-accent" />
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate text-[14px] font-semibold tracking-[-0.02em] text-rail-fg">
+              <span className="block truncate text-body font-semibold text-rail-fg">
                 All clusters
               </span>
-              <span className="block text-[12px] text-rail-faint">
+              <span className="block text-meta text-rail-faint">
                 {clusters.length} registered
               </span>
             </span>
@@ -950,10 +950,10 @@ function AdminHeader({ cluster }: { cluster: Cluster | undefined }) {
     <div className="mx-3 flex min-h-14 shrink-0 items-center gap-2.5 rounded-control border border-rail-line bg-rail-raised px-3 py-2">
       <SlidersHorizontal aria-hidden="true" className="size-4.5 shrink-0 text-accent" />
       <span className="min-w-0 flex-1 leading-tight">
-        <span className="block truncate text-[14px] font-semibold tracking-[-0.02em] text-rail-fg">
+        <span className="block truncate text-body font-semibold text-rail-fg">
           Administration
         </span>
-        <span className="block truncate text-[12px] text-rail-faint">
+        <span className="block truncate text-meta text-rail-faint">
           {cluster ? `from ${cluster.name}` : 'the whole fleet'}
         </span>
       </span>
@@ -1012,13 +1012,13 @@ function FleetNav({ clusters, pathname }: { clusters: Cluster[]; pathname: strin
       <div className="mt-4 border-t border-rail-line pt-4">
         <p className="nav-title flex items-center justify-between px-1 pb-2">
           <span>Clusters</span>
-          <span className="font-data text-[12px] font-normal text-rail-faint">
+          <span className="font-data text-meta font-normal text-rail-faint">
             {clusters.length}
           </span>
         </p>
 
         {clusters.length === 0 ? (
-          <p className="px-2 text-[12px] text-rail-faint">None registered yet.</p>
+          <p className="px-2 text-meta text-rail-faint">None registered yet.</p>
         ) : (
           <ul className="flex flex-col gap-0.5">
             {clusters.map((cluster) => (
@@ -1029,7 +1029,7 @@ function FleetNav({ clusters, pathname }: { clusters: Cluster[]; pathname: strin
                   className="nav-pill flex h-10 items-center gap-2.5 rounded-control px-3 text-rail-muted"
                 >
                   <EnvironmentDot environment={cluster.environment} />
-                  <span className="min-w-0 flex-1 truncate font-data text-[13px]">
+                  <span className="min-w-0 flex-1 truncate font-data text-body">
                     {cluster.name}
                   </span>
                   <LinkStatus state={linkState(cluster)} variant="glyph" surface="rail" />
@@ -1163,12 +1163,12 @@ function MobileNav({
             title="Your profile"
             className="-m-1 flex min-w-0 flex-1 items-center gap-2.5 rounded-control p-1 transition-colors hover:bg-rail-raised"
           >
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-rail-raised font-data text-[12px] font-semibold text-rail-fg">
+            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-rail-raised font-data text-meta font-semibold text-rail-fg">
               {username.slice(0, 2).toUpperCase()}
             </span>
             <span className="min-w-0 flex-1 leading-tight">
-              <span className="block truncate text-[13px] text-rail-fg">{username}</span>
-              <span className="block text-[12px] text-rail-faint">{role}</span>
+              <span className="block truncate text-body text-rail-fg">{username}</span>
+              <span className="block text-meta text-rail-faint">{role}</span>
             </span>
           </Link>
           <button

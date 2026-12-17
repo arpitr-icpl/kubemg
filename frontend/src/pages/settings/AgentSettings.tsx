@@ -200,7 +200,7 @@ export function AgentSettings() {
           </Notice>
         ))}
         {saved && !dirty ? <Notice tone="ok">Saved.</Notice> : null}
-        {loading ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {settings ? (
           <>
@@ -217,7 +217,7 @@ export function AgentSettings() {
               >
                 <TextInput
                   id="agent_image"
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   placeholder={settings.defaults.agent_image}
                   value={draft.agent_image}
                   onChange={(event) => set('agent_image', event.target.value)}
@@ -232,7 +232,7 @@ export function AgentSettings() {
               >
                 <TextInput
                   id="agent_namespace"
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   placeholder={settings.defaults.agent_namespace}
                   value={draft.agent_namespace}
                   onChange={(event) => set('agent_namespace', event.target.value)}
@@ -247,7 +247,7 @@ export function AgentSettings() {
               >
                 <TextInput
                   id="agent_image_pull_secret"
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   placeholder={settings.defaults.agent_image_pull_secret || 'none'}
                   value={draft.agent_image_pull_secret}
                   onChange={(event) => set('agent_image_pull_secret', event.target.value)}
@@ -274,10 +274,10 @@ export function AgentSettings() {
                     onChange={(event) => set('shell_enabled', event.target.checked)}
                   />
                   <span className="min-w-0">
-                    <span className="text-[13px] text-fg">Offer a browser shell on agent-mode clusters</span>
+                    <span className="text-body text-fg">Offer a browser shell on agent-mode clusters</span>
                     {/* A warning stays on the page; the explanation is a hover away. */}
                     {settings.defaults.shell_enabled ? null : (
-                      <span className="mt-0.5 block text-[12px] leading-snug text-warn">
+                      <span className="mt-0.5 block text-meta text-warn">
                         This server was started without a shell image, so there is nothing to run.
                       </span>
                     )}
@@ -304,7 +304,7 @@ export function AgentSettings() {
               >
                 <TextInput
                   id="shell_image"
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   placeholder={settings.defaults.shell_image}
                   value={draft.shell_image}
                   onChange={(event) => set('shell_image', event.target.value)}
@@ -369,7 +369,7 @@ export function AgentSettings() {
               >
                 <TextInput
                   id="debug_image"
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   placeholder={settings.defaults.debug_image}
                   value={draft.debug_image}
                   onChange={(event) => set('debug_image', event.target.value)}

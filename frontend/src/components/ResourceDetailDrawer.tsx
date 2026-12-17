@@ -554,7 +554,7 @@ export function ResourceDetailDrawer({
               href={argoApp}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex items-center gap-1.5 rounded-control border border-line px-2.5 py-1 text-[12.5px] text-muted transition-colors duration-300 hover:border-faint/60 hover:text-fg"
+              className="inline-flex items-center gap-1.5 rounded-control border border-line px-2.5 py-1 text-meta text-muted transition-colors duration-300 hover:border-faint/60 hover:text-fg"
               title="Open the Argo CD application that owns this object"
             >
               <ExternalLink aria-hidden="true" className="size-3.5" />
@@ -745,7 +745,7 @@ export function ResourceDetailDrawer({
             />
           ) : null}
           {shell === 'terminal' ? (
-            <Suspense fallback={<p className="text-[13px] text-muted">Loading the terminal…</p>}>
+            <Suspense fallback={<p className="text-body text-muted">Loading the terminal…</p>}>
               {/* Keyed on the container so switching to (or away from) a debug
                   one is a fresh terminal instance, not a socket reopened on top
                   of state — including the shell picker's own default, which a
@@ -856,7 +856,7 @@ function OverviewTab({
     onEdit: (alarm: Alarm) => void
   }
 }) {
-  if (loading && !describe) return <p className="text-[13px] text-muted">Reading the object…</p>
+  if (loading && !describe) return <p className="text-body text-muted">Reading the object…</p>
   if (!describe) return null
 
   /*
@@ -1097,9 +1097,9 @@ function ObjectSummary({
           <Box className="size-4.5" />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[16px] font-bold text-fg">{describe.kind || 'Object'}</h3>
+          <h3 className="truncate text-heading text-fg">{describe.kind || 'Object'}</h3>
           {describe.api_version ? (
-            <p className="truncate font-data text-[12.5px] text-muted">{describe.api_version}</p>
+            <p className="truncate font-data text-meta text-muted">{describe.api_version}</p>
           ) : null}
         </div>
         {state ? <Pill tone={state.tone}>{state.word}</Pill> : null}
@@ -1119,7 +1119,7 @@ function ObjectSummary({
               <div className="min-w-0">
                 <dt className="label">{fact.term}</dt>
                 <dd
-                  className={`truncate text-[14px] font-semibold ${fact.phrase ? '' : 'font-data'} ${FACT_VALUE[tone]}`}
+                  className={`truncate text-body font-semibold ${fact.phrase ? '' : 'font-data'} ${FACT_VALUE[tone]}`}
                 >
                   {fact.value}
                 </dd>
@@ -1180,7 +1180,7 @@ function Metadata({
             {labelEntries.map(([key, value]) => (
               <li
                 key={key}
-                className="flex max-w-full min-w-0 items-center overflow-hidden rounded-chip border border-line font-data text-[12px]"
+                className="flex max-w-full min-w-0 items-center overflow-hidden rounded-chip border border-line font-data text-meta"
                 title={`${key}: ${value}`}
               >
                 <span className="shrink-0 border-r border-line bg-raised px-2 py-1 text-muted">
@@ -1218,10 +1218,10 @@ function Metadata({
                 key={key}
                 className="grid gap-x-4 gap-y-0.5 px-3 py-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
               >
-                <dt className="truncate font-data text-[12px] text-muted" title={key}>
+                <dt className="truncate font-data text-meta text-muted" title={key}>
                   {key}
                 </dt>
-                <dd className="truncate font-data text-[12px] text-fg" title={value}>
+                <dd className="truncate font-data text-meta text-fg" title={value}>
                   {value || '-'}
                 </dd>
               </div>
@@ -1245,7 +1245,7 @@ function DescribeTab({
   describe: ResourceDescribeResult | null
   loading: boolean
 }) {
-  if (loading && !describe) return <p className="text-[13px] text-muted">Reading the object…</p>
+  if (loading && !describe) return <p className="text-body text-muted">Reading the object…</p>
   if (!describe) return null
 
   return (
@@ -1285,7 +1285,7 @@ function Events({ describe }: { describe: ResourceDescribeResult }) {
   if (describe.events.length === 0) {
     return (
       <Panel title="Events" eyebrow="0" bodyClassName="px-5 py-4">
-        <p className="text-[13px] text-muted" title="Kubernetes keeps events for about an hour, so a quiet object and an old one look the same here.">
+        <p className="text-body text-muted" title="Kubernetes keeps events for about an hour, so a quiet object and an old one look the same here.">
           Nothing recorded in the last hour or so.
         </p>
       </Panel>
@@ -1328,13 +1328,13 @@ function Events({ describe }: { describe: ResourceDescribeResult }) {
               <div className="min-w-0">
                 <p className="flex flex-wrap items-baseline gap-x-2">
                   <span
-                    className={`font-data text-[12.5px] font-semibold ${tone === 'warn' ? 'text-warn' : 'text-fg'}`}
+                    className={`font-data text-body font-semibold ${tone === 'warn' ? 'text-warn' : 'text-fg'}`}
                   >
                     {event.reason || event.type || 'Event'}
                   </span>
                   {event.count > 1 ? (
                     <span
-                      className="rounded-chip bg-raised px-1.5 font-data text-[11px] text-muted tabular-nums"
+                      className="rounded-chip bg-raised px-1.5 font-data text-meta text-muted tabular-nums"
                       title={`Seen ${event.count} times`}
                     >
                       ×{event.count}
@@ -1342,12 +1342,12 @@ function Events({ describe }: { describe: ResourceDescribeResult }) {
                   ) : null}
                 </p>
                 {event.message ? (
-                  <p className="mt-0.5 text-[12.5px] leading-relaxed break-words text-muted">
+                  <p className="mt-0.5 text-meta break-words text-muted">
                     {event.message}
                   </p>
                 ) : null}
               </div>
-              <span className="text-[11.5px] text-faint">
+              <span className="text-meta text-faint">
                 {event.last_seen ? <Age iso={event.last_seen} /> : '-'}
               </span>
             </li>
@@ -1395,10 +1395,10 @@ function Fields({
             key={field.path}
             className="flex min-w-0 items-baseline gap-3 border-b border-line-soft px-5 py-2 last:border-b-0 sm:odd:border-r sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
           >
-            <dt className="max-w-[55%] shrink-0 truncate font-data text-[12px] text-muted" title={field.path}>
+            <dt className="max-w-[55%] shrink-0 truncate font-data text-meta text-muted" title={field.path}>
               {field.path}
             </dt>
-            <dd className="min-w-0 flex-1 truncate font-data text-[12.5px] text-fg" title={field.value}>
+            <dd className="min-w-0 flex-1 truncate font-data text-body text-fg" title={field.value}>
               {field.value}
             </dd>
           </div>

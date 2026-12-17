@@ -142,12 +142,12 @@ export function AddFactorSheet({
         />
       ) : kind === null ? (
         <>
-          <p className="text-[13px] leading-relaxed text-muted">What will you sign in with?</p>
+          <p className="text-body text-muted">What will you sign in with?</p>
           <FactorKindChoice onChoose={setKind} />
         </>
       ) : (
         <>
-          <p className="text-[13px] leading-relaxed text-muted">
+          <p className="text-body text-muted">
             {kind === 'webauthn'
               ? 'A security key or a passkey - a YubiKey, Touch ID, Windows Hello, a phone - then asks for a touch after your password.'
               : 'An authenticator app - 1Password, Google Authenticator, Microsoft Authenticator, any that speaks TOTP - then asks for its six digits after your password.'}
@@ -310,7 +310,7 @@ export function RecoveryCodesSheet({
         <RecoveryCodes codes={codes} account={account} continueLabel="Done" onContinue={onReplaced} />
       ) : (
         <>
-          <p className="text-[13px] leading-relaxed text-muted">
+          <p className="text-body text-muted">
             Ten new codes replace the ones you have - every old code stops working, used or not.
           </p>
           {error ? <Notice tone="error">{error}</Notice> : null}

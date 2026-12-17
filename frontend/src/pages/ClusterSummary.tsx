@@ -365,19 +365,19 @@ function ClusterSlab({
 }) {
   return (
     <section aria-labelledby="cluster-slab-name" className="slab rounded-card px-5 py-6 sm:px-7">
-      <p className="text-[12.5px] font-semibold text-slab-muted">
+      <p className="text-meta font-semibold text-slab-muted">
         {cluster.connection_mode === 'agent' ? 'Cluster · agent tunnel' : 'Cluster · direct'}
       </p>
       <h2
         id="cluster-slab-name"
-        className="mt-1 truncate font-data text-[24px] font-bold tracking-normal text-slab-text sm:text-[28px]"
+        className="mt-1 truncate font-data text-figure text-slab-text sm:text-display"
         translate="no"
       >
         {cluster.name}
       </h2>
-      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[13px] text-slab-muted">
+      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-body text-slab-muted">
         <span
-          className={`inline-flex items-center rounded-chip border px-1.5 py-px font-data text-[11px] tracking-wide uppercase ${SLAB_ENVIRONMENT[cluster.environment]}`}
+          className={`inline-flex items-center rounded-chip border px-1.5 py-px font-data text-meta uppercase ${SLAB_ENVIRONMENT[cluster.environment]}`}
         >
           {cluster.environment}
         </span>
@@ -386,13 +386,13 @@ function ClusterSlab({
           last probe <Age iso={cluster.last_checked_at} />
         </span>
         {admin && cluster.api_url ? (
-          <span className="min-w-0 truncate font-data text-[12.5px]" translate="no">
+          <span className="min-w-0 truncate font-data text-body" translate="no">
             · {cluster.api_url}
           </span>
         ) : null}
       </div>
       {cluster.description ? (
-        <p className="mt-3 max-w-2xl text-[14px] leading-relaxed text-slab-muted">
+        <p className="mt-3 max-w-2xl text-body text-slab-muted">
           {cluster.description}
         </p>
       ) : null}
@@ -560,7 +560,7 @@ function AdminDashboard({ cluster, username }: { cluster: Cluster; username: str
           summary="How this cluster is reached"
         >
           <div className="flex flex-col gap-3">
-            <p className="max-w-3xl text-[13px] leading-relaxed text-muted">
+            <p className="max-w-3xl text-body text-muted">
               An agent inside this cluster holds an outbound tunnel to kubemg, and every proxied
               call is replayed under your own identity using Kubernetes impersonation. The
               cluster&rsquo;s own RBAC decides what that identity may do - the grant above decides
@@ -569,7 +569,7 @@ function AdminDashboard({ cluster, username }: { cluster: Cluster; username: str
             </p>
             {/* "The cluster decides" is only honest if the console can show
                 what the cluster decided. This is that view. */}
-            <p className="max-w-3xl text-[13px] leading-relaxed text-muted">
+            <p className="max-w-3xl text-body text-muted">
               <Link
                 to={`/clusters/${cluster.id}/explore/clusterroles`}
                 className="text-accent hover:underline"
@@ -583,7 +583,7 @@ function AdminDashboard({ cluster, username }: { cluster: Cluster; username: str
                 fields these same reads already carry — this is where
                 they are turned into a ranked list rather than left for
                 someone to notice by eye. */}
-            <p className="max-w-3xl text-[13px] leading-relaxed text-muted">
+            <p className="max-w-3xl text-body text-muted">
               <Link to={`/clusters/${cluster.id}/security`} className="text-accent hover:underline">
                 Check this cluster&rsquo;s workload security posture
               </Link>{' '}
@@ -598,7 +598,7 @@ function AdminDashboard({ cluster, username }: { cluster: Cluster; username: str
           onOpenChange={setAdminExplainerOpen}
           summary="What a kubeconfig for this cluster does"
         >
-          <p className="max-w-3xl text-[13px] leading-relaxed text-muted">
+          <p className="max-w-3xl text-body text-muted">
             kubemg issues a short-lived token for this cluster&rsquo;s kubemg service account
             through the Kubernetes TokenRequest API. It creates no RoleBinding, so the grant
             above decides what you see in kubemg - not what the cluster lets you do. Register
@@ -680,7 +680,7 @@ function WorkloadDashboard({ cluster, username }: { cluster: Cluster; username: 
           onOpenChange={setKubeconfigExplainerOpen}
           summary="What a kubeconfig for this cluster does"
         >
-          <p className="max-w-3xl text-[13px] leading-relaxed text-muted">
+          <p className="max-w-3xl text-body text-muted">
             kubemg issues a short-lived token for this cluster&rsquo;s kubemg service account. It
             creates no RoleBinding, so the grant above decides what you see in kubemg - not what
             the cluster lets you do, and calls made with that file are not proxied or audited here.
@@ -826,10 +826,10 @@ function Capacity({ cluster }: { cluster: Cluster }) {
             className="flex min-w-0 flex-col rounded-card border border-line-soft sm:col-span-2 lg:col-span-1"
           >
             <header className="flex items-baseline gap-2 border-b border-line-soft px-4 py-3">
-              <span className="text-[13.5px] font-semibold text-fg">Nodes</span>
-              <span className="font-data text-[12.5px] text-muted tabular-nums">{summary.nodes}</span>
+              <span className="text-body font-semibold text-fg">Nodes</span>
+              <span className="font-data text-meta text-muted tabular-nums">{summary.nodes}</span>
               {nodes.length > 1 ? (
-                <span className="ml-auto text-[12px] text-faint">busiest first</span>
+                <span className="ml-auto text-meta text-faint">busiest first</span>
               ) : null}
             </header>
             <ul className="flex max-h-[212px] flex-col overflow-y-auto">
@@ -838,7 +838,7 @@ function Capacity({ cluster }: { cluster: Cluster }) {
                   key={node.name}
                   className="flex flex-col gap-2 border-t border-line-soft px-4 py-3 first:border-t-0"
                 >
-                  <span className="truncate font-data text-[13px] font-medium text-fg" title={node.name}>
+                  <span className="truncate font-data text-body font-medium text-fg" title={node.name}>
                     {node.name}
                   </span>
                   <TickMeter
@@ -858,7 +858,7 @@ function Capacity({ cluster }: { cluster: Cluster }) {
             </ul>
             {/* The dials mark their thresholds on the rim; this says what the
                 marks are, once, rather than leaving two dots to be guessed. */}
-            <p className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2.5 text-[12px] text-faint">
+            <p className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2.5 text-meta text-faint">
               <span className="inline-flex items-center gap-1.5">
                 <span aria-hidden="true" className="size-1.5 rounded-full bg-warn" />
                 75% worth a look
@@ -915,7 +915,7 @@ function AccessPath({ cluster, username }: { cluster: Cluster; username: string 
           >
             <span className="label">{hop.label}</span>
             <span
-              className={`flex items-center gap-1.5 truncate font-data text-[13.5px] ${
+              className={`flex items-center gap-1.5 truncate font-data text-body ${
                 hop.gap ? 'text-warn' : 'text-fg'
               }`}
               title={hop.value}

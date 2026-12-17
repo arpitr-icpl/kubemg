@@ -26,7 +26,7 @@ export function EnvironmentBanner() {
   return (
     <div
       role="status"
-      className={`flex items-center justify-center gap-2 border-b px-4 py-1.5 text-center text-[12.5px] font-medium tracking-[0.02em] ${
+      className={`flex items-center justify-center gap-2 border-b px-4 py-1.5 text-center text-body font-medium ${
         BANNER_TONE_CLASS[bannerTone(branding)]
       }`}
     >

@@ -63,13 +63,13 @@ export function AuthCallback() {
           <Notice tone="error">{error}</Notice>
           <Link
             to="/login"
-            className="inline-flex h-9 items-center justify-center rounded-control border border-line bg-surface text-[13.5px] font-medium text-fg transition-colors hover:border-faint/60 hover:bg-raised"
+            className="inline-flex h-9 items-center justify-center rounded-control border border-line bg-surface text-body font-medium text-fg transition-colors hover:border-faint/60 hover:bg-raised"
           >
             Back to sign in
           </Link>
         </div>
       ) : (
-        <p className="flex items-center gap-2 text-[13px] text-muted">
+        <p className="flex items-center gap-2 text-body text-muted">
           <Spinner className="size-3.5" />
           Completing sign-in…
         </p>

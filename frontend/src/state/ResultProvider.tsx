@@ -86,15 +86,15 @@ export function ResultProvider({ children }: { children: ReactNode }) {
             >
               <span className="mt-px shrink-0">{TONE[entry.tone].icon}</span>
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] font-medium">{entry.title}</p>
+                <p className="text-body font-medium">{entry.title}</p>
                 {entry.body ? (
-                  <p className="mt-0.5 text-[12.5px] leading-relaxed text-muted">{entry.body}</p>
+                  <p className="mt-0.5 text-meta text-muted">{entry.body}</p>
                 ) : null}
                 {entry.link ? (
                   <Link
                     to={entry.link.to}
                     onClick={() => dismiss(entry.id)}
-                    className="mt-1 inline-block text-[12.5px] text-muted underline underline-offset-2 transition-colors hover:text-fg"
+                    className="mt-1 inline-block text-meta text-muted underline underline-offset-2 transition-colors hover:text-fg"
                   >
                     {entry.link.label}
                   </Link>

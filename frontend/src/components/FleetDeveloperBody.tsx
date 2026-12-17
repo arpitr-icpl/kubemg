@@ -107,14 +107,14 @@ function ElevationStrip({ request }: { request: JitRequest }) {
     <section className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-card border border-warn bg-warn-soft px-3.5 py-2.5">
       <KeyRound aria-hidden="true" className="size-4 shrink-0 text-warn" />
       <span className="label text-warn">Elevated</span>
-      <span className="text-[13px] text-fg">
+      <span className="text-body text-fg">
         <span className="font-data font-semibold">{request.requested_role}</span> on{' '}
         <span className="font-data font-semibold">{request.cluster_name}</span>
         {request.approver_username ? (
           <span className="text-muted"> · approved by {request.approver_username}</span>
         ) : null}
       </span>
-      <span className="ml-auto font-data text-[12.5px] font-semibold text-warn tabular-nums">
+      <span className="ml-auto font-data text-body font-semibold text-warn tabular-nums">
         {formatCountdown(remaining)} left
       </span>
     </section>
@@ -132,17 +132,17 @@ function RecentCluster({ cluster }: { cluster: Cluster }) {
       <span className="label">Last opened</span>
       <span className="flex min-w-0 items-center gap-2">
         <LinkStatus state={linkState(cluster)} variant="glyph" />
-        <span className="truncate font-data text-[14px] font-semibold text-fg group-hover:text-accent">
+        <span className="truncate font-data text-body font-semibold text-fg group-hover:text-accent">
           {cluster.name}
         </span>
       </span>
-      <span className="truncate font-data text-[11.5px] text-muted">
+      <span className="truncate font-data text-meta text-muted">
         {cluster.k8s_role} · {namespaceReading(cluster)}
       </span>
       {cluster.status === 'unhealthy' ? (
-        <span className="truncate text-[11.5px] text-danger">{statusReading(cluster)}</span>
+        <span className="truncate text-meta text-danger">{statusReading(cluster)}</span>
       ) : null}
-      <span className="mt-auto inline-flex items-center gap-1 pt-1 text-[12px] font-semibold text-faint group-hover:text-accent">
+      <span className="mt-auto inline-flex items-center gap-1 pt-1 text-meta font-semibold text-faint group-hover:text-accent">
         {hasTunnel(cluster) ? 'Explore' : 'Open cluster'}
         <ChevronRight aria-hidden="true" className="size-3.5" />
       </span>
@@ -165,14 +165,14 @@ function ClusterRow({ cluster }: { cluster: Cluster }) {
 
         <span className="flex min-w-0 flex-col gap-0.5">
           <span
-            className={`truncate font-data text-[13.5px] leading-tight font-semibold ${
+            className={`truncate font-data text-body font-semibold ${
               failing ? 'text-danger' : 'text-fg'
             } group-hover:text-accent`}
           >
             {cluster.name}
           </span>
           <span
-            className={`truncate text-[11px] leading-tight ${failing ? 'text-danger' : 'text-faint'}`}
+            className={`truncate text-meta ${failing ? 'text-danger' : 'text-faint'}`}
             title={statusReading(cluster)}
           >
             {statusReading(cluster)}
@@ -181,7 +181,7 @@ function ClusterRow({ cluster }: { cluster: Cluster }) {
 
         <span className="col-start-2 flex min-w-0 flex-col gap-0.5 sm:col-start-3">
           <span className="label">Your role</span>
-          <span className="truncate font-data text-[12.5px] leading-tight text-fg">
+          <span className="truncate font-data text-body text-fg">
             {cluster.k8s_role}
           </span>
         </span>
@@ -189,14 +189,14 @@ function ClusterRow({ cluster }: { cluster: Cluster }) {
         <span className="col-start-2 flex min-w-0 flex-col gap-0.5 sm:col-start-4">
           <span className="label">Namespaces</span>
           <span
-            className="truncate font-data text-[12px] leading-tight text-muted"
+            className="truncate font-data text-meta text-muted"
             title={namespaceReading(cluster)}
           >
             {namespaceReading(cluster)}
           </span>
         </span>
 
-        <span className="col-start-3 inline-flex items-center gap-1 self-center text-[12px] font-semibold whitespace-nowrap text-faint group-hover:text-accent sm:col-start-5">
+        <span className="col-start-3 inline-flex items-center gap-1 self-center text-meta font-semibold whitespace-nowrap text-faint group-hover:text-accent sm:col-start-5">
           {hasTunnel(cluster) ? 'Explore' : 'Open cluster'}
           <ChevronRight aria-hidden="true" className="size-3.5" />
         </span>
@@ -242,10 +242,10 @@ export function FleetDeveloperBody({
     <>
       <section className="slab flex flex-wrap items-end gap-4 rounded-card px-5 py-6 sm:px-7">
         <div>
-          <h2 className="text-[24px] leading-tight font-bold text-slab-text sm:text-[28px]">
+          <h2 className="text-display text-slab-text">
             {clusters.length} {clusters.length === 1 ? 'cluster' : 'clusters'} you can open
           </h2>
-          <p className="mt-1.5 text-[14px] text-slab-muted">
+          <p className="mt-1.5 text-body text-slab-muted">
             Across {environments} {environments === 1 ? 'environment' : 'environments'} ·{' '}
             {reachable} reachable right now
           </p>
@@ -281,7 +281,7 @@ export function FleetDeveloperBody({
               <h3 className="label text-fg">{title}</h3>
               <EnvironmentTag environment={environment} />
               <span className="h-px flex-1 bg-line" />
-              <span className="text-[11px] text-faint">
+              <span className="text-meta text-faint">
                 {band.length} {band.length === 1 ? 'cluster' : 'clusters'}
               </span>
             </div>

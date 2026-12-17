@@ -126,27 +126,27 @@ export function CliActivateBody({
         >
           {approved ? <CircleCheck aria-hidden="true" className="size-5" /> : <CircleX aria-hidden="true" className="size-5" />}
         </span>
-        <h2 className="mt-4 text-[22px] font-bold tracking-[-0.02em] text-fg">
+        <h2 className="mt-4 text-title text-fg">
           {approved ? 'Signed in' : 'Sign-in denied'}
         </h2>
-        <p className="mt-1.5 text-[13px] leading-relaxed text-muted">
+        <p className="mt-1.5 text-body text-muted">
           {approved
             ? `Go back to your terminal - kubemg finishes on its own within a few seconds. The session lasts ${request?.session_hours ?? 12} hours, and you can end it from My credentials.`
             : 'The command line was told no, and nothing was signed in.'}
         </p>
-        <p className="mt-4 text-[13px] text-muted">You can close this tab.</p>
+        <p className="mt-4 text-body text-muted">You can close this tab.</p>
         <div className="mt-6 flex w-full flex-wrap gap-2">
           {approved ? (
             <Link
               to="/me/credentials"
-              className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-control border border-line bg-surface px-3 text-[13px] font-medium text-fg transition-colors hover:bg-raised"
+              className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-control border border-line bg-surface px-3 text-body font-medium text-fg transition-colors hover:bg-raised"
             >
               My credentials
             </Link>
           ) : null}
           <Link
             to="/"
-            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-control border border-line bg-surface px-3 text-[13px] font-medium text-fg transition-colors hover:bg-raised"
+            className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-control border border-line bg-surface px-3 text-body font-medium text-fg transition-colors hover:bg-raised"
           >
             Open the console
             <ArrowRight aria-hidden="true" className="size-4" />
@@ -160,13 +160,13 @@ export function CliActivateBody({
     <div className="flex min-w-0 flex-col">
       <div className="flex items-center gap-2 text-muted">
         <SquareTerminal aria-hidden="true" className="size-4" />
-        <span className="text-[12.5px] font-medium">kubemg login</span>
+        <span className="text-body font-medium">kubemg login</span>
       </div>
-      <h2 className="mt-2 text-[22px] font-bold tracking-[-0.02em] text-fg">Approve a CLI sign-in</h2>
+      <h2 className="mt-2 text-title text-fg">Approve a CLI sign-in</h2>
 
       {!code || (error && !request) ? (
         <>
-          <p className="mt-1.5 text-[13px] text-muted">Enter the code your terminal shows.</p>
+          <p className="mt-1.5 text-body text-muted">Enter the code your terminal shows.</p>
           <form onSubmit={find} className="mt-6 flex flex-col gap-4">
             <Field label="Code shown by kubemg login" htmlFor="cli-code">
               <TextInput
@@ -189,7 +189,7 @@ export function CliActivateBody({
       ) : null}
 
       {loading ? (
-        <p className="mt-6 flex items-center gap-2 text-[13px] text-muted">
+        <p className="mt-6 flex items-center gap-2 text-body text-muted">
           <Spinner className="size-4" />
           Looking up the sign-in…
         </p>
@@ -197,9 +197,9 @@ export function CliActivateBody({
 
       {request ? (
         <>
-          <p className="mt-1.5 text-[13px] text-muted">Check that this code matches the one in your terminal.</p>
+          <p className="mt-1.5 text-body text-muted">Check that this code matches the one in your terminal.</p>
           <div className="mt-5 rounded-control border border-line bg-sunken px-4 py-3.5 text-center">
-            <span className="font-mono text-[26px] font-semibold tracking-[0.18em] text-fg">{request.user_code}</span>
+            <span className="font-mono text-figure tracking-[0.18em] text-fg">{request.user_code}</span>
           </div>
 
           {request.same_address ? null : (
@@ -237,7 +237,7 @@ export function CliActivateBody({
             />
           </div>
 
-          <p className="mt-5 text-[13px] leading-relaxed text-muted">
+          <p className="mt-5 text-body text-muted">
             Approving signs this command line in as {account ? <span className="font-data text-fg">{account}</span> : 'you'}{' '}
             for {request.session_hours} hours. It can then reach every cluster you can, through
             kubectl, with every call recorded under your name.
@@ -261,7 +261,7 @@ export function CliActivateBody({
       ) : null}
 
       {account && onSwitchAccount ? (
-        <p className="mt-6 border-t border-line-soft pt-4 text-[12.5px] text-muted">
+        <p className="mt-6 border-t border-line-soft pt-4 text-meta text-muted">
           Signed in as <span className="font-data text-fg">{account}</span>.{' '}
           <button
             type="button"

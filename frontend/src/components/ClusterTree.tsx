@@ -303,7 +303,7 @@ function rowIsLive(row: Row, live: boolean): boolean {
 }
 
 const ROW_BASE =
-  'flex w-full items-center gap-2 rounded-control py-1.5 pr-2 pl-6 text-left text-[13.5px]'
+  'flex w-full items-center gap-2 rounded-control py-1.5 pr-2 pl-6 text-left text-body'
 
 /* The current row and the hovered one fill with the navigation pill (see
    `nav-pill`); `aria-current` is what lights it, so the class does not branch. */
@@ -429,7 +429,7 @@ export function ClusterTree({
           name="resource-filter"
           autoComplete="off"
           spellCheck={false}
-          className="h-9 w-full rounded-control border border-rail-line bg-rail-raised pr-2 pl-8 text-[13px] text-rail-fg transition-colors placeholder:text-rail-faint hover:border-rail-muted/40 focus:border-accent focus:outline-none"
+          className="h-9 w-full rounded-control border border-rail-line bg-rail-raised pr-2 pl-8 text-body text-rail-fg transition-colors placeholder:text-rail-faint hover:border-rail-muted/40 focus:border-accent focus:outline-none"
         />
       </div>
 
@@ -437,7 +437,7 @@ export function ClusterTree({
           unreachable, rather than shedding two thirds of a cluster's
           navigation and leaving the operator to guess what happened. */}
       {live ? null : (
-        <p className="mb-2 flex items-start gap-2 rounded-control border border-warn/25 bg-warn-soft px-2.5 py-2 text-[12px] leading-snug text-warn">
+        <p className="mb-2 flex items-start gap-2 rounded-control border border-warn/25 bg-warn-soft px-2.5 py-2 text-meta text-warn">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           <span>
             {cluster.connection_mode === 'agent'
@@ -505,7 +505,7 @@ export function ClusterTree({
         })}
 
         {shown.length === 0 ? (
-          <p className="px-2 py-3 text-[12.5px] text-rail-faint">Nothing matches “{filter}”.</p>
+          <p className="px-2 py-3 text-meta text-rail-faint">Nothing matches “{filter}”.</p>
         ) : null}
       </nav>
     </div>
@@ -557,7 +557,7 @@ function TreeRow({
       >
         <span className="min-w-0 flex-1 truncate">{row.label}</span>
         {count === null ? null : (
-          <span className="shrink-0 font-data text-[11px] text-rail-muted tabular-nums">{count}</span>
+          <span className="shrink-0 font-data text-meta text-rail-muted tabular-nums">{count}</span>
         )}
       </NavLink>
     )
@@ -582,14 +582,14 @@ function TreeRow({
             space simply stays empty rather than holding a placeholder that
             would read as a zero. */}
         {count === null ? null : (
-          <span className="shrink-0 font-data text-[11px] text-rail-muted tabular-nums">
+          <span className="shrink-0 font-data text-meta text-rail-muted tabular-nums">
             {count}
           </span>
         )}
         {/* Cluster-scoped lists ignore the namespace picker; saying so here is
             why it disappears. */}
         {row.item.scope === 'cluster' ? (
-          <span className="shrink-0 font-data text-[10px] text-rail-faint">cluster</span>
+          <span className="shrink-0 font-data text-meta text-rail-faint">cluster</span>
         ) : null}
       </Link>
       <PinButton item={row.item} pinned={pinned} onPin={onPin} />

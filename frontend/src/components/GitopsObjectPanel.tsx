@@ -68,9 +68,9 @@ export function GitopsObjectPanel({
       {state.error ? (
         <Notice tone="warn">{errorMessage(state.error, 'Could not read the GitOps record.')}</Notice>
       ) : state.loading && !view ? (
-        <p className="text-[12.5px] text-muted">Reading the GitOps record…</p>
+        <p className="text-meta text-muted">Reading the GitOps record…</p>
       ) : !record ? (
-        <p className="text-[12.5px] text-muted">{view?.reason ?? 'No GitOps record tracks this object.'}</p>
+        <p className="text-meta text-muted">{view?.reason ?? 'No GitOps record tracks this object.'}</p>
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-2">
@@ -78,7 +78,7 @@ export function GitopsObjectPanel({
             {entry?.health ? (
               <Pill tone={healthTone(entry.health)}>{HEALTH_LABEL[entry.health]}</Pill>
             ) : null}
-            <span className="min-w-0 truncate text-[12.5px] text-muted">
+            <span className="min-w-0 truncate text-meta text-muted">
               {entry ? 'This object' : 'The record'} ·{' '}
               <Link
                 to={clusterPageHref(cluster.id, 'gitops')}
@@ -89,7 +89,7 @@ export function GitopsObjectPanel({
             </span>
           </div>
 
-          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-[12.5px]">
+          <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-body">
             {sourceLine(record) ? (
               <>
                 <dt className="text-muted">Source</dt>
@@ -120,16 +120,16 @@ export function GitopsObjectPanel({
             ) : null}
           </dl>
 
-          <p className="text-[12.5px] text-muted">{autoHealSentence(record)}</p>
-          {elsewhere ? <p className="text-[12.5px] text-muted">{elsewhere}</p> : null}
+          <p className="text-meta text-muted">{autoHealSentence(record)}</p>
+          {elsewhere ? <p className="text-meta text-muted">{elsewhere}</p> : null}
           {note ? (
-            <p className="text-[12.5px] text-muted">{note}</p>
+            <p className="text-meta text-muted">{note}</p>
           ) : !entry && view?.reason ? (
-            <p className="text-[12.5px] text-muted">{view.reason}</p>
+            <p className="text-meta text-muted">{view.reason}</p>
           ) : null}
           {record.message ? <Notice tone="warn">{record.message}</Notice> : null}
           {offer?.reason && !offer.available ? (
-            <p className="text-[12.5px] text-muted">{offer.reason}</p>
+            <p className="text-meta text-muted">{offer.reason}</p>
           ) : null}
           {offer?.available || record.console_url ? (
             <div className="flex flex-wrap items-center gap-3">

@@ -328,9 +328,9 @@ export function YamlPanel({
 
       {reviewing ? (
         <div className="flex flex-col gap-2 rounded-control border border-line-soft bg-raised p-3">
-          <p className="text-[13px] font-medium text-fg">Review before applying</p>
+          <p className="text-body font-medium text-fg">Review before applying</p>
           {diffLoading ? (
-            <p className="text-[13px] text-muted">Comparing against the cluster…</p>
+            <p className="text-body text-muted">Comparing against the cluster…</p>
           ) : diffError ? (
             <Notice tone="warn">{diffError}</Notice>
           ) : diff ? (
@@ -351,7 +351,7 @@ export function YamlPanel({
       ) : null}
 
       {loading && !manifest ? (
-        <p className="text-[13px] text-muted">Reading the object…</p>
+        <p className="text-body text-muted">Reading the object…</p>
       ) : (
         <YamlView
           // Reviewing freezes the draft: a keystroke against a diff that is
@@ -363,7 +363,7 @@ export function YamlPanel({
         />
       )}
 
-      <p className="text-[12px] text-muted">
+      <p className="text-meta text-muted">
         {reviewing
           ? 'Confirming replaces the object through the agent tunnel under your own identity. The cluster’s RBAC decides whether you may, and the change is recorded in the audit trail.'
           : editing

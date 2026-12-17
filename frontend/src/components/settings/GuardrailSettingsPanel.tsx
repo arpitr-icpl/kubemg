@@ -214,10 +214,10 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
           </div>
         ) : null}
 
-        {loading ? <p className="px-4 py-6 text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="px-4 py-6 text-body text-muted">Loading…</p> : null}
 
         {!loading && policies.length === 0 ? (
-          <p className="px-4 py-6 text-[13px] text-muted">
+          <p className="px-4 py-6 text-body text-muted">
             No guardrails yet. Start from a preset - the rules worth having on day one are written
             there already.
           </p>
@@ -228,7 +228,7 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
             <li key={policy.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-[13.5px] font-medium text-fg">{policy.name}</span>
+                  <span className="truncate text-body font-medium text-fg">{policy.name}</span>
                   {/* Why the rule exists is worth reading once, not on every row. */}
                   {policy.description ? (
                     <InfoTip label={`About ${policy.name}`} tip={policy.description} />
@@ -247,8 +247,8 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
                   {policy.enabled ? null : <Pill tone="idle">disabled</Pill>}
                 </div>
 
-                <p className="mt-1 truncate font-mono text-[12px] text-muted">{policy.pattern}</p>
-                <p className="mt-1 text-[12px] text-faint">{TARGET_LABEL[policy.target]}</p>
+                <p className="mt-1 truncate font-mono text-code text-muted">{policy.pattern}</p>
+                <p className="mt-1 text-meta text-faint">{TARGET_LABEL[policy.target]}</p>
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
@@ -506,7 +506,7 @@ function GuardrailSheet({
         >
           <TextInput
             id="guardrail-pattern"
-            className="font-mono text-[12.5px]"
+            className="font-mono text-code"
             value={draft.pattern}
             placeholder="^DELETE /api/v1/namespaces/[^/?]+$"
             onChange={(event) => set('pattern', event.target.value)}
@@ -521,7 +521,7 @@ function GuardrailSheet({
         >
           <TextInput
             id="guardrail-sample"
-            className="font-mono text-[12.5px]"
+            className="font-mono text-code"
             value={sample}
             onChange={(event) => setSample(event.target.value)}
           />
@@ -531,7 +531,7 @@ function GuardrailSheet({
           <Notice tone="error">{preview.problem}</Notice>
         ) : (
           <p
-            className={`flex items-baseline gap-1.5 rounded-control bg-raised px-3 py-2 text-[12.5px] ${
+            className={`flex items-baseline gap-1.5 rounded-control bg-raised px-3 py-2 text-body ${
               preview.matches ? 'text-danger' : 'text-muted'
             }`}
           >
@@ -559,7 +559,7 @@ function GuardrailSheet({
           />
         </Field>
 
-        <label className="flex items-baseline gap-2 text-[13px] text-fg">
+        <label className="flex items-baseline gap-2 text-body text-fg">
           <input
             type="checkbox"
             className="translate-y-0.5"
@@ -605,12 +605,12 @@ function PresetSheet({
         {templates.map((template) => (
           <div key={template.key} className="rounded-card border border-line-soft p-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[13.5px] font-medium text-fg">{template.name}</span>
+              <span className="text-body font-medium text-fg">{template.name}</span>
               <Pill tone={template.action === 'block' ? 'bad' : 'warn'}>{template.action}</Pill>
               <Pill tone="idle">{TARGET_LABEL[template.target]}</Pill>
             </div>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{template.description}</p>
-            <p className="mt-2 break-all font-mono text-[12px] text-faint">{template.pattern}</p>
+            <p className="mt-1 text-meta text-muted">{template.description}</p>
+            <p className="mt-2 break-all font-mono text-code text-faint">{template.pattern}</p>
             <div className="mt-2">
               <Button size="sm" onClick={() => onPick(template)}>
                 Use this

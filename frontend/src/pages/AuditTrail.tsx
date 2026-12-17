@@ -388,7 +388,7 @@ export function AuditTrail() {
             />
 
             {routeClusterId ? (
-              <span className="flex h-8 items-center rounded-control border border-line-soft bg-raised px-3 font-data text-[12.5px] text-fg">
+              <span className="flex h-8 items-center rounded-control border border-line-soft bg-raised px-3 font-data text-body text-fg">
                 {clusters.find((cluster) => cluster.id === Number(routeClusterId))?.name ??
                   `cluster ${routeClusterId}`}
               </span>
@@ -469,7 +469,7 @@ export function AuditTrail() {
               </Chip>
             ) : null}
 
-            <span className="ml-auto text-[13px] text-muted">
+            <span className="ml-auto text-body text-muted">
               {total} {total === 1 ? 'record' : 'records'}
             </span>
           </div>
@@ -480,7 +480,7 @@ export function AuditTrail() {
               because a page of records has to say what window it counted. */}
           <div className="flex flex-wrap items-center gap-2.5 border-b border-line-soft px-4 py-2.5">
             {!from && !to ? (
-              <span className="text-[13px] text-muted">{timeRangeLabel(range)}</span>
+              <span className="text-body text-muted">{timeRangeLabel(range)}</span>
             ) : null}
 
             <Chip active={showWindow} onClick={() => setShowWindow((current) => !current)}>
@@ -489,7 +489,7 @@ export function AuditTrail() {
             </Chip>
 
             {from || to ? (
-              <span className="font-data text-[12px] text-accent">
+              <span className="font-data text-meta text-accent">
                 {from ? formatInstant(from, { seconds: true }) : 'anything'} →{' '}
                 {to ? formatInstant(to, { seconds: true }) : 'now'}
               </span>
@@ -503,7 +503,7 @@ export function AuditTrail() {
                   <TextInput
                     id="audit-from"
                     type="datetime-local"
-                    className="font-data text-[12.5px]"
+                    className="font-data text-body"
                     value={from}
                     onChange={(event) => narrow(() => setFrom(event.target.value))}
                   />
@@ -514,7 +514,7 @@ export function AuditTrail() {
                   <TextInput
                     id="audit-to"
                     type="datetime-local"
-                    className="font-data text-[12.5px]"
+                    className="font-data text-body"
                     value={to}
                     onChange={(event) => narrow(() => setTo(event.target.value))}
                   />
@@ -563,7 +563,7 @@ export function AuditTrail() {
                       row is the convenience and this is the way in. The time is
                       relative here and absolute on hover — a list is scanned,
                       a record is filed. */}
-                  <Td className="truncate text-[12.5px] text-muted">
+                  <Td className="truncate text-meta text-muted">
                     <button
                       type="button"
                       onClick={() => setOpened(event)}
@@ -573,15 +573,15 @@ export function AuditTrail() {
                       <Age iso={event.at} />
                     </button>
                   </Td>
-                  <Td className="truncate font-data text-[12.5px] text-fg">
+                  <Td className="truncate font-data text-body text-fg">
                     {event.username || '-'}
                   </Td>
-                  <Td className="hidden truncate font-data text-[12.5px] text-muted md:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted md:table-cell">
                     {event.cluster || '-'}
                   </Td>
                   <Td>
                     <span
-                      className={`flex items-center gap-1.5 font-data text-[12.5px] ${
+                      className={`flex items-center gap-1.5 font-data text-body ${
                         MUTATING.has(event.verb) ? 'text-warn' : 'text-fg'
                       }`}
                     >
@@ -591,7 +591,7 @@ export function AuditTrail() {
                       {event.verb}
                     </span>
                   </Td>
-                  <Td className="hidden truncate font-data text-[12px] text-muted lg:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted lg:table-cell">
                     {event.path}
                     {/* A create's path is the collection; the object it made
                         is named only on the record. */}
@@ -634,7 +634,7 @@ export function AuditTrail() {
           </Table>
 
           {loading && events.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[13px] text-muted">Loading…</p>
+            <p className="px-4 py-8 text-center text-body text-muted">Loading…</p>
           ) : null}
 
           {!loading && events.length === 0 ? (
@@ -648,7 +648,7 @@ export function AuditTrail() {
 
           {total > PAGE_SIZE ? (
             <div className="flex items-center justify-between border-t border-line-soft px-4 py-3">
-              <span className="text-[12.5px] text-muted">
+              <span className="text-meta text-muted">
                 Page {page} of {pages}
               </span>
               <div className="flex items-center gap-2">
@@ -673,7 +673,7 @@ export function AuditTrail() {
           ) : null}
         </div>
 
-        <p className="text-[12px] text-muted">
+        <p className="text-meta text-muted">
           A session - exec, attach, watch or a followed log - is recorded twice: once when it opens
           and once when it ends, with how long it ran and how much passed through it. An exec or an
           attach is also recorded in full, and plays back from the row it is on.
@@ -716,7 +716,7 @@ export function AuditTrail() {
           title="Session replay"
           onClose={() => setReplaying(null)}
         >
-          <Suspense fallback={<p className="text-[13px] text-muted">Loading the player…</p>}>
+          <Suspense fallback={<p className="text-body text-muted">Loading the player…</p>}>
             <TerminalSessionPlayer sessionId={replaying.session_id} />
           </Suspense>
         </Sheet>
@@ -729,7 +729,7 @@ export function AuditTrail() {
           title="Manifest diff"
           onClose={() => setViewingDiff(null)}
         >
-          <p className="font-data text-[12.5px] text-muted">{viewingDiff.path}</p>
+          <p className="font-data text-meta text-muted">{viewingDiff.path}</p>
           <ManifestDiffView diff={viewingDiff.diff} />
         </Sheet>
       ) : null}

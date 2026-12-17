@@ -313,7 +313,7 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
               label="Filter credentials"
               placeholder="Filter by holder or cluster…"
             />
-            <span className="ml-auto text-[13px] text-muted">
+            <span className="ml-auto text-body text-muted">
               {visible.length === rows.length
                 ? `${rows.length} ${rows.length === 1 ? 'credential' : 'credentials'}`
                 : `${visible.length} of ${rows.length}`}
@@ -340,18 +340,18 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
                   {mine ? null : <Td className="truncate font-data text-fg">{row.username}</Td>}
                   <Td className="truncate">
                     <span className="text-fg">{row.cluster_name}</span>
-                    <span className="ml-1.5 text-[12px] text-muted">{row.connection_mode}</span>
+                    <span className="ml-1.5 text-meta text-muted">{row.connection_mode}</span>
                   </Td>
-                  <Td className="hidden font-data text-[12.5px] text-muted md:table-cell">
+                  <Td className="hidden font-data text-meta text-muted md:table-cell">
                     {row.namespace || 'all'}
                     {row.k8s_role ? ` · ${row.k8s_role}` : ''}
                   </Td>
-                  <Td className="hidden text-[12.5px] text-muted lg:table-cell">
+                  <Td className="hidden text-meta text-muted lg:table-cell">
                     <Age iso={row.created_at} />
                   </Td>
                   {/* "never" is the reading that matters here: a credential that
                       was generated and never used is one nobody will miss. */}
-                  <Td className="hidden text-[12.5px] text-muted lg:table-cell">
+                  <Td className="hidden text-meta text-muted lg:table-cell">
                     <Age iso={row.last_used_at} />
                   </Td>
                   <Td>
@@ -372,7 +372,7 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
                       // No button, and the reason on hover rather than a
                       // disabled control that says nothing.
                       <span
-                        className="text-[12px] text-muted"
+                        className="text-meta text-muted"
                         title={row.explanation ?? undefined}
                       >
                         {row.status === 'active' ? 'cluster-side only' : '-'}

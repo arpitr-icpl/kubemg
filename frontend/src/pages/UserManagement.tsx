@@ -236,7 +236,7 @@ export function UserManagement() {
               label="Filter users"
               placeholder="Filter by name or email…"
             />
-            <span className="ml-auto text-[13px] text-muted">
+            <span className="ml-auto text-body text-muted">
               {visible.length === users.length
                 ? `${users.length} ${users.length === 1 ? 'account' : 'accounts'}`
                 : `${visible.length} of ${users.length}`}
@@ -262,8 +262,8 @@ export function UserManagement() {
                     switches for everyone else. */}
                 {isSuperAdmin ? (
                   <>
-                    <Th className="hidden lg:table-cell lg:w-[10%]">Recordings</Th>
-                    <Th className="hidden lg:table-cell lg:w-[9%]">Secrets</Th>
+                    <Th className="hidden lg:table-cell lg:w-[9%]">Recordings</Th>
+                    <Th className="hidden lg:table-cell lg:w-[10%]">Secrets</Th>
                   </>
                 ) : null}
                 <Th className="hidden md:table-cell md:w-[12%]">Last sign-in</Th>
@@ -301,13 +301,13 @@ export function UserManagement() {
                       </span>
                     </Td>
                     <Td
-                      className="hidden truncate text-[12.5px] text-muted md:table-cell"
+                      className="hidden truncate text-meta text-muted md:table-cell"
                       title={row.email}
                     >
                       {row.email || '-'}
                     </Td>
                     <Td className="hidden lg:table-cell">
-                      <span className="text-[12.5px] text-muted">
+                      <span className="text-meta text-muted">
                         {row.auth_source === 'local' ? 'Local' : 'Federated'}
                       </span>
                     </Td>
@@ -381,10 +381,10 @@ export function UserManagement() {
                     {isSuperAdmin ? (
                       <Td className="hidden lg:table-cell">
                         {row.system_role === 'user' ? (
-                          <span className="text-[12.5px] text-faint">-</span>
+                          <span className="text-meta text-faint">-</span>
                         ) : row.system_role === 'superadmin' ? (
                           <span
-                            className="text-[12.5px] text-muted"
+                            className="text-meta text-muted"
                             title="A super admin holds it implicitly"
                           >
                             implicit
@@ -422,7 +422,7 @@ export function UserManagement() {
                       <Td className="hidden lg:table-cell">
                         {row.system_role === 'superadmin' ? (
                           <span
-                            className="text-[12.5px] text-muted"
+                            className="text-meta text-muted"
                             title="A super admin holds it implicitly"
                           >
                             implicit
@@ -448,7 +448,7 @@ export function UserManagement() {
                         )}
                       </Td>
                     ) : null}
-                    <Td className="hidden truncate text-[12.5px] text-muted md:table-cell">
+                    <Td className="hidden truncate text-meta text-muted md:table-cell">
                       <Age iso={row.last_login_at} />
                     </Td>
                     <Td>
@@ -472,11 +472,11 @@ export function UserManagement() {
           </Table>
 
           {loading && users.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[13px] text-muted">Loading…</p>
+            <p className="px-4 py-8 text-center text-body text-muted">Loading…</p>
           ) : null}
 
           {users.length > 0 && visible.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               No account matches “{filter}”.
             </p>
           ) : null}

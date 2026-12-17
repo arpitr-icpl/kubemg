@@ -227,7 +227,7 @@ export function AuditSettings() {
           </Notice>
         ))}
         {saved && !dirty ? <Notice tone="ok">Saved.</Notice> : null}
-        {loading ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {settings ? (
           <AuditSettingsPanel

@@ -154,7 +154,7 @@ export function GroupManagement() {
         ) : null}
 
         {loading && groups.length === 0 ? (
-          <p className="text-[13px] text-muted">Loading…</p>
+          <p className="text-body text-muted">Loading…</p>
         ) : null}
 
         {!loading && groups.length === 0 ? (
@@ -269,7 +269,7 @@ function GroupCard({
             className="flex items-center gap-3 border-b border-line-soft px-5 py-2.5 last:border-0"
           >
             <Avatar name={member.username} />
-            <span className="min-w-0 flex-1 truncate font-data text-[13.5px] font-medium text-fg">
+            <span className="min-w-0 flex-1 truncate font-data text-body font-medium text-fg">
               {member.username}
             </span>
             <Pill tone={member.system_role === 'user' ? 'idle' : 'accent'} dot={false}>
@@ -286,7 +286,7 @@ function GroupCard({
         ))}
 
         {members.length === 0 ? (
-          <li className="px-5 py-4 text-[13px] text-muted">No members yet.</li>
+          <li className="px-5 py-4 text-body text-muted">No members yet.</li>
         ) : null}
       </ul>
 

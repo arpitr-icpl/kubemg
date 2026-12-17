@@ -226,7 +226,7 @@ function VulnScanningSheet({
         onClose={onClose}
         footer={<Button onClick={onClose}>Close</Button>}
       >
-        <p className="text-[13px] leading-relaxed text-muted">
+        <p className="text-body text-muted">
           kubemg does not scan images. A scanner running in this cluster pulls them, matches them
           against its vulnerability database and writes what it found as resources in the
           cluster; kubemg reads those, as itself, through the agent. Only this cluster&rsquo;s
@@ -237,14 +237,14 @@ function VulnScanningSheet({
 
         <section className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-3">
-            <h3 className="text-[14px] font-semibold text-fg">What is in the cluster</h3>
+            <h3 className="text-body font-semibold text-fg">What is in the cluster</h3>
             <Button size="sm" variant="ghost" onClick={() => void detect()} disabled={detecting}>
               <RefreshCw aria-hidden="true" className={`size-3.5 ${detecting ? 'animate-spin' : ''}`} />
               Look again
             </Button>
           </div>
           {detecting && !detection ? (
-            <p className="flex items-center gap-2 text-[13px] text-muted">
+            <p className="flex items-center gap-2 text-body text-muted">
               <Spinner className="size-3.5" /> Looking at the cluster…
             </p>
           ) : detection ? (
@@ -288,8 +288,8 @@ function VulnScanningSheet({
               <>
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-[14px] font-semibold text-fg">Alerts on</h3>
-                    <p className="text-[12.5px] text-muted">
+                    <h3 className="text-body font-semibold text-fg">Alerts on</h3>
+                    <p className="text-meta text-muted">
                       Off keeps the connection and stops reading the reports.
                     </p>
                   </div>
@@ -337,27 +337,27 @@ function VulnScanningSheet({
                 </div>
                 {scanning.enabled ? (
                   <div className="flex flex-col gap-1.5 rounded-control border border-line-soft px-3 py-2.5">
-                    <p className="text-[12.5px] text-muted">
+                    <p className="text-meta text-muted">
                       {scanning.summary_message ||
                         'The reports have not been summarised yet - Check and record reads them now.'}
                     </p>
                     <Link
                       to={`/clusters/${cluster.id}/vulnerabilities`}
-                      className="text-[13px] font-medium text-accent hover:underline"
+                      className="text-body font-medium text-accent hover:underline"
                     >
                       Open the findings
                     </Link>
                   </div>
                 ) : null}
-                <p className="text-[12px] text-faint">
+                <p className="text-meta text-faint">
                   Disconnecting leaves Trivy Operator installed - it is a Helm release in this
                   cluster, removed from Explore if you want it gone.
                 </p>
               </>
             ) : step === 'connect' ? (
               <>
-                <h3 className="text-[14px] font-semibold text-fg">Connect</h3>
-                <p className="text-[13px] text-muted">
+                <h3 className="text-body font-semibold text-fg">Connect</h3>
+                <p className="text-body text-muted">
                   Trivy Operator&rsquo;s reports are served here. Connecting turns the alerts on for
                   this cluster; kubemg checks again before it saves.
                 </p>
@@ -385,10 +385,10 @@ function VulnScanningSheet({
               <>
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <h3 className="text-[14px] font-semibold text-fg">
+                    <h3 className="text-body font-semibold text-fg">
                       Recommended: {recommendation.name}
                     </h3>
-                    <p className="text-[12.5px] text-muted">
+                    <p className="text-meta text-muted">
                       Open source ({recommendation.license}), by Aqua Security. Installed from the
                       chart catalogue into <span className="font-data">{recommendation.namespace}</span>.
                     </p>
@@ -397,13 +397,13 @@ function VulnScanningSheet({
                     href={recommendation.docs_url}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex shrink-0 items-center gap-1.5 text-[12.5px] font-medium text-accent hover:text-accent-hover"
+                    className="inline-flex shrink-0 items-center gap-1.5 text-body font-medium text-accent hover:text-accent-hover"
                   >
                     Its documentation
                     <ExternalLink aria-hidden="true" className="size-3.5" />
                   </a>
                 </div>
-                <ul className="flex list-disc flex-col gap-1 pl-5 text-[12.5px] leading-relaxed text-muted">
+                <ul className="flex list-disc flex-col gap-1 pl-5 text-meta text-muted">
                   <li>
                     Its scan jobs run in this cluster and pull every image it runs, on this
                     cluster&rsquo;s CPU, memory and registry bandwidth.
@@ -416,7 +416,7 @@ function VulnScanningSheet({
 
                 {step === 'add-repository' ? (
                   <div className="flex flex-col gap-2">
-                    <p className="text-[13px] text-muted">
+                    <p className="text-body text-muted">
                       The chart&rsquo;s repository is not in the catalogue yet:{' '}
                       <span className="font-data text-fg">{recommendation.repository_url}</span>
                     </p>
@@ -442,7 +442,7 @@ function VulnScanningSheet({
                   </div>
                 ) : step === 'sync-repository' && catalogue ? (
                   <div className="flex flex-col gap-2">
-                    <p className="text-[13px] text-muted">
+                    <p className="text-body text-muted">
                       The <span className="font-data text-fg">{catalogue.repository}</span> repository
                       has no {recommendation.chart} chart recorded yet
                       {catalogue.status === 'error' ? ' - its last sync failed' : ''}.

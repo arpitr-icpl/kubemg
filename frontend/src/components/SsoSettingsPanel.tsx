@@ -289,7 +289,7 @@ export function SsoSettingsPanel() {
         bodyClassName="flex flex-col gap-3 p-4"
       >
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {loading ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {!loading && providers.length === 0 ? (
           <EmptyState icon={<KeyRound className="size-4" />} title="No identity providers">
@@ -306,7 +306,7 @@ export function SsoSettingsPanel() {
                 <div className="flex min-w-0 items-center gap-3">
                   <Icon aria-hidden="true" className="size-4 shrink-0 text-muted" />
                   <div className="min-w-0">
-                    <p className="truncate text-[14px] font-medium text-fg">{provider.name}</p>
+                    <p className="truncate text-body font-medium text-fg">{provider.name}</p>
                     <p className="label mt-0.5">{kindLabel(provider.protocol, provider.vendor)}</p>
                   </div>
                 </div>
@@ -349,7 +349,7 @@ export function SsoSettingsPanel() {
               </header>
 
               {provider.last_message ? (
-                <p className="border-t border-line-soft px-4 py-2 text-[12.5px] text-muted">
+                <p className="border-t border-line-soft px-4 py-2 text-meta text-muted">
                   {provider.last_message}
                 </p>
               ) : null}
@@ -401,7 +401,7 @@ function CopyRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-control bg-raised px-3 py-2">
       <span className="label shrink-0">{label}</span>
-      <span className="min-w-0 flex-1 truncate font-data text-[12px] text-fg">{value}</span>
+      <span className="min-w-0 flex-1 truncate font-data text-meta text-fg">{value}</span>
       <IconButton
         label={copied ? 'Copied' : 'Copy'}
         onClick={() => {
@@ -542,7 +542,7 @@ function ProviderSheet({
           >
             <TextInput
               id="sso-issuer"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder={okta ? 'https://your-org.okta.com/oauth2/default' : 'https://login.example.com/realms/main'}
               value={draft.issuer_url}
               onChange={(event) => set('issuer_url', event.target.value)}
@@ -551,7 +551,7 @@ function ProviderSheet({
           <Field label="Client ID" htmlFor="sso-client-id">
             <TextInput
               id="sso-client-id"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={draft.client_id}
               onChange={(event) => set('client_id', event.target.value)}
             />
@@ -585,7 +585,7 @@ function ProviderSheet({
           >
             <TextInput
               id="sso-scopes"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={draft.scopes}
               onChange={(event) => set('scopes', event.target.value)}
             />
@@ -602,7 +602,7 @@ function ProviderSheet({
           >
             <TextInput
               id="sso-saml-url"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder={
                 okta
                   ? 'https://your-org.okta.com/app/exk1/sso/saml/metadata'
@@ -632,7 +632,7 @@ function ProviderSheet({
           >
             <TextInput
               id="sso-saml-entity"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={draft.saml_entity_id}
               onChange={(event) => set('saml_entity_id', event.target.value)}
             />
@@ -646,7 +646,7 @@ function ProviderSheet({
             <Field label="Host" htmlFor="sso-ldap-host">
               <TextInput
                 id="sso-ldap-host"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder="ldap.example.com"
                 value={draft.ldap_host}
                 onChange={(event) => set('ldap_host', event.target.value)}
@@ -660,7 +660,7 @@ function ProviderSheet({
               <TextInput
                 id="sso-ldap-port"
                 inputMode="numeric"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 value={draft.ldap_port}
                 onChange={(event) => set('ldap_port', event.target.value)}
               />
@@ -704,7 +704,7 @@ function ProviderSheet({
           >
             <TextInput
               id="sso-ldap-binddn"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder="cn=kubemg,ou=services,dc=example,dc=com"
               value={draft.ldap_bind_dn}
               onChange={(event) => set('ldap_bind_dn', event.target.value)}
@@ -727,7 +727,7 @@ function ProviderSheet({
           <Field label="Base DN" htmlFor="sso-ldap-basedn">
             <TextInput
               id="sso-ldap-basedn"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder="ou=people,dc=example,dc=com"
               value={draft.ldap_base_dn}
               onChange={(event) => set('ldap_base_dn', event.target.value)}
@@ -740,7 +740,7 @@ function ProviderSheet({
           >
             <TextInput
               id="sso-ldap-filter"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder="(&(objectClass=person)(uid=%s))"
               value={draft.ldap_user_filter}
               onChange={(event) => set('ldap_user_filter', event.target.value)}
@@ -751,7 +751,7 @@ function ProviderSheet({
             <Field label="Username attribute" htmlFor="sso-ldap-userattr" hint="Default uid">
               <TextInput
                 id="sso-ldap-userattr"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder="uid"
                 value={draft.ldap_user_attribute}
                 onChange={(event) => set('ldap_user_attribute', event.target.value)}
@@ -760,7 +760,7 @@ function ProviderSheet({
             <Field label="Email attribute" htmlFor="sso-ldap-mailattr" hint="Default mail">
               <TextInput
                 id="sso-ldap-mailattr"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder="mail"
                 value={draft.ldap_email_attribute}
                 onChange={(event) => set('ldap_email_attribute', event.target.value)}
@@ -775,7 +775,7 @@ function ProviderSheet({
           >
             <TextInput
               id="sso-ldap-groupattr"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder="memberOf"
               value={draft.ldap_group_attribute}
               onChange={(event) => set('ldap_group_attribute', event.target.value)}
@@ -788,7 +788,7 @@ function ProviderSheet({
           >
             <TextInput
               id="sso-ldap-groupfilter"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder="(&(objectClass=groupOfNames)(member=%s))"
               value={draft.ldap_group_filter}
               onChange={(event) => set('ldap_group_filter', event.target.value)}
@@ -798,7 +798,7 @@ function ProviderSheet({
             <Field label="Group base DN" htmlFor="sso-ldap-groupbase" hint="Defaults to the base DN.">
               <TextInput
                 id="sso-ldap-groupbase"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 value={draft.ldap_group_base_dn}
                 onChange={(event) => set('ldap_group_base_dn', event.target.value)}
               />
@@ -810,7 +810,7 @@ function ProviderSheet({
             >
               <TextInput
                 id="sso-ldap-groupname"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder="cn"
                 value={draft.ldap_group_name_attribute}
                 onChange={(event) => set('ldap_group_name_attribute', event.target.value)}
@@ -825,7 +825,7 @@ function ProviderSheet({
           <Field label="Username claim" htmlFor="sso-username-claim">
             <TextInput
               id="sso-username-claim"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder={draft.protocol === 'oidc' ? 'preferred_username' : 'auto'}
               value={draft.username_claim}
               onChange={(event) => set('username_claim', event.target.value)}
@@ -834,7 +834,7 @@ function ProviderSheet({
           <Field label="Email claim" htmlFor="sso-email-claim">
             <TextInput
               id="sso-email-claim"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder={draft.protocol === 'oidc' ? 'email' : 'auto'}
               value={draft.email_claim}
               onChange={(event) => set('email_claim', event.target.value)}
@@ -843,7 +843,7 @@ function ProviderSheet({
           <Field label="Groups claim" htmlFor="sso-groups-claim">
             <TextInput
               id="sso-groups-claim"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder={draft.protocol === 'oidc' ? 'groups' : 'auto'}
               value={draft.groups_claim}
               onChange={(event) => set('groups_claim', event.target.value)}
@@ -922,8 +922,8 @@ function Toggle({
         className="mt-0.5 size-4 shrink-0 accent-[var(--color-accent)]"
       />
       <span className="min-w-0">
-        <span className="block text-[13.5px] text-fg">{label}</span>
-        {hint ? <span className="mt-0.5 block text-[12px] leading-snug text-muted">{hint}</span> : null}
+        <span className="block text-body text-fg">{label}</span>
+        {hint ? <span className="mt-0.5 block text-meta text-muted">{hint}</span> : null}
       </span>
     </label>
   )

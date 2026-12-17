@@ -152,7 +152,7 @@ export function ShellDock() {
       }`}
     >
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-soft px-3">
-        <span className="min-w-0 truncate text-[13px] font-medium text-fg">
+        <span className="min-w-0 truncate text-body font-medium text-fg">
           {dock.clusterName || 'Shell'}
         </span>
 
@@ -165,13 +165,13 @@ export function ShellDock() {
         {/* The disclosure, on the line above the prompt rather than in a card in
             front of it. */}
         {state && view && (view.kind === 'ready' || view.kind === 'starting') ? (
-          <span className="hidden min-w-0 truncate text-[12px] text-muted md:inline">
+          <span className="hidden min-w-0 truncate text-meta text-muted md:inline">
             {shellReach(state)} · {shellLifetime(state)}
           </span>
         ) : null}
 
         {secondsLeft !== null && view?.kind === 'ready' ? (
-          <span className="hidden shrink-0 text-[12px] text-faint lg:inline">
+          <span className="hidden shrink-0 text-meta text-faint lg:inline">
             ends in {formatDuration(secondsLeft)}
           </span>
         ) : null}
@@ -257,6 +257,6 @@ export function ShellDock() {
     is a strip over somebody's work, and it has room for a sentence. */
 function DockMessage({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'danger' }) {
   return (
-    <p className={`text-[13px] ${tone === 'danger' ? 'text-danger' : 'text-muted'}`}>{children}</p>
+    <p className={`text-body ${tone === 'danger' ? 'text-danger' : 'text-muted'}`}>{children}</p>
   )
 }

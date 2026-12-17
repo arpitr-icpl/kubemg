@@ -113,7 +113,7 @@ function SetupPending() {
   return (
     <div className="flex min-h-svh flex-col items-center justify-center gap-3 bg-bg px-6 text-center">
       <Lockup className="text-[18px] text-fg" />
-      <p className="max-w-sm text-[13px] leading-relaxed text-muted">
+      <p className="max-w-sm text-body text-muted">
         This bastion has not finished being set up. An administrator has to complete the install
         before there is anything here to reach.
       </p>

@@ -169,7 +169,7 @@ export function GroupMappingEditor({
           the person signs in; grants given by hand on the permissions page are never touched.
         </Notice>
 
-        {loading ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {!loading && mappings.length === 0 ? (
           <EmptyState title="No rules yet">
@@ -194,7 +194,7 @@ export function GroupMappingEditor({
             <tbody>
               {mappings.map((mapping) => (
                 <Row key={mapping.id}>
-                  <Td className="truncate font-data text-[12.5px]" title={mapping.external_group_pattern}>
+                  <Td className="truncate font-data text-body" title={mapping.external_group_pattern}>
                     {mapping.external_group_pattern}
                   </Td>
                   <Td className="truncate text-muted">
@@ -208,7 +208,7 @@ export function GroupMappingEditor({
                           ? `${mapping.environment_filter} clusters`
                           : 'every cluster'}
                         {mapping.namespaces.length > 0 ? (
-                          <span className="block font-data text-[11.5px] text-faint">
+                          <span className="block font-data text-meta text-faint">
                             {mapping.namespaces.join(', ')}
                           </span>
                         ) : null}
@@ -327,7 +327,7 @@ function MappingSheet({
         <TextInput
           id="mapping-pattern"
           required
-          className="font-data text-[12.5px]"
+          className="font-data text-body"
           placeholder="platform-*"
           value={draft.external_group_pattern}
           onChange={(event) => set('external_group_pattern', event.target.value)}
@@ -401,7 +401,7 @@ function MappingSheet({
           >
             <TextInput
               id="mapping-namespaces"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder="payments, checkout"
               value={draft.namespaces}
               onChange={(event) => set('namespaces', event.target.value)}

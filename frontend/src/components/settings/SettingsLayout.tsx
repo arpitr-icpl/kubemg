@@ -131,10 +131,10 @@ export function SettingsAside({
         {reach ? <InfoTip tip={reach} label={`What changing ${label} reaches`} /> : null}
       </span>
       <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-        <span className="min-w-0 font-data text-[12.5px] break-words text-fg">{value}</span>
+        <span className="min-w-0 font-data text-body break-words text-fg">{value}</span>
         {source ? (
           <>
-            <span aria-hidden="true" title={SOURCE_COPY[source]} className="text-[12px] text-muted">
+            <span aria-hidden="true" title={SOURCE_COPY[source]} className="text-meta text-muted">
               {SOURCE_WORD[source]}
             </span>
             <span className="sr-only">{SOURCE_COPY[source]}</span>
@@ -199,7 +199,7 @@ function DeploymentAttention({ className = '' }: { className?: string }) {
       to="/admin/settings/deployment"
       // An asideless page passes its panels' width, so the banner ends where the
       // card below it does rather than running on to the window's edge.
-      className={`flex items-start gap-2 rounded-card border border-warn/40 bg-warn-soft p-3 text-[12.5px] text-warn transition-colors hover:border-warn/70 ${className}`}
+      className={`flex items-start gap-2 rounded-card border border-warn/40 bg-warn-soft p-3 text-body text-warn transition-colors hover:border-warn/70 ${className}`}
     >
       <TriangleAlert aria-hidden="true" className="mt-px size-4 shrink-0" />
       <span>

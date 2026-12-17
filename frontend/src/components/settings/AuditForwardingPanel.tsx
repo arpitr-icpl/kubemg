@@ -160,10 +160,10 @@ export function AuditForwardingPanel() {
           </div>
         ) : null}
 
-        {loading ? <p className="px-4 py-6 text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="px-4 py-6 text-body text-muted">Loading…</p> : null}
 
         {!loading && forwarders.length === 0 ? (
-          <p className="px-4 py-6 text-[13px] leading-relaxed text-muted">
+          <p className="px-4 py-6 text-body text-muted">
             Nothing is being pushed. The trail is still complete in the table above and in this
             server’s own log stream - add a destination when a SIEM cannot come and collect it.
           </p>
@@ -176,7 +176,7 @@ export function AuditForwardingPanel() {
               <li key={forwarder.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-[13.5px] font-medium text-fg">
+                    <span className="truncate text-body font-medium text-fg">
                       {forwarder.name}
                     </span>
                     <Pill tone="accent">{PROTOCOL_LABEL[forwarder.protocol]}</Pill>
@@ -185,7 +185,7 @@ export function AuditForwardingPanel() {
                       <Pill tone="warn">certificate not verified</Pill>
                     ) : null}
                   </div>
-                  <p className="mt-1 truncate font-data text-[12px] text-muted">
+                  <p className="mt-1 truncate font-data text-meta text-muted">
                     {forwarder.host}:{forwarder.port} · {forwarder.app_name} · facility{' '}
                     {forwarder.facility}
                   </p>
@@ -196,7 +196,7 @@ export function AuditForwardingPanel() {
                       nobody watches. */}
                   {forwarder.last_status ? (
                     <p
-                      className={`mt-1 text-[12px] ${
+                      className={`mt-1 text-meta ${
                         forwarder.last_status === 'ok' ? 'text-muted' : 'text-danger'
                       }`}
                     >
@@ -209,7 +209,7 @@ export function AuditForwardingPanel() {
 
                   {verdict ? (
                     <p
-                      className={`mt-1 flex items-baseline gap-1.5 text-[12px] ${
+                      className={`mt-1 flex items-baseline gap-1.5 text-meta ${
                         verdict.ok ? 'text-ok' : 'text-danger'
                       }`}
                     >
@@ -222,7 +222,7 @@ export function AuditForwardingPanel() {
                     </p>
                   ) : null}
                   {verdict?.note ? (
-                    <p className="mt-1 text-[12px] leading-snug text-warn">{verdict.note}</p>
+                    <p className="mt-1 text-meta text-warn">{verdict.note}</p>
                   ) : null}
                 </div>
 
@@ -397,7 +397,7 @@ function ForwarderSheet({
           >
             <TextInput
               id="forwarder_host"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={draft.host}
               onChange={(event) => set('host', event.target.value)}
               placeholder="logsign.example.com"
@@ -429,7 +429,7 @@ function ForwarderSheet({
           >
             <TextInput
               id="forwarder_app"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={draft.app_name}
               onChange={(event) => set('app_name', event.target.value)}
               placeholder="kubemg"
@@ -463,8 +463,8 @@ function ForwarderSheet({
               onChange={(event) => set('octet_counting', event.target.checked)}
             />
             <span className="min-w-0">
-              <span className="text-[13px] text-fg">Frame with a length prefix (RFC 6587)</span>
-              <span className="mt-0.5 block text-[12px] leading-snug text-muted">
+              <span className="text-body text-fg">Frame with a length prefix (RFC 6587)</span>
+              <span className="mt-0.5 block text-meta text-muted">
                 A stream has no message boundary of its own, so records are separated either by a
                 trailing newline (the default, and what most collectors expect) or by a byte count
                 in front of each one. Set this only if your collector is configured for octet
@@ -486,7 +486,7 @@ function ForwarderSheet({
               <TextArea
                 id="forwarder_ca"
                 rows={5}
-                className="font-mono text-[12px]"
+                className="font-mono text-code"
                 value={draft.tls_ca_bundle ?? ''}
                 onChange={(event) => set('tls_ca_bundle', event.target.value)}
                 placeholder="-----BEGIN CERTIFICATE-----"
@@ -500,8 +500,8 @@ function ForwarderSheet({
                 onChange={(event) => set('tls_insecure_skip_verify', event.target.checked)}
               />
               <span className="min-w-0">
-                <span className="text-[13px] text-fg">Do not verify the collector’s certificate</span>
-                <span className="mt-0.5 block text-[12px] leading-snug text-muted">
+                <span className="text-body text-fg">Do not verify the collector’s certificate</span>
+                <span className="mt-0.5 block text-meta text-muted">
                   The connection is still encrypted, but nothing proves who is on the other end of
                   it - and what travels down it is the audit trail. Use this only for an appliance
                   with a self-signed certificate you cannot export; pasting its CA above is the
@@ -520,8 +520,8 @@ function ForwarderSheet({
             onChange={(event) => set('enabled', event.target.checked)}
           />
           <span className="min-w-0">
-            <span className="text-[13px] text-fg">Send records to this destination</span>
-            <span className="mt-0.5 block text-[12px] leading-snug text-muted">
+            <span className="text-body text-fg">Send records to this destination</span>
+            <span className="mt-0.5 block text-meta text-muted">
               Turning it off keeps the configuration and stops the delivery. Records are not queued
               while it is off - they go to the table and this server’s log as always.
             </span>

@@ -228,15 +228,15 @@ export function RecordsTable({
   return (
     <section className="card min-w-0 overflow-hidden" aria-labelledby="gitops-records">
       <div className="border-b border-line-soft px-5 pt-4 pb-3.5">
-        <h2 id="gitops-records" className="text-[16px] font-bold text-fg">
+        <h2 id="gitops-records" className="text-heading text-fg">
           Records
         </h2>
-        <p className="mt-0.5 text-[13px] text-muted">
+        <p className="mt-0.5 text-body text-muted">
           What needs a look comes first: out of sync, then broken
         </p>
       </div>
       {records.length === 0 ? (
-        <p className="px-5 py-10 text-center text-[13px] text-muted">
+        <p className="px-5 py-10 text-center text-body text-muted">
           No record manages anything in the namespaces you can see.
         </p>
       ) : (
@@ -262,10 +262,10 @@ export function RecordsTable({
                       className="flex min-w-0 flex-col items-start gap-0.5 text-left"
                       onClick={() => onOpen(record)}
                     >
-                      <span className="truncate font-data text-[13.5px] font-semibold text-fg transition-colors group-hover/row:text-accent">
+                      <span className="truncate font-data text-body font-semibold text-fg transition-colors group-hover/row:text-accent">
                         {record.name}
                       </span>
-                      <span className="truncate text-[11.5px] text-faint">
+                      <span className="truncate text-meta text-faint">
                         {TOOL_LABEL[record.tool]} · <span className="font-data">{record.namespace}</span>
                         {record.remote ? ` · deploys to ${record.remote}` : ''}
                       </span>
@@ -277,10 +277,10 @@ export function RecordsTable({
                   <Td>
                     <Pill tone={healthTone(record.health)}>{HEALTH_LABEL[record.health]}</Pill>
                   </Td>
-                  <Td className="hidden truncate font-data text-[12.5px] text-muted lg:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted lg:table-cell">
                     {sourceLine(record) || '-'}
                   </Td>
-                  <Td className="font-data text-[12.5px] tabular-nums">
+                  <Td className="font-data text-body tabular-nums">
                     {record.tool === 'argocd' ? (
                       drifted
                     ) : (
@@ -350,7 +350,7 @@ export function RecordSheet({
           {record.suspended ? <Pill tone="idle">Suspended</Pill> : null}
         </div>
 
-        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-[13px]">
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1.5 text-body">
           {sourceLine(record) ? (
             <>
               <dt className="text-muted">Source</dt>
@@ -391,10 +391,10 @@ export function RecordSheet({
           ) : null}
         </dl>
 
-        <p className="text-[13px] leading-relaxed text-muted">{autoHealSentence(record)}</p>
+        <p className="text-body text-muted">{autoHealSentence(record)}</p>
         {elsewhere ? (
           <div className="flex flex-col items-start gap-1.5">
-            <p className="text-[12.5px] text-muted">{elsewhere}</p>
+            <p className="text-meta text-muted">{elsewhere}</p>
             <ArgoConsoleLink href={record.console_url} />
           </div>
         ) : null}
@@ -406,8 +406,8 @@ export function RecordSheet({
             </span>
           </Notice>
         ) : null}
-        {note ? <p className="text-[12.5px] text-muted">{note}</p> : null}
-        {hidden ? <p className="text-[12.5px] text-muted">{hidden}</p> : null}
+        {note ? <p className="text-meta text-muted">{note}</p> : null}
+        {hidden ? <p className="text-meta text-muted">{hidden}</p> : null}
 
         {record.resources.length > 0 ? (
           <div className="card min-w-0 overflow-hidden">
@@ -433,24 +433,24 @@ export function RecordSheet({
                           {target ? (
                             <button
                               type="button"
-                              className="truncate text-left font-data text-[13px] font-semibold text-fg hover:text-accent"
+                              className="truncate text-left font-data text-body font-semibold text-fg hover:text-accent"
                               onClick={() => onOpenObject(target)}
                             >
                               {resource.name}
                             </button>
                           ) : (
-                            <span className="truncate font-data text-[13px] font-semibold text-fg">
+                            <span className="truncate font-data text-body font-semibold text-fg">
                               {resource.name}
                             </span>
                           )}
                           {resource.namespace ? (
-                            <span className="truncate font-data text-[11.5px] text-faint">
+                            <span className="truncate font-data text-meta text-faint">
                               {resource.namespace}
                             </span>
                           ) : null}
                         </span>
                       </Td>
-                      <Td className="truncate text-[12.5px] text-muted">{resource.kind}</Td>
+                      <Td className="truncate text-meta text-muted">{resource.kind}</Td>
                       <Td>
                         <Pill tone={syncTone(resource.sync)}>{SYNC_LABEL[resource.sync]}</Pill>
                       </Td>
@@ -469,7 +469,7 @@ export function RecordSheet({
           </div>
         ) : null}
         {record.resources_truncated ? (
-          <p className="text-[12.5px] text-muted">
+          <p className="text-meta text-muted">
             Only the first {record.resources.length} objects are listed; the drifted and unhealthy
             ones come first.
           </p>

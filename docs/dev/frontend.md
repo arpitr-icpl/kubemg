@@ -120,6 +120,21 @@ adds `tabular-nums`, which is never set on a name because Inter's widens the
 hyphen), Archivo
 only for the `kubemg` wordmark, and Commit Mono (`font-mono`) only for code:
 YAML, logs, commands, patterns and diff values, where characters have to line up.
+Type has seven roles, declared in `index.css` and used by name:
+
+| Role | Size / line | For |
+|---|---|---|
+| `text-meta` | 12 / 16 | Labels, secondary text, table heads, axes |
+| `text-body` | 14 / 20 | Everything read: rows, prose, controls |
+| `text-heading` | 16 / 24, 600 | A panel's title |
+| `text-title` | 20 / 28, 600 | A page's, sheet's or dialog's title |
+| `text-figure` | 24 / 28, 600 | A reading in a tile |
+| `text-display` | 28 / 32, 600 | A slab's headline, a gauge |
+| `text-code` | 13 / 20 | Commit Mono |
+
+Weights are 400, 500 and 600. `src/typeScale.test.ts` fails on any other size,
+on a bold, and on a line height set beside a role.
+
 There are no font CDN calls, and adding one would be a privacy regression rather
 than a convenience.
 

@@ -114,8 +114,8 @@ export function Setup() {
       <header className="border-b border-line-soft">
         <div className="mx-auto flex max-w-4xl flex-wrap items-baseline gap-x-3 gap-y-1 px-5 py-5">
           <Lockup className="text-[18px] text-fg" />
-          <h1 className="text-[20px] font-bold text-fg">Set up this bastion</h1>
-          <p className="ml-auto text-[13px] text-muted">
+          <h1 className="text-title text-fg">Set up this bastion</h1>
+          <p className="ml-auto text-body text-muted">
             Signed in as <span className="font-data text-fg">{user?.username}</span>
           </p>
         </div>
@@ -127,7 +127,7 @@ export function Setup() {
         {error ? <Notice tone="error">{error}</Notice> : null}
 
         {loading ? (
-          <p className="flex items-center gap-2 text-[13px] text-muted">
+          <p className="flex items-center gap-2 text-body text-muted">
             <Spinner className="size-4" />
             Reading this server’s configuration…
           </p>
@@ -366,7 +366,7 @@ function AddressStep({
             <TextInput
               id="public_url"
               autoFocus
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder="https://kubemg.internal:8443"
               value={value}
               onChange={(event) => setValue(event.target.value)}
@@ -375,7 +375,7 @@ function AddressStep({
 
           <Effective label="In use" value={settings.effective.public_url} />
 
-          <p className="text-[12.5px] leading-relaxed text-muted">
+          <p className="text-meta text-muted">
             Every other name the certificate has to be valid for goes in{' '}
             <span className="font-mono text-faint">KUBEMG_TLS_HOSTS</span>, which is read at boot -
             a cluster dialling a name the certificate does not cover fails its handshake rather than
@@ -457,7 +457,7 @@ function ImagesStep({
           >
             <TextInput
               id="agent_image"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder={settings.defaults.agent_image}
               value={image}
               onChange={(event) => setImage(event.target.value)}
@@ -471,7 +471,7 @@ function ImagesStep({
           >
             <TextInput
               id="agent_namespace"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder={settings.defaults.agent_namespace}
               value={namespace}
               onChange={(event) => setNamespace(event.target.value)}
@@ -594,7 +594,7 @@ function TrailStep({
       />
 
       <div className="card overflow-hidden">
-        <p className="px-4 py-3 text-[13px] leading-relaxed text-muted">
+        <p className="px-4 py-3 text-body text-muted">
           These are worth deciding now rather than later: shortening a retention window deletes what
           is already past it, so the cheapest moment to choose one is before there is a trail.
         </p>
@@ -630,7 +630,7 @@ function SignInStep({ onBack, onNext }: { onBack: () => void; onNext: () => void
       <SsoSettingsPanel />
 
       <div className="card overflow-hidden">
-        <p className="px-4 py-3 text-[13px] leading-relaxed text-muted">
+        <p className="px-4 py-3 text-body text-muted">
           Optional. Skip it and everyone signs in with a local account you create under Users -
           a provider can be added from Settings at any point, and adding one does not disable the
           local accounts already in use.
@@ -719,7 +719,7 @@ function PreflightStep({
       </Panel>
 
       <div className="card overflow-hidden">
-        <p className="px-4 py-3 text-[13px] leading-relaxed text-muted">
+        <p className="px-4 py-3 text-body text-muted">
           Finishing stamps this install as configured. This wizard does not come back - every field
           in it lives on its own page under Settings from here on.
         </p>
@@ -742,7 +742,7 @@ function Effective({ label, value }: { label: string; value: string }) {
   return (
     <p className="flex flex-wrap items-baseline gap-2 rounded-control bg-raised px-3 py-2">
       <span className="label">{label}</span>
-      <span className="min-w-0 truncate font-data text-[12.5px] text-fg">{value}</span>
+      <span className="min-w-0 truncate font-data text-body text-fg">{value}</span>
     </p>
   )
 }

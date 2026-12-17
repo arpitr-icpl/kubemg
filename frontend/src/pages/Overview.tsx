@@ -92,7 +92,7 @@ export function Overview() {
         {checkError ? <Notice tone="error">{checkError}</Notice> : null}
 
         {loading && clusters.length === 0 ? (
-          <p className="text-[13px] text-muted">Loading the fleet…</p>
+          <p className="text-body text-muted">Loading the fleet…</p>
         ) : null}
 
         {!loading && clusters.length === 0 ? (

@@ -54,7 +54,7 @@ export function DeploymentSettings() {
     >
       <div className="flex min-w-0 max-w-5xl flex-col gap-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {loading ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {posture ? (
           <Panel

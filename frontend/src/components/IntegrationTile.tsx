@@ -55,14 +55,14 @@ export function IntegrationTile({
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
-            <h4 className="truncate text-[14px] font-semibold text-fg">{title}</h4>
+            <h4 className="truncate text-body font-semibold text-fg">{title}</h4>
             {state ? <span className="ml-auto flex shrink-0">{state}</span> : null}
           </div>
-          {meta ? <div className="mt-0.5 truncate text-[12.5px] text-muted">{meta}</div> : null}
+          {meta ? <div className="mt-0.5 truncate text-meta text-muted">{meta}</div> : null}
         </div>
       </header>
 
-      {children ? <div className="mt-3 min-w-0 text-[12px] leading-relaxed">{children}</div> : null}
+      {children ? <div className="mt-3 min-w-0 text-meta">{children}</div> : null}
 
       {link || actions ? (
         <footer className="mt-auto flex min-h-8 items-center gap-2 pt-3">
@@ -97,9 +97,9 @@ export function IntegrationGroup({
     <section className="flex flex-col gap-3">
       <header className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
-          <h3 className="text-[14px] font-semibold text-fg">{title}</h3>
+          <h3 className="text-body font-semibold text-fg">{title}</h3>
           {description ? (
-            <p className="mt-0.5 max-w-2xl text-[12.5px] leading-relaxed text-muted">{description}</p>
+            <p className="mt-0.5 max-w-2xl text-meta text-muted">{description}</p>
           ) : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}

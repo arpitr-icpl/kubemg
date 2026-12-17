@@ -158,7 +158,7 @@ export function AuditRecordSheet({
           ]}
         />
         {!event.source_addr && !event.user_agent ? (
-          <p className="mt-2 text-[12px] leading-relaxed text-faint">
+          <p className="mt-2 text-meta text-faint">
             Either this server did it on its own - an expiring grant closed out, an alarm poll -
             or the record predates the columns that hold it. Neither can be filled in afterwards.
           </p>
@@ -231,7 +231,7 @@ export function AuditRecordSheet({
           ]}
         />
         {event.error ? (
-          <p className="mt-3 rounded-control border border-danger/35 bg-danger-soft px-3 py-2.5 text-[12.5px] leading-relaxed text-danger">
+          <p className="mt-3 rounded-control border border-danger/35 bg-danger-soft px-3 py-2.5 text-body text-danger">
             {event.error}
           </p>
         ) : null}

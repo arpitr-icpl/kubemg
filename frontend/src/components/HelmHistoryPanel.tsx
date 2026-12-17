@@ -123,7 +123,7 @@ export function HelmHistoryPanel({
       {pending ? (
         <div className="flex flex-col gap-3 rounded-card border border-accent/40 bg-accent-soft/40 p-3">
           <div className="flex items-start gap-2">
-            <h3 className="min-w-0 flex-1 text-[13.5px] font-semibold text-fg">
+            <h3 className="min-w-0 flex-1 text-body font-semibold text-fg">
               Roll back to revision {pending.revision}
             </h3>
             <button
@@ -136,7 +136,7 @@ export function HelmHistoryPanel({
             </button>
           </div>
 
-          <p className="text-[13px] leading-relaxed text-muted">
+          <p className="text-body text-muted">
             Revision {pending.revision}’s chart and values will be re-applied to the cluster and
             recorded as revision {current.revision + 1}, through the agent tunnel under your own
             identity. The cluster’s RBAC decides whether you may, and every object it touches is its
@@ -161,7 +161,7 @@ export function HelmHistoryPanel({
       ) : null}
 
       {loading && !history ? (
-        <p className="text-[13px] text-muted">Reading the release history…</p>
+        <p className="text-body text-muted">Reading the release history…</p>
       ) : (
         <Table>
           <thead>
@@ -187,7 +187,7 @@ export function HelmHistoryPanel({
                   <Td className="font-data">
                     {entry.revision}
                     {isCurrent ? (
-                      <span className="ml-2 text-[12px] text-muted">current</span>
+                      <span className="ml-2 text-meta text-muted">current</span>
                     ) : null}
                   </Td>
                   <Td>
@@ -221,7 +221,7 @@ export function HelmHistoryPanel({
         </Table>
       )}
 
-      <p className="flex items-center gap-1.5 text-[12px] text-muted">
+      <p className="flex items-center gap-1.5 text-meta text-muted">
         <History aria-hidden="true" className="size-3.5" />
         Every revision is a Secret Helm wrote in this namespace; nothing here is stored by kubemg.
       </p>
