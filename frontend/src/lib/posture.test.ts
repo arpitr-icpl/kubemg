@@ -9,6 +9,7 @@ import {
   postureCsvFilename,
   severityDistribution,
   severityOf,
+  RULE_LINE,
 } from './posture'
 
 function finding(over: Partial<PostureFinding> = {}): PostureFinding {
@@ -179,5 +180,19 @@ describe('postureCsvFilename', () => {
   it('names the whole scope when no namespace was chosen', () => {
     const at = new Date('2026-08-30T09:15:00Z')
     expect(postureCsvFilename('prod-eu', 'all', at)).toContain('all-namespaces')
+  })
+})
+
+describe('RULE_LINE', () => {
+  it('has a line for every rule the server runs', () => {
+    expect(Object.keys(RULE_LINE).sort()).toEqual([
+      'automount_default_service_account',
+      'host_namespace',
+      'hostpath_volume',
+      'namespace_no_network_policy',
+      'no_nonroot_declaration',
+      'no_resource_limits',
+      'privileged_container',
+    ])
   })
 })

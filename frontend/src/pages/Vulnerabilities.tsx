@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { Bug, Globe, RefreshCw, ShieldAlert } from 'lucide-react'
+import { useParams } from 'react-router'
+import { Globe, RefreshCw, ShieldAlert, Plus } from 'lucide-react'
 import { errorMessage, fetchVulnFindings } from '../api/client'
 import type { VulnWorkloadSummary } from '../api/types'
 import { AppShell } from '../components/AppShell'
@@ -9,7 +9,7 @@ import type { DetailTarget } from '../components/ResourceDetailDrawer'
 import {
   Age,
   Button,
-  EmptyState,
+  EmptyState, LinkButton,
   Notice,
   OBJECT_NAME,
   Pill,
@@ -82,10 +82,7 @@ export function Vulnerabilities() {
     return (
       <AppShell title="Vulnerabilities">
         <div className="card">
-          <EmptyState detail="visible" icon={<Bug aria-hidden="true" className="size-5" />} title="Nothing to show here">
-            Vulnerability findings are shown to administrators and to people granted cluster-admin on
-            the whole cluster.
-          </EmptyState>
+          <EmptyState title="Only administrators and cluster-admins can see findings" />
         </div>
       </AppShell>
     )
@@ -120,21 +117,23 @@ export function Vulnerabilities() {
 
         {data && !data.connected ? (
           <div className="card">
-            <EmptyState detail="visible" icon={<Bug aria-hidden="true" className="size-5" />} title="Vulnerability alerts are not connected">
-              KubeMG reads what a scanner already running in the cluster found; it scans nothing itself.
-              An administrator connects one from the{' '}
-              <Link to={`/clusters/${clusterId}/dashboard`} className="text-accent hover:underline">
-                cluster dashboard
-              </Link>
-              ’s Integrations panel.
-            </EmptyState>
+            <EmptyState
+              title="Vulnerability alerts are not connected"
+              action={
+                admin ? (
+                  <LinkButton to={`/clusters/${clusterId}/integrations`}>
+                    Connect
+                    <Plus aria-hidden="true" className="size-4" />
+                  </LinkButton>
+                ) : undefined
+              }
+            />
           </div>
         ) : null}
 
         {data?.connected && !data.enabled ? (
           <Notice tone="info">
-            Vulnerability alerts are switched off for this cluster. An administrator turns them back on
-            from the cluster dashboard; nothing is read until then.
+            Vulnerability alerts are off.
           </Notice>
         ) : null}
 
@@ -148,15 +147,14 @@ export function Vulnerabilities() {
                     Last read <Age iso={data.summarized_at} />.
                   </>
                 ) : (
-                  'Not read yet - the first summary is taken when alerts are connected, then every ten minutes.'
+                  'Not read yet.'
                 )}
               </Notice>
             ) : null}
 
             {data.kev_known === false ? (
               <Notice tone="info">
-                No known-exploited list is in hand, so nothing here is marked as being exploited in the wild - which is
-                not the same as nothing being exploited.{' '}
+                No known-exploited list, so exploited vulnerabilities are not marked.{' '}
                 {admin ? (
                   <button type="button" className="text-accent hover:underline" onClick={() => setIntelOpen(true)}>
                     Turn on CISA KEV
@@ -223,7 +221,7 @@ export function Vulnerabilities() {
         />
       ) : null}
       {components && cluster ? (
-        <Sheet title="Kubernetes components" eyebrow="Vulnerabilities" width="xl" onClose={() => setComponents(null)}>
+        <Sheet title="Kubernetes components" width="xl" onClose={() => setComponents(null)}>
           <VulnerabilityPanel cluster={cluster} kind="kubernetes" name={components} namespace="" title="Kubernetes components" />
         </Sheet>
       ) : null}

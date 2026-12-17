@@ -6,6 +6,7 @@ import { AppTemplates } from './pages/AppTemplates'
 import { AuditTrail } from './pages/AuditTrail'
 import { AuthCallback } from './pages/AuthCallback'
 import { ClusterManagement } from './pages/ClusterManagement'
+import { ClusterIntegrations } from './pages/ClusterIntegrations'
 import { ClusterSummary } from './pages/ClusterSummary'
 import { ClusterWizard } from './pages/ClusterWizard'
 import { EventsTimeline } from './pages/EventsTimeline'
@@ -114,8 +115,7 @@ function SetupPending() {
     <div className="flex min-h-svh flex-col items-center justify-center gap-3 bg-bg px-6 text-center">
       <Lockup className="text-[18px] text-fg" />
       <p className="max-w-sm text-body text-muted">
-        This bastion has not finished being set up. An administrator has to complete the install
-        before there is anything here to reach.
+        Setup is not finished. Ask an administrator to complete it.
       </p>
     </div>
   )
@@ -334,6 +334,17 @@ export default function App() {
               element={
                 <RequireAuth>
                   <ClusterAlerts />
+                </RequireAuth>
+              }
+            />
+            {/* What the cluster is wired to: datasources, other consoles, the
+                scanner, the sidebar's curation. Not a live page: it is served
+                from kubemg's own records and survives a lost agent. */}
+            <Route
+              path="/clusters/:id/integrations"
+              element={
+                <RequireAuth>
+                  <ClusterIntegrations />
                 </RequireAuth>
               }
             />

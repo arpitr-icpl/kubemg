@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ExternalLink, ScrollText, Search } from 'lucide-react'
+import { ExternalLink, Search } from 'lucide-react'
 import { queryError, queryLogs, unconfigured } from '../api/client'
 import type { Cluster, LogEntry, LogQueryResult } from '../api/types'
 import { queryRangeLabel } from '../lib/timerange'
@@ -93,7 +93,6 @@ export function LogExplorer({
     return (
       <div className="card p-4">
         <EmptyState
-          icon={<ScrollText aria-hidden="true" className="size-5" />}
           title="No logs datasource"
           action={
             onConfigure ? (
@@ -102,10 +101,7 @@ export function LogExplorer({
               </Button>
             ) : undefined
           }
-        >
-          This cluster ships its logs nowhere kubemg knows about, so there is no history
-          to search - a pod&rsquo;s own log is all there is, and it goes when the pod does.
-        </EmptyState>
+        />
       </div>
     )
   }
@@ -181,8 +177,7 @@ export function LogExplorer({
 
       {result?.limited ? (
         <Notice tone="info">
-          This is the newest page of results and there are more inside this window. Narrow
-          the range or the search to see further back.
+          Showing the newest results. Narrow the range to see more.
         </Notice>
       ) : null}
 

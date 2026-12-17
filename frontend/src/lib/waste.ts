@@ -199,21 +199,12 @@ export function wasteCostSentence(report: ClusterWaste, locale?: string): string
   if (!monthly || !currency) return null
   const money = (amount: number) => formatMoney(amount, currency, locale)
 
-  const parts: string[] = []
-  if (report.workloads_available) parts.push(`${money(monthly.reclaimable)} in over-asked requests`)
-  if (monthly.unused_storage !== undefined) parts.push(`${money(monthly.unused_storage)} in storage`)
-  if (monthly.idle_load_balancers !== undefined) {
-    parts.push(`${money(monthly.idle_load_balancers)} in load balancers`)
-  }
-  let sentence = `At this cluster’s rates, what this page finds unused costs about ${money(monthly.total)} a month`
-  sentence += parts.length > 1 ? `: ${parts.join(', ')}.` : '.'
+  let sentence = `Unused capacity costs about ${money(monthly.total)} a month.`
   if (monthly.unpriced.length > 0) {
     const names = monthly.unpriced.map((category) => UNPRICED_LABEL[category])
-    sentence += ` ${capitalise(names.join(' and '))} ${names.length === 1 ? 'has' : 'have'} no rate, so ${names.length === 1 ? 'it is' : 'they are'} not counted.`
+    sentence += ` ${capitalise(names.join(' and '))} ${names.length === 1 ? 'has' : 'have'} no rate.`
   }
-  if (!report.workloads_available) {
-    sentence += ' Over-asked requests need usage history, so they are not counted either.'
-  }
+  if (!report.workloads_available) sentence += ' Workloads need usage history and are not counted.'
   return sentence
 }
 

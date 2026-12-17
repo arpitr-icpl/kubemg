@@ -335,8 +335,7 @@ export function WorkloadLogView({
   if (pods.length === 0) {
     return (
       <Notice tone="info">
-        This {label.toLowerCase()} has no pods right now, so there is nothing to read. Scale it up,
-        or look at its events to find out why the pods are not there.
+        No pods right now.
       </Notice>
     )
   }
@@ -451,7 +450,7 @@ export function WorkloadLogView({
 
       {overflow > 0 ? (
         <Notice tone="info">
-          {`${overflow} more ${overflow === 1 ? 'pod is' : 'pods are'} not being read: eight at a time is the limit, since each one is a stream of its own. Turn one off to make room.`}
+          {`${overflow} more ${overflow === 1 ? 'pod is' : 'pods are'} not being read. Eight at a time. Turn one off to make room.`}
         </Notice>
       ) : null}
 

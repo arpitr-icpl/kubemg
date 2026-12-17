@@ -1,4 +1,4 @@
-import { Info, ShieldCheck } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import type { RuntimeSettings } from '../../api/types'
 import { Chip, Field, InfoTip, Notice, Panel, TextInput } from '../primitives'
 
@@ -97,8 +97,6 @@ export function AuditSettingsPanel({
     <>
       <Panel
         title="What reaches the trail"
-        description="Which calls the audit table keeps."
-        info="Every proxied call is recorded. On a busy fleet most of those rows are reads nobody queries, so the table can be narrowed to the actions worth keeping - the structured log a SIEM tails stays complete either way."
         bodyClassName="flex flex-col gap-4 p-4"
         actions={
           selecting ? (
@@ -137,31 +135,21 @@ export function AuditSettingsPanel({
             <span>
               Always recorded: <strong>refusals</strong> and failures, open{' '}
               <strong>sessions</strong>, and who <strong>replayed or deleted</strong> a recording.
-              Narrowing cuts volume; it cannot hide an action.
             </span>
           </span>
         </Notice>
 
-        {!selecting ? (
-          <p className="flex items-baseline gap-1.5 text-meta text-muted">
-            <Info aria-hidden="true" className="size-3.5 translate-y-0.5 shrink-0" />
-            Every verb is recorded. Untick one to start narrowing.
-          </p>
-        ) : null}
       </Panel>
 
       <Panel
-        eyebrow="Retention"
-        title="How long it is kept"
-        description="Older records are deleted twice a day, for good."
-        info="A background pass twice a day deletes anything past these windows. Deletions are permanent - there is no archive behind them."
+        title="Retention"
         bodyClassName="flex flex-col gap-4 p-4"
       >
+        <p className="text-body text-muted">Older records are deleted for good.</p>
         <Field
           label="Audit trail (days)"
           htmlFor="audit_retention_days"
-          hint={`Days. Default ${defaults.audit_retention_days}.`}
-          info={`Records older than this are deleted. Leave empty for ${defaults.audit_retention_days} days.`}
+          hint={`Days, default ${defaults.audit_retention_days}. Older records are deleted.`}
           error={retentionError}
         >
           <TextInput
@@ -183,7 +171,7 @@ export function AuditSettingsPanel({
           label="Session recordings (days)"
           htmlFor="session_recording_retention_days"
           hint="Days. Empty follows the audit window."
-          info={`Recordings are far larger than the rows describing them, so this is usually shorter. Leave empty to follow the audit window; it can never be longer than it, because a replay must not outlive the record saying the shell was opened.`}
+          info="Cannot be longer than the audit window."
           error={recordingRetentionError}
         >
           <TextInput
@@ -230,12 +218,8 @@ export function AuditSettingsPanel({
             label="About manifest diffs"
             tip={
               <>
-                An <code>update</code> row already says a manifest was applied; this makes it say
-                what changed. Off by default, because a manifest body can hold values as sensitive
-                as a Secret's without the object being one - an inlined token in a ConfigMap, a
-                certificate in a Deployment's env - so this is a decision to retain more, not a
-                cosmetic toggle. A Secret's own diff is never stored, whatever this is set to, and
-                the stored diff is pruned by the retention window above like every other row.
+                Records what changed in each manifest write. Off by default: a ConfigMap or env can
+                hold a token.
               </>
             }
           />
@@ -247,10 +231,7 @@ export function AuditSettingsPanel({
       </Panel>
 
       <Panel
-        eyebrow="Recording"
         title="Interactive session capture"
-        description="Record exec and attach sessions for replay."
-        info="Every exec and attach through the proxy is teed into an asciinema recording, so the trail can say not only that a shell was opened in production but what was done in it."
         bodyClassName="flex flex-col gap-4 p-4"
       >
         {effective.recording_available ? (
@@ -267,7 +248,7 @@ export function AuditSettingsPanel({
               </label>
               <InfoTip
                 label="About recording sessions"
-                tip="Turning this off stops the next session from being recorded and leaves the ones already running alone. Sessions are still audited either way - what is lost is the replay."
+                tip="Off stops the next session being recorded. Sessions are still audited."
               />
             </span>
             <Effective
@@ -278,9 +259,8 @@ export function AuditSettingsPanel({
         ) : (
           // A switch that silently does nothing is worse than one that says why.
           <Notice tone="warn">
-            This server was started without a recording directory, so nothing can be recorded and
-            this setting cannot turn it on. Set <code>KUBEMG_SESSION_RECORDING_DIR</code> to a
-            mounted volume and restart - recordings have to outlive the container.
+            No recording directory is set, so nothing can be recorded. Set{' '}
+            <code>KUBEMG_SESSION_RECORDING_DIR</code> and restart.
           </Notice>
         )}
       </Panel>

@@ -7,7 +7,7 @@ import {
   ExternalLink,
   GitCompareArrows,
   Pencil,
-  Plug,
+  Plus,
   RefreshCw,
   Search,
   ScrollText,
@@ -39,7 +39,6 @@ import type {
 import {
   DATASOURCE_KINDS,
   KIND_LABEL,
-  KIND_PURPOSE,
   PROVIDERS,
   bearerOnly,
   formatRuleLabels,
@@ -51,13 +50,12 @@ import {
 } from '../lib/datasources'
 import { datasourceUILabel } from '../lib/consoles'
 import { relativeAge } from '../lib/time'
-import { INTEGRATION_GRID, IntegrationGroup, IntegrationTile } from './IntegrationTile'
+import { INTEGRATION_GRID, IntegrationGroup, IntegrationTile, TileState } from './IntegrationTile'
 import {
   Button,
   Field,
   IconButton,
   Notice,
-  Panel,
   Pill,
   Segmented,
   Select,
@@ -81,15 +79,8 @@ import {
  */
 export function DatasourcePanel({
   cluster,
-  eyebrow = 'Observability',
-  className,
-  bare = false,
 }: {
   cluster: Cluster
-  eyebrow?: string
-  className?: string
-  /** Drawn as a group inside somebody else's panel rather than as its own. */
-  bare?: boolean
 }) {
   const [state, setState] = useState<ObservabilityResponse | null>(null)
   const [candidates, setCandidates] = useState<DatasourceCandidate[] | null>(null)
@@ -167,7 +158,7 @@ export function DatasourcePanel({
 
   const scanButton =
     editable && viaTunnel ? (
-      <Button size={bare ? 'sm' : 'md'} onClick={scan} disabled={scanning}>
+      <Button size="sm" onClick={scan} disabled={scanning}>
         <Search aria-hidden="true" className={`size-4 ${scanning ? 'animate-pulse' : ''}`} />
         {scanning ? 'Scanning…' : 'Scan cluster'}
       </Button>
@@ -208,8 +199,8 @@ export function DatasourcePanel({
       {!loading && !viaTunnel && editable ? (
         <p className="text-meta text-muted">
           {cluster.connection_mode === 'agent'
-            ? 'No agent is attached right now, so kubemg cannot scan this cluster or reach a backend inside it. An external address still works.'
-            : 'This cluster is registered in direct mode and has no tunnel, so a datasource has to be one kubemg can dial itself.'}
+            ? 'No agent is attached. Only an external address works for now.'
+            : 'Direct mode: use an address kubemg can dial.'}
         </p>
       ) : null}
     </>
@@ -230,39 +221,13 @@ export function DatasourcePanel({
     />
   ) : null
 
-  // Inside a panel that holds more than this — the cluster dashboard's
-  // integrations — the set is a group under its own heading, with the scan
-  // beside the tiles it fills in rather than at the top of somebody else's card.
-  if (bare) {
-    return (
-      <IntegrationGroup
-        title="Metrics, logs & alerts"
-        description="History and alerts past the two minutes the cluster’s own Metrics API keeps."
-        actions={scanButton}
-      >
-        {body}
-        {sheet}
-      </IntegrationGroup>
-    )
-  }
-
   return (
-    <Panel
-      eyebrow={eyebrow}
-      title="Metrics, logs & alerts"
-      description={DESCRIPTION}
-      className={className}
-      actions={scanButton}
-      bodyClassName="flex flex-col gap-3 p-4"
-    >
+    <IntegrationGroup title="Metrics, logs & alerts" actions={scanButton}>
       {body}
       {sheet}
-    </Panel>
+    </IntegrationGroup>
   )
 }
-
-const DESCRIPTION =
-  "Where this cluster's history, alerts and GitOps desired state live. kubemg's live meters read the cluster's own Metrics API, which keeps about two minutes - anything over time comes from here."
 
 const KIND_ICON = {
   metrics: Activity,
@@ -295,22 +260,15 @@ function SourceTile({
         icon={KIND_ICON[kind]}
         title={KIND_LABEL[kind]}
         wired={false}
-        state={
-          <Pill tone="idle" dot={false}>
-            Not connected
-          </Pill>
-        }
-        actions={
+        connect={
           editable ? (
-            <Button size="sm" onClick={onEdit}>
-              <Plug aria-hidden="true" className="size-3.5" />
+            <Button size="sm" onClick={onEdit} aria-label={`Connect ${KIND_LABEL[kind]}`}>
               Connect
+              <Plus aria-hidden="true" className="size-3.5" />
             </Button>
-          ) : null
+          ) : undefined
         }
-      >
-        <p className="text-muted">{KIND_PURPOSE[kind]}</p>
-      </IntegrationTile>
+      />
     )
   }
 
@@ -321,16 +279,20 @@ function SourceTile({
       wired
       meta={
         <>
-          <span className="font-data">{source.provider_label}</span>
+          <span className="font-data" title={source.endpoint}>
+            {source.provider_label}
+          </span>
           {source.detected_version ? (
             <span className="font-data text-faint"> · {source.detected_version}</span>
           ) : null}
         </>
       }
       state={
-        <Pill tone={sourceTone(source)} title={source.last_message}>
-          {sourceStateLabel(source)}
-        </Pill>
+        <TileState
+          tone={sourceTone(source)}
+          label={sourceStateLabel(source)}
+          title={source.last_checked_at ? `Checked ${relativeAge(source.last_checked_at)}` : undefined}
+        />
       }
       link={
         source.ui_url ? (
@@ -367,15 +329,8 @@ function SourceTile({
         ) : null
       }
     >
-      <p className="truncate font-data text-fg" title={source.endpoint}>
-        {source.endpoint}
-      </p>
-      <p className="mt-0.5 text-faint">
-        {source.access_mode === 'in-cluster' ? 'via tunnel' : 'dialled from kubemg'}
-        {source.last_checked_at ? ` · checked ${relativeAge(source.last_checked_at)}` : null}
-      </p>
       {source.last_status === 'unhealthy' && source.last_message ? (
-        <p className="mt-1.5 text-warn">{source.last_message}</p>
+        <p className="text-warn">{source.last_message}</p>
       ) : null}
     </IntegrationTile>
   )
@@ -410,9 +365,7 @@ function Discovered({
 
       {candidates.length === 0 ? (
         <p className="px-4 pb-3 text-meta text-muted">
-          Nothing recognisable is running here. kubemg looks for VictoriaMetrics, Prometheus,
-          Thanos, Mimir, VictoriaLogs and Loki by Service name and port - a backend behind an
-          unusual name still works, entered by hand.
+          Nothing recognised. Enter the address by hand.
         </p>
       ) : (
         <ul>
@@ -727,11 +680,7 @@ export function DatasourceSheet({
       <Field
         label="How kubemg reaches it"
         htmlFor="access_mode"
-        hint={
-          inCluster
-            ? 'Through the agent tunnel, by asking the API server to proxy to the Service. Nothing has to be exposed, and the read is impersonated and audited like any other.'
-            : 'kubemg dials the address itself, so it has to be routable from this server.'
-        }
+        hint={inCluster ? undefined : 'Must be reachable from this server.'}
       >
         <Segmented<DatasourceAccess>
           ariaLabel="Access mode"
@@ -748,8 +697,8 @@ export function DatasourceSheet({
       {inCluster && !canUseTunnel ? (
         <Notice tone="warn">
           {cluster.connection_mode === 'agent'
-            ? 'No agent is attached right now, so this cannot be checked until one connects. It can still be saved.'
-            : 'This cluster is registered in direct mode, so it has no tunnel - an in-cluster source cannot be reached and will be refused. Give the external address instead.'}
+            ? 'No agent is attached, so this is saved without a check.'
+            : 'A direct-mode cluster has no tunnel. Use an external address.'}
         </Notice>
       ) : null}
 
@@ -834,7 +783,7 @@ export function DatasourceSheet({
       <Field
         label="Path prefix"
         htmlFor="path_prefix"
-        hint="What sits in front of the provider's own API paths. vmselect serves it under /select/0/prometheus; Mimir under /prometheus; most others at the root."
+        hint="vmselect: /select/0/prometheus. Mimir: /prometheus. Most others: empty."
       >
         <TextInput
           id="path_prefix"
@@ -862,7 +811,7 @@ export function DatasourceSheet({
       <Field
         label="Grafana datasource uid"
         htmlFor="grafana_datasource"
-        hint="Optional. From this backend's datasource page in the cluster's Grafana (Settings → Data sources → the uid in its URL). With it, a chart here opens the same query in Grafana."
+        hint="Optional. The uid in the datasource page's URL in Grafana."
       >
         <TextInput
           id="grafana_datasource"
@@ -909,10 +858,10 @@ export function DatasourceSheet({
           htmlFor="credential"
           hint={
             hasStoredCredential
-              ? 'A credential is stored. Leave this empty to keep it.'
+              ? 'Stored. Empty keeps it.'
               : bearerOnly(kind)
-                ? 'From argocd account generate-token --account <name>. Stored on the server and never sent back to a browser.'
-                : 'Stored on the server and never sent back to a browser.'
+                ? 'From argocd account generate-token --account <name>.'
+                : undefined
           }
         >
           <TextInput
@@ -926,17 +875,9 @@ export function DatasourceSheet({
         </Field>
       ) : null}
 
-      {inCluster && bearerOnly(kind) ? (
-        <Notice tone="info">
-          Inside the cluster the token travels as Argo CD&rsquo;s session cookie, which the API
-          server&rsquo;s Service proxy passes on. kubemg reads one object&rsquo;s desired state at a
-          time, when somebody asks for its diff.
-        </Notice>
-      ) : inCluster && draft.auth_mode !== 'none' ? (
-        <Notice tone="info">
-          An in-cluster read is made by the cluster&rsquo;s own API server on kubemg&rsquo;s behalf,
-          so there is nowhere to put this header. A datasource that needs a credential should be
-          given as an external address.
+      {inCluster && !bearerOnly(kind) && draft.auth_mode !== 'none' ? (
+        <Notice tone="warn">
+          An in-cluster source cannot carry a credential. Use an external address.
         </Notice>
       ) : null}
 
@@ -1003,7 +944,7 @@ function RuleLabelsField({
     <Field
       label="Rule labels"
       htmlFor="rule_labels"
-      hint="Labels every alarm's PrometheusRule carries, so the cluster's Prometheus loads it - its spec.ruleSelector. kube-prometheus-stack selects release=<its release name>."
+      hint="Must match Prometheus's ruleSelector."
     >
       <div className="flex flex-col gap-2">
         <div className="flex gap-2">

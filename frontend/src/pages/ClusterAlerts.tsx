@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { BellOff, BellRing, Pencil, Siren, Trash2 } from 'lucide-react'
+import { BellOff, BellRing, Pencil, Siren, Trash2, Plus } from 'lucide-react'
 import {
   deleteAlarm,
   errorMessage,
@@ -13,9 +13,10 @@ import {
 import type { Alarm, AlertSilence, Cluster } from '../api/types'
 import { AlarmComposer } from '../components/AlarmComposer'
 import { AppShell } from '../components/AppShell'
+import { ClusterUnavailable } from '../components/ClusterUnavailable'
 import { LiveRefresh } from '../components/LiveRefresh'
 import { SilenceForm } from '../components/ObjectAlertsPanel'
-import { Age, Button, EmptyState, IconButton, Notice, Pill, StatTile } from '../components/primitives'
+import { Age, Button, EmptyState, LinkButton, IconButton, Notice, Pill, StatTile } from '../components/primitives'
 import { TableSkeleton } from '../components/SkeletonLoader'
 import {
   alarmSentence,
@@ -29,6 +30,7 @@ import {
 import { resourceHref } from '../lib/navigation'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { useAuth } from '../state/auth-context'
+import { clusterPageHref } from '../lib/navigation'
 import { useClusters } from '../state/clusters-context'
 import { useConfirm } from '../state/confirm-context'
 import { useResult } from '../state/result-context'
@@ -78,11 +80,7 @@ export function ClusterAlerts() {
   if (!clustersLoading && !cluster) {
     return (
       <AppShell title="Alerts">
-        <div className="card">
-          <EmptyState detail="visible" icon={<BellRing aria-hidden="true" className="size-5" />} title="That cluster is not registered">
-            Pick a cluster from the fleet list to read its alerts.
-          </EmptyState>
-        </div>
+        <ClusterUnavailable cluster={null} />
       </AppShell>
     )
   }
@@ -160,20 +158,19 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
     <AppShell title="Alerts" fullWidth actions={<LiveRefresh query={alerts} />}>
       <div className="flex min-w-0 flex-col gap-4">
         {noAlertmanager ? (
-          <Notice tone="info">
-            No Alertmanager is registered for {cluster.name}, so nothing firing can be read.{' '}
-            {user?.role === 'admin' ? (
-              <>
-                Connect one under{' '}
-                <Link to={`/clusters/${cluster.id}/summary`} className="text-accent hover:underline">
-                  the cluster&rsquo;s datasources
-                </Link>
-                ; alarms need it too.
-              </>
-            ) : (
-              'An administrator connects one under the cluster’s datasources; alarms need it too.'
-            )}
-          </Notice>
+          <div className="card">
+            <EmptyState
+              title="Alertmanager is not connected"
+              action={
+                user?.role === 'admin' ? (
+                  <LinkButton to={clusterPageHref(cluster.id, 'integrations')}>
+                    Connect
+                    <Plus aria-hidden="true" className="size-4" />
+                  </LinkButton>
+                ) : undefined
+              }
+            />
+          </div>
         ) : alerts.error ? (
           <Notice tone="error">{errorMessage(alerts.error, 'Could not read the Alertmanager.')}</Notice>
         ) : null}
@@ -186,7 +183,7 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
             tone={firingNow.some((alert) => alert.severity === 'critical') ? 'danger' : firingNow.length ? 'warn' : 'neutral'}
           />
           <StatTile icon={BellOff} label="Silenced" value={silences.data ? live.length : '-'} />
-          <StatTile icon={BellRing} label="Alarms kubemg wrote" value={alarms.data?.available ? own.length : '-'} />
+          <StatTile icon={BellRing} label="Alarms" value={alarms.data?.available ? own.length : '-'} />
         </div>
 
         {editing ? (

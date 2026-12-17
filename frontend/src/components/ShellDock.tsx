@@ -211,9 +211,7 @@ export function ShellDock() {
             whose every kubectl hangs, and nothing says why. */}
         {state?.kubectl_url && view && (view.kind === 'ready' || view.kind === 'starting') ? (
           <DockMessage>
-            kubectl here connects back to <span className="font-data text-fg">{state.kubectl_url}</span>,
-            not to the agent address. If this cluster cannot reach it, kubectl waits until it times
-            out.
+            kubectl here connects to <span className="font-data text-fg">{state.kubectl_url}</span>. If the cluster cannot reach it, kubectl hangs.
           </DockMessage>
         ) : null}
 
@@ -225,21 +223,19 @@ export function ShellDock() {
 
         {view?.kind === 'starting' ? (
           <DockMessage>
-            The shell is starting{view.message ? ` - the cluster reports ${view.message}` : ''}. A node
-            that has never pulled this image takes a moment.
+            The shell is starting{view.message ? `: ${view.message}` : ''}.
           </DockMessage>
         ) : null}
 
         {view?.kind === 'absent' && !busy ? (
           <DockMessage>
-            There is no shell running on this cluster now. Close and open the dock to start one.
+            No shell running. Close and reopen the dock to start one.
           </DockMessage>
         ) : null}
 
         {view?.kind === 'ended' ? (
           <DockMessage>
-            The shell ended{view.message ? `: ${view.message}` : ''}. Close and open the dock to start
-            a new one.
+            The shell ended{view.message ? `: ${view.message}` : ''}. Close and reopen the dock to start another.
           </DockMessage>
         ) : null}
 

@@ -38,7 +38,6 @@ export function GitopsDiffSheet({
   return (
     <Sheet
       width="xl"
-      eyebrow="Live against desired"
       title={
         <>
           Diff for <span className="font-data text-accent">{name}</span>
@@ -70,10 +69,7 @@ export function GitopsDiffSheet({
             ) : null}
           </p>
           <div className="flex flex-col items-start gap-1.5">
-            <p className="text-meta text-muted">
-              kubemg does not sync. Sync and Refresh are in Argo CD
-              {consoleURL ? ', signed in as yourself.' : '’s own console.'}
-            </p>
+            <p className="text-meta text-muted">Sync and Refresh are in Argo CD.</p>
             <ArgoConsoleLink href={consoleURL} />
           </div>
           {view.attribution ? <AttributionNote attribution={view.attribution} /> : null}
@@ -105,8 +101,7 @@ export function AttributionNote({ attribution }: { attribution: GitopsAttributio
           <span className="font-data text-fg">{change.username}</span> ran{' '}
           <span className="font-data text-fg">{change.verb}</span> on this object{' '}
           <Age iso={change.at} /> ago
-          {attribution.since ? ', after Argo CD last synced it' : ''}. A change made outside kubemg
-          would leave no record here.
+          {attribution.since ? ', after Argo CD last synced it' : ''}.
         </p>
       ) : (
         <p className="mt-0.5 text-meta text-muted">{attribution.note}</p>
@@ -127,7 +122,7 @@ function ManifestSide({ title, yaml, truncated }: { title: string; yaml: string;
       </pre>
       {truncated ? (
         <p className="border-t border-line-soft px-3 py-2 text-meta text-muted">
-          Cut at 256 KiB - the rest of this side is not shown.
+          Cut at 256 KiB.
         </p>
       ) : null}
     </details>

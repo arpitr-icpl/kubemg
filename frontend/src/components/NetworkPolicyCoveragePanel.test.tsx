@@ -52,8 +52,7 @@ describe('network policy coverage', () => {
     answer = coverage({ policy_count: 0 })
     render(<NetworkPolicyCoveragePanel cluster={cluster} namespace="shop" />)
 
-    expect(await screen.findByText('No NetworkPolicy in shop, 6 pods running.', { exact: false }))
-      .toBeTruthy()
+    expect(await screen.findByText('No NetworkPolicy')).toBeTruthy()
     for (const bar of screen.getAllByRole('img', { name: '0 covered, 6 uncovered' })) {
       expect(bar.lastElementChild?.className).toContain('bg-faint')
       expect(bar.lastElementChild?.className).not.toContain('bg-danger')

@@ -1,8 +1,7 @@
 import type { AuditEvent, Cluster } from '../api/types'
-import { clusterPageHref } from './navigation'
+import { agentInstallHref, clusterPageHref } from './navigation'
 import { linkState } from './status'
 import type { LinkState } from './status'
-import { relativeAge } from './time'
 
 /*
  * What is waiting on an administrator, derived from the fleet the page already
@@ -88,8 +87,8 @@ export function fleetQueue(clusters: Cluster[], pendingRequests: number): QueueI
       detail:
         cluster.status_message ??
         (cluster.connection_mode === 'agent'
-          ? 'the agent has stopped dialling in'
-          : 'the API server could not be reached'),
+          ? 'Agent disconnected'
+          : 'API server unreachable'),
       action: 'Open cluster',
       to: clusterPageHref(cluster.id, 'dashboard'),
     })
@@ -105,9 +104,9 @@ export function fleetQueue(clusters: Cluster[], pendingRequests: number): QueueI
       key: `idle-${cluster.id}`,
       tone: 'bad',
       subject: cluster.name,
-      detail: `registered ${relativeAge(cluster.created_at)}, never dialled in - the install command may not have run`,
-      action: 'Install command',
-      to: clusterPageHref(cluster.id, 'dashboard'),
+      detail: 'Never connected',
+      action: 'Install agent',
+      to: agentInstallHref(cluster.id),
     })
   }
 
@@ -116,7 +115,7 @@ export function fleetQueue(clusters: Cluster[], pendingRequests: number): QueueI
       key: 'jit',
       tone: 'warn',
       subject: `${pendingRequests} access ${pendingRequests === 1 ? 'request' : 'requests'}`,
-      detail: 'waiting on an approval',
+      detail: 'Waiting for approval',
       action: 'Review',
       to: '/admin/access-requests',
     })
@@ -130,9 +129,9 @@ export function fleetQueue(clusters: Cluster[], pendingRequests: number): QueueI
         key: `drift-${cluster.id}`,
         tone: 'warn',
         subject: cluster.name,
-        detail: `agent ${cluster.agent_version} is behind ${newest} running elsewhere in the fleet - re-apply its manifests`,
-        action: 'Manifests',
-        to: clusterPageHref(cluster.id, 'dashboard'),
+        detail: `Agent ${cluster.agent_version}, newest ${newest}`,
+        action: 'Upgrade agent',
+        to: agentInstallHref(cluster.id),
       })
     }
   }

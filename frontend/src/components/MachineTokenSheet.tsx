@@ -79,7 +79,6 @@ export function IssueMachineTokenSheet({
 
   return (
     <Sheet
-      eyebrow="Programmatic access"
       width="lg"
       title={
         <>
@@ -105,15 +104,13 @@ export function IssueMachineTokenSheet({
     >
       {eligible.length === 0 ? (
         <Notice tone="warn">
-          This account has no cluster access yet. Grant it a role first - a credential issued now
-          would authenticate and then be refused by the cluster.
+          This account has no cluster access. Grant it a role first.
         </Notice>
       ) : null}
 
       <Field
         label="What holds it"
         htmlFor="token-name"
-        hint="The system this credential is going into. It is what you will read when deciding which one to revoke."
         error={tried && name.trim() === '' ? 'Name what will hold this credential.' : undefined}
       >
         <TextInput
@@ -145,9 +142,7 @@ export function IssueMachineTokenSheet({
           cluster itself, so kubemg could not revoke what it issued. */}
       {direct ? (
         <Notice tone="warn">
-          {cluster?.name} is registered in direct mode. Programmatic access needs an agent tunnel -
-          in direct mode the credential is minted on the cluster, so kubemg cannot revoke it and the
-          cluster’s RBAC has nothing bound to it.
+          {cluster?.name} is in direct mode. Programmatic access needs an agent cluster.
         </Notice>
       ) : null}
 
@@ -164,8 +159,7 @@ export function IssueMachineTokenSheet({
         />
         {ttl === '0' ? (
           <p className="text-meta text-warn">
-            Nothing closes this credential except revoking it here or disabling the account. Review
-            it against its last-used time - that column is what replaces the clock.
+            Only revoking it or disabling the account closes this credential.
           </p>
         ) : null}
       </div>
@@ -176,7 +170,7 @@ export function IssueMachineTokenSheet({
         hint={
           grant && grant.namespaces.length > 0
             ? `This account’s grant covers ${grant.namespaces.join(', ')}.`
-            : 'The kubeconfig’s default context namespace. It is a convenience - the boundary is the account’s grant.'
+            : 'Default namespace of the kubeconfig.'
         }
       >
         <TextInput
@@ -189,18 +183,12 @@ export function IssueMachineTokenSheet({
       </Field>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {issued ? <IssuedCredential issued={issued} account={account} /> : null}
+      {issued ? <IssuedCredential issued={issued} /> : null}
     </Sheet>
   )
 }
 
-function IssuedCredential({
-  issued,
-  account,
-}: {
-  issued: IssuedMachineToken
-  account: MachineAccount
-}) {
+function IssuedCredential({ issued }: { issued: IssuedMachineToken }) {
   const [copied, setCopied] = useState<'secret' | 'kubeconfig' | null>(null)
   const [copyError, setCopyError] = useState<string | null>(null)
 
@@ -230,8 +218,7 @@ function IssuedCredential({
       {/* Said before the value, not after: what is stored is a hash, so this
           screen is the only place the secret will ever exist. */}
       <Notice tone="warn">
-        This is the only time the credential is shown. kubemg stores a hash of it - if it is lost,
-        revoke this one and issue another.
+        Shown once. If lost, revoke it and issue another.
       </Notice>
 
       {issued.warning ? <Notice tone="warn">{issued.warning}</Notice> : null}
@@ -251,11 +238,6 @@ function IssuedCredential({
             Copy
           </Button>
         </div>
-        <p className="text-meta text-muted">
-          A CI job can use this as a bearer token against{' '}
-          <span className="font-data">{issued.server}</span>, but the kubeconfig below is the form
-          kubectl and most tooling expect.
-        </p>
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -295,12 +277,6 @@ function IssuedCredential({
           ].join('\n')}
           numbered={false}
         />
-        <p className="text-meta text-muted">
-          It acts as <span className="font-data">{account.username}</span> with the{' '}
-          <span className="font-data">{issued.k8s_role}</span> role, and every call it makes is in
-          the audit trail under that name. In a pipeline, keep the file in the runner&rsquo;s own
-          secret store - kubemg cannot hand it out a second time.
-        </p>
       </div>
 
       {copyError ? <Notice tone="error">{copyError}</Notice> : null}

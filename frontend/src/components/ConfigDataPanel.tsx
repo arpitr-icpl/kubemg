@@ -91,8 +91,7 @@ export function ConfigDataView({
         ) : (
           <>
             <Notice tone="info">
-              Values are not shown. Revealing one needs the reveal-secrets capability, which a super
-              admin grants - and every reveal is recorded in the audit trail.
+              Values are hidden. Revealing needs the reveal-secrets capability.
             </Notice>
             <EntryList entries={data.entries} />
           </>
@@ -126,7 +125,7 @@ export function ConfigDataView({
           )}
           {entry.truncated ? (
             <p className="text-meta text-muted">
-              Cut at 64 KiB here; the YAML tab has the whole value.
+              Cut at 64 KiB. The YAML tab has the whole value.
             </p>
           ) : null}
         </div>

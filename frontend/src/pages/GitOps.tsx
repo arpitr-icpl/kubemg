@@ -1,9 +1,11 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { CircleAlert, GitCompareArrows, HeartPulse, Layers, RefreshCw } from 'lucide-react'
 import { errorMessage, fetchGitopsState } from '../api/client'
 import type { GitopsRecord, GitopsResource } from '../api/gitops'
+import { DOCS } from '../lib/docs'
 import { AppShell } from '../components/AppShell'
+import { ClusterUnavailable } from '../components/ClusterUnavailable'
 import { ArgoConsoleLink } from '../components/ArgoConsoleLink'
 import { ResourceDetailDrawer } from '../components/ResourceDetailDrawer'
 import type { DetailTarget } from '../components/ResourceDetailDrawer'
@@ -35,7 +37,6 @@ import {
   syncElsewhereNote,
   syncTone,
 } from '../lib/gitops'
-import { clusterPageHref } from '../lib/navigation'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { resourceItem, resourceSingular } from '../lib/resources'
 import { useClusters } from '../state/clusters-context'
@@ -80,33 +81,7 @@ export function GitOps() {
   if (!clustersLoading && !cluster) {
     return (
       <AppShell title="GitOps">
-        <div className="card">
-          <EmptyState
-            detail="visible"
-            icon={<GitCompareArrows aria-hidden="true" className="size-5" />}
-            title={
-              unreachable
-                ? `${unreachable.name} has no live connection`
-                : 'That cluster is not registered'
-            }
-          >
-            {unreachable ? (
-              <>
-                Sync state is read through the agent tunnel, so a cluster without one has nothing
-                to show.{' '}
-                <Link
-                  to={clusterPageHref(unreachable.id, 'dashboard')}
-                  className="text-accent hover:underline"
-                >
-                  Open the cluster
-                </Link>{' '}
-                to check its connection.
-              </>
-            ) : (
-              <>Pick a cluster from the fleet list to read its GitOps state.</>
-            )}
-          </EmptyState>
-        </div>
+        <ClusterUnavailable cluster={unreachable} />
       </AppShell>
     )
   }
@@ -119,6 +94,7 @@ export function GitOps() {
   return (
     <AppShell
       title="GitOps"
+      docs={DOCS.pages.gitops}
       fullWidth
       actions={
         <>
@@ -153,14 +129,7 @@ export function GitOps() {
 
         {loaded && installed.length === 0 ? (
           <div className="card">
-            <EmptyState
-              icon={<GitCompareArrows aria-hidden="true" className="size-5" />}
-              title="Neither Argo CD nor Flux is installed in this cluster"
-            >
-              This page reads the sync state Argo CD and Flux record about the objects they manage.
-              Where Argo CD runs in another cluster and deploys here, its records are on that
-              cluster’s page.
-            </EmptyState>
+            <EmptyState title="Argo CD and Flux are not installed" />
           </div>
         ) : null}
 

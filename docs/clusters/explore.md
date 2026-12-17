@@ -9,7 +9,7 @@ The tree is a **fixed** inventory (namespaces, workloads, pods, services, ingres
 - **HTTPRoutes and VirtualServices** appear only when the cluster serves them, and get a proper hostname/gateway/rules table. Every other CRD gets a generic name/kind/age table.
 - **Other CRDs are grouped by API group family.** `kafka.strimzi.io` and `core.strimzi.io` both become *strimzi.io*. A family with **two or more** kinds gets its own section; a single-kind family lands in **Other**, at the bottom.
 - Discovered sections and **Other** **start collapsed**. A section holding your current selection opens anyway.
-- The cluster's own pages come first: **Cluster** (Dashboard, Nodes, Namespaces, Events, Alerts) is open, and the reports - Capacity, Cost & waste, Security, Audit trail - sit in **Insights** below it, which **starts collapsed** and opens when one of them is the page you are on.
+- The cluster's own pages come first: **Cluster** (Dashboard, Nodes, Namespaces, Events, Alerts, Integrations) is open, and the reports - Capacity, Cost & waste, Security, Audit trail - sit in **Insights** below it, which **starts collapsed** and opens when one of them is the page you are on.
 - An administrator can hide CRDs from the sidebar: see [Managing a cluster](managing.md#curating-which-crds-the-explore-sidebar-offers). Hiding is navigation only, never access control.
 
 While discovery is still running the sidebar waits. If it finds no CRDs, it falls back to Pods.
@@ -71,13 +71,13 @@ With **one namespace** selected, every list under *Workloads* adds a row under t
 
 | Cell | What it shows | Source |
 |---|---|---|
-| **Consumption by workload** | Donut of live CPU or memory, one slice per workload. Seven are named, the rest fold into *N more*. | metrics-server. Without it: *No live sample*, with the reason. |
+| **Usage by workload** | Donut of live CPU or memory, one slice per workload. Seven are named, the rest fold into *N more*. | metrics-server. Without it: *No usage*, with the reason. |
 | **Restarts** | Total restarts, how many pods, the worst three. On the pod list, clicking narrows the table. | Pod list |
 | **Image pull** | Pods in `ImagePullBackOff`, `ErrImagePull` or `InvalidImageName`. | Pod list |
 | **Throttled** | Pods throttled in more than **25%** of CPU periods over the header's time range. | The cluster's metrics datasource. Without one, the cell says so. |
 | **At limit** | Pods whose last run was `OOMKilled`, or using **90%** or more of a container's own CPU or memory limit. | Pod list plus metrics-server. A namespace with no limits says so. |
 
-**Show usage history** opens per-pod CPU and memory curves from the metrics datasource. It starts closed and the console remembers your choice. Every pod a cell names opens in the usual drawer.
+**Usage history** opens per-pod CPU and memory curves from the metrics datasource. It starts closed and the console remembers your choice. Every pod a cell names opens in the usual drawer.
 
 ## Filters and paging
 

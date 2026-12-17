@@ -233,7 +233,7 @@ export function CapacityHeatmap({
           the line it stands for, but the line need not be read every visit. */}
       <div
         className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-meta text-muted"
-        title="Warning lines: reserved and slots 90%, memory in use 90%, CPU limits 200%, memory limits 100%. CPU in use has none - every pod still gets the CPU it requested."
+        title="Warning lines: reserved, slots and memory in use 90%, CPU limits 200%, memory limits 100%"
       >
         <span className="inline-flex items-center gap-1.5">
           <span aria-hidden="true" className="inline-flex overflow-hidden rounded-chip border border-line-soft">

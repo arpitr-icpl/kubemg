@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ExternalLink, Plug, RefreshCw, Settings2, ShieldAlert } from 'lucide-react'
+import { ExternalLink, Plug, Plus, RefreshCw, Settings2, ShieldAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import {
   checkVulnScanning,
@@ -13,11 +13,10 @@ import {
   syncHelmRepository,
 } from '../api/client'
 import type { Cluster, VulnDetection, VulnRecommendation, VulnScanning } from '../api/types'
-import { relativeAge } from '../lib/time'
 import { operatorState, reportKindLabel, vulnNextStep, vulnTileState } from '../lib/vulnScanning'
 import { HelmInstallSheet } from './HelmInstallSheet'
-import { IntegrationGroup, IntegrationTile } from './IntegrationTile'
-import { Button, DetailList, IconButton, Notice, Pill, Sheet, Spinner, Switch } from './primitives'
+import { IntegrationTile, TileState } from './IntegrationTile'
+import { Button, DetailList, IconButton, Notice, Sheet, Spinner, Switch } from './primitives'
 
 /**
  * Vulnerability alerts for one cluster — the administrator's switch.
@@ -32,7 +31,7 @@ import { Button, DetailList, IconButton, Notice, Pill, Sheet, Spinner, Switch } 
  * the sheet opens — the dashboard this sits on is opened far more often than
  * the answer changes, and each look is four reads down the tunnel.
  */
-export function VulnScanningPanel({ cluster, bare = false }: { cluster: Cluster; bare?: boolean }) {
+export function VulnScanningPanel({ cluster }: { cluster: Cluster }) {
   const [scanning, setScanning] = useState<VulnScanning | null>(null)
   const [recommendation, setRecommendation] = useState<VulnRecommendation | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -83,11 +82,7 @@ export function VulnScanningPanel({ cluster, bare = false }: { cluster: Cluster;
           </>
         ) : undefined
       }
-      state={
-        <Pill tone={state.tone} dot={scanning !== null} title={scanning?.last_message}>
-          {state.label}
-        </Pill>
-      }
+      state={scanning ? <TileState tone={state.tone} label={state.label} title={scanning.last_message} /> : undefined}
       actions={
         scanning ? (
           <>
@@ -98,31 +93,25 @@ export function VulnScanningPanel({ cluster, bare = false }: { cluster: Cluster;
               <Settings2 aria-hidden="true" className="size-3.5" />
             </IconButton>
           </>
-        ) : (
-          <Button size="sm" onClick={() => setOpen(true)} disabled={!recommendation}>
-            <Plug aria-hidden="true" className="size-3.5" />
-            Set up
-          </Button>
-        )
+        ) : undefined
+      }
+      connect={
+        <Button
+          size="sm"
+          onClick={() => setOpen(true)}
+          disabled={!recommendation}
+          aria-label="Connect Vulnerability alerts"
+        >
+          Connect
+          <Plus aria-hidden="true" className="size-3.5" />
+        </Button>
       }
     >
       {error ? (
         <Notice tone="error">{error}</Notice>
-      ) : scanning ? (
-        <>
-          <p className={scanning.last_status === 'unhealthy' ? 'text-warn' : 'text-fg'}>
-            {scanning.last_message || 'Connected, not checked yet.'}
-          </p>
-          {scanning.last_checked_at ? (
-            <p className="mt-0.5 text-faint">checked {relativeAge(scanning.last_checked_at)}</p>
-          ) : null}
-        </>
-      ) : (
-        <p className="text-muted">
-          Read what a scanner already running in this cluster found in its images. kubemg scans
-          nothing itself, and only this cluster&rsquo;s administrators see the findings.
-        </p>
-      )}
+      ) : scanning?.last_status === 'unhealthy' ? (
+        <p className="text-warn">{scanning.last_message}</p>
+      ) : null}
     </IntegrationTile>
   )
 
@@ -139,17 +128,6 @@ export function VulnScanningPanel({ cluster, bare = false }: { cluster: Cluster;
       />
     ) : null
 
-  if (bare) {
-    return (
-      <IntegrationGroup
-        title="Security"
-        description="Vulnerability alerts read from the scanner in this cluster - kubemg connects to it rather than scanning."
-      >
-        {tile}
-        {sheet}
-      </IntegrationGroup>
-    )
-  }
   return (
     <>
       {tile}
@@ -226,12 +204,7 @@ function VulnScanningSheet({
         onClose={onClose}
         footer={<Button onClick={onClose}>Close</Button>}
       >
-        <p className="text-body text-muted">
-          kubemg does not scan images. A scanner running in this cluster pulls them, matches them
-          against its vulnerability database and writes what it found as resources in the
-          cluster; kubemg reads those, as itself, through the agent. Only this cluster&rsquo;s
-          administrators see the findings.
-        </p>
+        <p className="text-body text-muted">Only this cluster&rsquo;s administrators see the findings.</p>
 
         {error ? <Notice tone="error">{error}</Notice> : null}
 
@@ -350,8 +323,7 @@ function VulnScanningSheet({
                   </div>
                 ) : null}
                 <p className="text-meta text-faint">
-                  Disconnecting leaves Trivy Operator installed - it is a Helm release in this
-                  cluster, removed from Explore if you want it gone.
+                  Disconnecting leaves Trivy Operator installed.
                 </p>
               </>
             ) : step === 'connect' ? (

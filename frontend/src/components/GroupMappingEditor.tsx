@@ -142,7 +142,6 @@ export function GroupMappingEditor({
   return (
     <>
       <Sheet
-        eyebrow="Group federation"
         title={
           <>
             What <span className="font-data text-accent">{provider.name}</span> groups are worth
@@ -164,18 +163,10 @@ export function GroupMappingEditor({
       >
         {error ? <Notice tone="error">{error}</Notice> : null}
 
-        <Notice tone="info">
-          Rules are applied on every sign-in. Access a rule stops granting is withdrawn the next time
-          the person signs in; grants given by hand on the permissions page are never touched.
-        </Notice>
-
         {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {!loading && mappings.length === 0 ? (
-          <EmptyState title="No rules yet">
-            Everyone this provider authenticates gets an account and nothing else. Add a rule to turn
-            a directory group into a local group or into cluster access.
-          </EmptyState>
+          <EmptyState title="No rules yet" />
         ) : null}
 
         {mappings.length > 0 ? (
@@ -298,7 +289,6 @@ function MappingSheet({
 
   return (
     <Sheet
-      eyebrow="Mapping rule"
       title={mapping ? 'Edit rule' : 'Add rule'}
       onClose={onClose}
       onSubmit={submit}
@@ -320,8 +310,8 @@ function MappingSheet({
         htmlFor="mapping-pattern"
         hint={
           provider.protocol === 'ldap'
-            ? 'Matched against memberOf, case insensitively. Use * for any run of characters - cn=platform-*,ou=groups,dc=example,dc=com.'
-            : 'Matched against the groups claim, case insensitively. Use * for any run of characters - platform-*.'
+            ? 'Case insensitive. * matches any run, as in cn=platform-*,ou=groups,dc=example,dc=com.'
+            : 'Case insensitive. * matches any run, as in platform-*.'
         }
       >
         <TextInput
@@ -337,7 +327,6 @@ function MappingSheet({
       <Field
         label="Local group"
         htmlFor="mapping-group"
-        hint="Members inherit whatever this group has been granted on the permissions page."
       >
         <Select
           id="mapping-group"
@@ -356,7 +345,6 @@ function MappingSheet({
       <Field
         label="Kubernetes role"
         htmlFor="mapping-role"
-        hint="Granted directly on every cluster the filter below selects - including clusters registered later, which is what a rule per cluster could never keep up with."
       >
         <Select
           id="mapping-role"
@@ -413,7 +401,7 @@ function MappingSheet({
       <Field
         label="kubemg role"
         htmlFor="mapping-system-role"
-        hint="Leave unset to keep the provider's default. Setting it here makes administrator access revocable by removing someone from the directory group."
+        hint="Unset keeps the provider's default."
       >
         <Select
           id="mapping-system-role"

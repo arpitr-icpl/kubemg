@@ -332,7 +332,16 @@ export function IconButton({
  * an `absolute` menu would be clipped by that implicit vertical scrollbar
  * instead of floating over the page.
  */
-export function RowMenu({ label, children }: { label: string; children: ReactNode }) {
+export function RowMenu({
+  label,
+  className = 'size-8 rounded-control text-muted hover:bg-raised hover:text-fg',
+  children,
+}: {
+  label: string
+  /** The trigger's size and tone, where it does not sit on a row. */
+  className?: string
+  children: ReactNode
+}) {
   const [open, setOpen] = useState(false)
   const [rect, setRect] = useState<{ top: number; right: number } | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
@@ -377,7 +386,7 @@ export function RowMenu({ label, children }: { label: string; children: ReactNod
           if (box) setRect({ top: box.bottom + 4, right: window.innerWidth - box.right })
           setOpen((current) => !current)
         }}
-        className="inline-grid size-8 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-raised hover:text-fg"
+        className={`inline-grid shrink-0 place-items-center transition-colors ${className}`}
       >
         <MoreVertical aria-hidden="true" className="size-3.5" />
         <span className="sr-only">{label}</span>
@@ -390,7 +399,7 @@ export function RowMenu({ label, children }: { label: string; children: ReactNod
               aria-label={label}
               onClick={() => setOpen(false)}
               style={{ top: rect.top, right: rect.right }}
-              className="pop-in card fixed z-40 flex w-44 flex-col gap-0.5 p-1 lift"
+              className="pop-in card fixed z-40 flex w-48 flex-col gap-0.5 p-1 lift"
             >
               {children}
             </div>,
@@ -751,14 +760,14 @@ export function SearchInput({
 /* --------------------------------------------------------------- surfaces --- */
 
 /**
- * Panel is the standard surface: a 16px title (with a quiet pill beside it
- * where the panel is one of a set), an optional 13px description, actions on
- * the right, content below.
+ * Panel is the standard surface: a title, actions on the right, content below.
+ * It has no description, on purpose: a sentence under every title is what the
+ * console was criticised for, and what has to be said goes in the body as a
+ * `Notice`.
  */
 export function Panel({
   title,
   eyebrow,
-  description,
   info,
   actions,
   children,
@@ -766,9 +775,9 @@ export function Panel({
   bodyClassName,
 }: {
   title: string
+  /** A count, or the step of a sequence. Never a second name for the panel. */
   eyebrow?: string
-  description?: string
-  /** The longer explanation, one hover or focus away beside the title. */
+  /** Only what changes what somebody types or picks, in a sentence. */
   info?: ReactNode
   actions?: ReactNode
   children?: ReactNode
@@ -780,8 +789,6 @@ export function Panel({
     <section className={`card overflow-hidden ${className ?? ''}`}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
         <div className="min-w-0">
-          {/* Where the panel is one of a set — a step, a section — the set is
-              named in a quiet pill beside the title rather than above it. */}
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="truncate text-heading text-fg">{title}</h2>
             {info ? <InfoTip tip={info} label={`About ${title}`} /> : null}
@@ -791,9 +798,6 @@ export function Panel({
               </span>
             ) : null}
           </div>
-          {description ? (
-            <p className="mt-0.5 max-w-2xl text-body text-muted">{description}</p>
-          ) : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </header>
@@ -880,7 +884,7 @@ export function StatTile({
       </span>
       <span
         className={`mt-1 min-w-0 break-words ${
-          data ? 'font-data text-figure tabular-nums' : 'text-title'
+          data ? `font-data text-figure ${typeof value === 'string' && /[a-z]/i.test(value) ? '' : 'tabular-nums'}` : 'text-title'
         } ${dim ? 'text-muted' : STAT_VALUE[tone]}`}
       >
         {value}
@@ -1057,44 +1061,25 @@ export function Notice({
   )
 }
 
-/** EmptyState says what is missing and what to do about it. */
+/**
+ * EmptyState is the one way the console says nothing is here: what is missing,
+ * in grey, and at most one button under it. `children` is for what a reader
+ * needs in order to go on (why something cannot be read, a refusal), never for
+ * what the thing would be if it were there.
+ */
 export function EmptyState({
-  icon,
   title,
   children,
   action,
-  detail = 'tip',
 }: {
-  icon?: ReactNode
   title: string
   children?: ReactNode
   action?: ReactNode
-  /**
-   * How the sentence under the title is shown. An empty state is read in a
-   * glance, so by default its explanation is one hover or focus away, beside
-   * the title, rather than a paragraph under it. `visible` keeps it on the page
-   * for the ones a reader needs in order to go on: why something cannot be read,
-   * a refusal, an instruction.
-   */
-  detail?: 'tip' | 'visible'
 }) {
   return (
-    <div className="flex flex-col items-center px-6 py-14 text-center">
-      {icon ? (
-        <span className="mb-4 grid size-12 place-items-center rounded-full border border-line-soft bg-surface text-muted shadow-deck">
-          {icon}
-        </span>
-      ) : null}
-      {children && detail === 'tip' ? (
-        <InfoTip tip={children} label={`About ${title}`}>
-          <h3 className="text-heading text-fg">{title}</h3>
-        </InfoTip>
-      ) : (
-        <h3 className="text-heading text-fg">{title}</h3>
-      )}
-      {children && detail === 'visible' ? (
-        <p className="mt-1.5 max-w-md text-body text-muted">{children}</p>
-      ) : null}
+    <div className="flex flex-col items-center px-6 py-12 text-center">
+      <p className="text-body text-muted">{title}</p>
+      {children ? <p className="mt-1 max-w-md text-meta text-muted">{children}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   )
@@ -1221,7 +1206,7 @@ export function InfoTip({
   useEffect(() => {
     if (import.meta.env.DEV && tipRef.current?.querySelector(INTERACTIVE)) {
       console.error(
-        `InfoTip "${label}" holds a link or a control. A tip is not in the tab order, so it cannot be reached there; put it on the page instead.`,
+        `InfoTip "${label}" holds a link or a control, which a tip cannot be tabbed to. Put it on the page.`,
       )
     }
   }, [label, tip])
@@ -1729,6 +1714,8 @@ function useOverlay(panel: React.RefObject<HTMLElement | null>, onClose: () => v
 export function Sheet({
   title,
   eyebrow,
+  status,
+  actions,
   onClose,
   children,
   footer,
@@ -1737,7 +1724,11 @@ export function Sheet({
   canvas = false,
 }: {
   title: ReactNode
-  eyebrow?: string
+  eyebrow?: ReactNode
+  /** The object's state, beside its name. */
+  status?: ReactNode
+  /** What can be done to the object, beside Close. */
+  actions?: ReactNode
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
@@ -1808,17 +1799,27 @@ export function Sheet({
         tabIndex={-1}
         className={`sheet-in relative my-2 mr-2 flex h-[calc(100%-1rem)] w-full flex-col overflow-hidden rounded-card border border-line bg-surface shadow-lift outline-none max-sm:m-0 max-sm:h-full max-sm:rounded-none ${SHEET_WIDTH[width]}`}
       >
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-          <div className="min-w-0">
-            <h2 id={titleId} className="truncate text-title text-fg">
-              {title}
-            </h2>
+        <header className="flex shrink-0 flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-line-soft px-5 pt-4 pb-3.5 sm:flex-nowrap">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 id={titleId} className="truncate text-title text-fg">
+                {title}
+              </h2>
+              {status}
+            </div>
             {/* What the sheet is about, said under its title rather than as a
                 micro-label above it. */}
             {eyebrow ? (
               <p className="mt-0.5 truncate text-body text-muted">{eyebrow}</p>
             ) : null}
           </div>
+          {/* On a phone the actions take a line of their own, so they never
+              squeeze the name out of the header. */}
+          {actions ? (
+            <div className="order-last flex w-full items-center gap-2 sm:order-none sm:w-auto sm:shrink-0">
+              {actions}
+            </div>
+          ) : null}
           <IconButton label="Close" onClick={onClose} type="button" className="rounded-full">
             <X aria-hidden="true" className="size-4" />
           </IconButton>
@@ -2172,7 +2173,6 @@ export function ArcGauge({
   value,
   percent,
   capacity,
-  free,
   className,
 }: {
   label: string
@@ -2182,8 +2182,6 @@ export function ArcGauge({
   percent?: number
   /** The denominator, already formatted. Omitted when there is none. */
   capacity?: string
-  /** What is left, already formatted — the figure the next decision is made on. */
-  free?: string
   className?: string
 }) {
   const bounded = percent !== undefined && capacity !== undefined
@@ -2252,11 +2250,6 @@ export function ArcGauge({
         <span className="font-data font-semibold text-fg tabular-nums">{value}</span>
         <span className="font-data tabular-nums">{bounded ? `/ ${capacity}` : 'no limit'}</span>
       </p>
-      {free ? (
-        <p className="mt-0.5 text-meta text-muted">
-          <span className="font-data tabular-nums">{free}</span> free
-        </p>
-      ) : null}
     </div>
   )
 }

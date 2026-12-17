@@ -68,7 +68,7 @@ export function HelmRepositoriesPanel() {
     const confirmed = await confirm({
       eyebrow: 'Chart repository',
       title: `Remove “${repository.name}”?`,
-      body: 'Its cached chart list goes with it, so nothing from this repository can be installed until it is added again. Releases already installed from it keep working.',
+      body: 'Its charts can no longer be installed. Installed releases keep working.',
       confirmLabel: 'Remove',
     })
     if (!confirmed) return
@@ -91,7 +91,6 @@ export function HelmRepositoriesPanel() {
     <>
       <Panel
         title="Chart repositories"
-        description="Where an install or a chart upgrade may pull a chart from. Reading the catalogue is open to anyone signed in; adding a repository is an outbound-egress decision, so only an admin may."
         bodyClassName="flex flex-col"
         actions={
           <Button size="sm" onClick={() => setEditing('new')}>
@@ -110,7 +109,7 @@ export function HelmRepositoriesPanel() {
 
         {!loading && repositories.length === 0 ? (
           <p className="px-4 py-6 text-body text-muted">
-            No repositories configured. Add one and its charts become installable from Explore.
+            No repositories configured.
           </p>
         ) : null}
 
@@ -260,7 +259,6 @@ function RepositorySheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Helm"
       title={repository ? `Edit ${repository.name}` : 'New chart repository'}
       onClose={onClose}
       footer={
@@ -299,7 +297,6 @@ function RepositorySheet({
         <Field
           label="URL"
           htmlFor="helm_repo_url"
-          hint="The repository's index, read by the bastion on a schedule and on every Sync."
         >
           <TextInput
             id="helm_repo_url"
@@ -331,8 +328,8 @@ function RepositorySheet({
           htmlFor="helm_repo_credential"
           hint={
             repository?.has_credential
-              ? 'A credential is stored. Leave this empty to keep it - it is never read back out.'
-              : 'Stored and never returned by the API.'
+              ? 'Stored. Empty keeps it.'
+              : 'Never read back.'
           }
         >
           <TextInput

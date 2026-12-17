@@ -61,18 +61,11 @@ export function NetworkPolicyCoveragePanel({
     return null
   }
 
-  const pods = `${coverage.pod_count} ${coverage.pod_count === 1 ? 'pod' : 'pods'} running`
-  const policies =
-    coverage.policy_count === 0
-      ? `No NetworkPolicy in ${coverage.namespace}`
-      : `${coverage.policy_count} ${coverage.policy_count === 1 ? 'NetworkPolicy' : 'NetworkPolicies'} in ${coverage.namespace}`
-
   return (
-    <Panel
-      title="Network policy coverage"
-      eyebrow="Declared"
-      description={`${policies}, ${pods}. Which of them a policy selects, in each direction.`}
-    >
+    <Panel title="Network policy coverage">
+      {coverage.policy_count === 0 ? (
+        <p className="px-5 pt-4 text-body text-muted">No NetworkPolicy</p>
+      ) : null}
       <div className="grid gap-4 p-5 md:grid-cols-2">
         <CoverageReading
           icon={ArrowDownToLine}

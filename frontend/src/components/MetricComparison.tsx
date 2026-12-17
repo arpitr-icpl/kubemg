@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Minus, RefreshCw, TrendingUp } from 'lucide-react'
+import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw } from 'lucide-react'
 import { compareMetrics, queryError, unconfigured } from '../api/client'
 import type { Cluster, CompareResult, CompareRow, MetricKind, MetricUnit } from '../api/types'
-import { queryRangeLabel } from '../lib/timerange'
 import { formatMetric } from '../lib/units'
 import { useTimeRange } from '../state/timerange-context'
 import { Button, EmptyState, Notice, Row, Segmented, Table, Td, Th } from './primitives'
@@ -85,19 +84,16 @@ export function MetricComparison({
     return (
       <div className="card p-4">
         <EmptyState
-          icon={<TrendingUp aria-hidden="true" className="size-5" />}
-          title="No metrics datasource"
+          title="Not connected"
           action={
             onConfigure ? (
               <Button type="button" onClick={onConfigure}>
-                Configure a datasource
+                Connect
+                <Plus aria-hidden="true" className="size-4" />
               </Button>
             ) : undefined
           }
-        >
-          Ranking a window against the one before it needs a metrics backend to read
-          history from. The live meters are all kubemg can show without one.
-        </EmptyState>
+        />
       </div>
     )
   }
@@ -112,9 +108,6 @@ export function MetricComparison({
           <h3 className="text-heading text-fg">
             Top {result?.topk ?? 5} by {readingName(kinds.find((entry) => entry.kind === kind)?.label ?? '')}
           </h3>
-          <p className="mt-0.5 text-body text-muted">
-            {queryRangeLabel(range)}, against the window before it
-          </p>
         </div>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -142,8 +135,7 @@ export function MetricComparison({
           {/* Without this the rows would all read as new, which looks like an
               incident rather than a missing second query. */}
           <Notice tone="warn">
-            This window is ranked, but the one before it could not be read, so there is
-            nothing to compare against: {result.compare_unavailable}
+            The window before could not be read: {result.compare_unavailable}
           </Notice>
         </div>
       ) : null}
@@ -212,11 +204,11 @@ export function MetricComparison({
       {!loading && rows.length === 0 && !error ? (
         <div className="px-4 py-8">
           <p className="text-center text-body text-muted">
-            Nothing reported this reading in the window.
+            No data in this window
           </p>
           <details className="mt-3">
             <summary className="cursor-pointer text-center text-meta text-faint">
-              What kubemg asked for
+              Query
             </summary>
             {/* An empty table is nearly always a backend that labels its series
                 differently, or an exporter that is not installed — neither of

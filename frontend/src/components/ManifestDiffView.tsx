@@ -98,8 +98,7 @@ export function ManifestDiffView({
       </div>
       {diff.truncated ? (
         <Notice tone="warn">
-          This object differs in more places than fit here - the list above is a prefix of the real
-          diff, not a sample of it.
+          More differences than fit here. This list is partial.
         </Notice>
       ) : null}
     </div>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, Clock, History, Inbox, Plus, ShieldOff, Timer, X } from 'lucide-react'
+import { Check, History, Inbox, Plus, ShieldOff, Timer, X } from 'lucide-react'
 import {
   approveJitRequest,
   errorMessage,
@@ -196,19 +196,12 @@ export function JitApprovalsPanel({
         // list otherwise means either "nothing is happening" or "you cannot see
         // it", and those call for different actions.
         <Notice tone="info">
-          You are seeing your own access requests. Approving is administrative - ask an
-          administrator, or the channel your fleet routes approvals to.
+          You see your own requests. Ask an administrator to approve.
         </Notice>
       ) : null}
 
       <Panel
-        eyebrow="Waiting"
         title={waiting.length === 1 ? '1 request waiting' : `${waiting.length} requests waiting`}
-        description={
-          canApprove
-            ? 'Somebody is blocked on each of these. Read the reason, then decide - you cannot approve your own request, whatever your role.'
-            : 'Requests you have submitted that nobody has decided yet.'
-        }
         actions={
           <Button variant="primary" onClick={() => setRequesting(true)}>
             <Plus aria-hidden="true" className="size-4" />
@@ -219,7 +212,6 @@ export function JitApprovalsPanel({
         {loading && !list ? <p className="px-4 py-6 text-body text-muted">Loading…</p> : null}
         {!loading && waiting.length === 0 ? (
           <EmptyState
-            icon={<Inbox aria-hidden="true" className="size-4" />}
             title="Nothing waiting"
             action={
               <Button onClick={() => setRequesting(true)}>
@@ -227,9 +219,7 @@ export function JitApprovalsPanel({
                 Request access
               </Button>
             }
-          >
-            Elevated access is asked for here and ends by itself. Nothing is pending right now.
-          </EmptyState>
+          />
         ) : null}
 
         {waiting.length > 0 ? (
@@ -303,7 +293,7 @@ export function JitApprovalsPanel({
 
                 {canApprove && request.requester_id === user?.id ? (
                   <p className="text-meta text-muted">
-                    This is your own request - an approval needs somebody else.
+                    Somebody else has to approve your own request.
                   </p>
                 ) : null}
               </li>
@@ -313,18 +303,12 @@ export function JitApprovalsPanel({
       </Panel>
 
       <Panel
-        eyebrow="Live now"
         title="Elevations in force"
-        description="Access somebody is holding beyond their standing grant, and how much of the window is left. Each ends by itself; handing one back early is one click."
       >
         {live.length === 0 ? (
           <EmptyState
-            icon={<Clock aria-hidden="true" className="size-4" />}
             title="No elevated access in force"
-          >
-            When a request is approved it appears here with its countdown, and disappears when the
-            window ends.
-          </EmptyState>
+          />
         ) : (
           <Table>
             <thead>
@@ -394,9 +378,7 @@ export function JitApprovalsPanel({
       </Panel>
 
       <Panel
-        eyebrow="History"
         title="Decided requests"
-        description="Kept for as long as the audit trail is. The trail itself carries who decided what, and when."
       >
         {history.length === 0 ? (
           <EmptyState title="Nothing decided yet" />
@@ -449,8 +431,7 @@ export function JitApprovalsPanel({
           view, and the row is above. */}
       {focusRequest && !requests.some((request) => request.id === focusRequest) ? (
         <Notice tone="warn">
-          The request this link names is not in your list any more - it may have been decided, or it
-          may belong to somebody else.
+          That request is no longer in your list.
         </Notice>
       ) : null}
     </div>

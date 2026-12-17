@@ -1,10 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ExternalLink, LineChart, RefreshCw } from 'lucide-react'
+import { ExternalLink, Plus, RefreshCw, Table2 } from 'lucide-react'
 import type { Cluster, MetricKind, MetricResult, MetricSeries } from '../api/types'
 import { formatCPU, formatMemory } from '../lib/units'
 import { PLOT_FULL, useMetricsQuery } from '../lib/metrics'
 import type { PlotGeometry } from '../lib/metrics'
-import { queryRangeLabel } from '../lib/timerange'
 import { formatClock, formatInstant } from '../lib/time'
 import { Button, EmptyState, Notice } from './primitives'
 
@@ -82,7 +81,7 @@ export function MetricsChart({
   onConfigure?: () => void
   suppressMissing?: boolean
 }) {
-  const { result, loading, error, missing, explore, range, reload: load } = useMetricsQuery({
+  const { result, loading, error, missing, explore, reload: load } = useMetricsQuery({
     cluster,
     metric,
     namespace,
@@ -95,19 +94,16 @@ export function MetricsChart({
     return (
       <div className="card p-4">
         <EmptyState
-          icon={<LineChart aria-hidden="true" className="size-5" />}
-          title="No metrics datasource"
+          title="Not connected"
           action={
             onConfigure ? (
               <Button type="button" onClick={onConfigure}>
-                Configure a datasource
+                Connect
+                <Plus aria-hidden="true" className="size-4" />
               </Button>
             ) : undefined
           }
-        >
-          This cluster has no metrics backend registered, so there is no history to
-          read - the live meters are all kubemg can show.
-        </EmptyState>
+        />
       </div>
     )
   }
@@ -117,18 +113,12 @@ export function MetricsChart({
 
   return (
     <div className="card flex min-w-0 flex-col gap-3 px-5 pt-4 pb-4">
-      <div className="flex flex-wrap items-start gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0">
           <h3 className="text-heading text-fg">{title}</h3>
-          {result?.description ? (
-            <p className="mt-0.5 text-body text-muted">{result.description}</p>
-          ) : null}
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <span className="rounded-full border border-line px-2.5 py-0.5 text-meta text-muted">
-            {queryRangeLabel(range)}
-          </span>
           {/* Where the question outgrows the catalogue. It carries this query
               and this window, so the next question starts where this one
               stopped rather than on Grafana's front page. */}
@@ -144,12 +134,27 @@ export function MetricsChart({
               Grafana
             </a>
           ) : null}
+          {/* The table is how every value stays reachable without a pointer,
+              which is what lets the light deck's lower-contrast slots be legal. */}
+          {result && !empty ? (
+            <Button
+              type="button"
+              size="sm"
+              aria-pressed={showTable}
+              onClick={() => setShowTable((open) => !open)}
+              className={`size-8 rounded-full px-0! ${showTable ? 'text-accent' : ''}`}
+              title={showTable ? 'Hide the numbers' : 'Show the numbers'}
+            >
+              <Table2 aria-hidden="true" className="size-3.5" />
+              <span className="sr-only">{showTable ? 'Hide the numbers' : 'Show the numbers'}</span>
+            </Button>
+          ) : null}
           <Button
             type="button"
             size="sm"
             onClick={() => void load()}
             disabled={loading}
-            className="size-8 rounded-full px-0"
+            className="size-8 rounded-full px-0!"
             title="Refresh"
           >
             <RefreshCw aria-hidden="true" className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -171,41 +176,28 @@ export function MetricsChart({
 
           {result.truncated ? (
             <p className="text-meta text-warn">
-              Only the first {MAX_SERIES} series are drawn - this query matched more than a
-              chart can show.
+              Only the first {MAX_SERIES} series are drawn. This list is partial.
             </p>
           ) : null}
 
-          {/* The table is how every value stays reachable without a pointer,
-              which is what lets the light deck's lower-contrast slots be legal. */}
-          <div>
-            <button
-              type="button"
-              aria-expanded={showTable}
-              onClick={() => setShowTable((open) => !open)}
-              className="text-meta font-medium text-muted underline-offset-2 transition-colors duration-300 hover:text-accent hover:underline"
-            >
-              {showTable ? 'Hide the numbers' : 'Show the numbers'}
-            </button>
-            {showTable ? <SeriesTable result={result} /> : null}
-          </div>
+          {showTable ? <SeriesTable result={result} /> : null}
         </>
       ) : null}
 
       {loading && !result ? (
-        <p className="py-8 text-center text-body text-muted">Reading the series…</p>
+        <p className="py-8 text-center text-body text-muted">Loading…</p>
       ) : null}
 
       {empty ? (
         <div className="py-6">
           <p className="text-center text-body text-muted">
-            The datasource answered, but has nothing for this window.
+            Nothing in this window.
           </p>
           {/* An empty chart is nearly always a backend that labels its series
               differently, and there is no way to see that without the query. */}
           <details className="mt-3">
             <summary className="cursor-pointer text-center text-meta text-faint">
-              What kubemg asked for
+              Query
             </summary>
             <pre
               translate="no"

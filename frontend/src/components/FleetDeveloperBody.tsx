@@ -44,7 +44,7 @@ import { ChevronRight, KeyRound } from 'lucide-react'
 import type { Cluster, Environment, JitRequest } from '../api/types'
 import { FleetStrip } from './FleetStrip'
 import { LinkStatus } from './LinkStatus'
-import { Button, EnvironmentTag } from './primitives'
+import { Button } from './primitives'
 import { developerFigures } from '../lib/fleetStrip'
 import type { StripCounts } from '../lib/fleetStrip'
 import { clusterHref, hasTunnel } from '../lib/navigation'
@@ -83,12 +83,12 @@ function namespaceReading(cluster: Cluster): string {
  */
 function statusReading(cluster: Cluster): string {
   if (cluster.status === 'unhealthy') {
-    return cluster.status_message ?? 'unreachable right now'
+    return cluster.status_message ?? 'Unreachable'
   }
   if (cluster.connection_mode === 'agent' && !cluster.agent_connected_at) {
-    return 'not dialled in yet'
+    return 'Never connected'
   }
-  return cluster.kubernetes_version ?? 'version not read'
+  return cluster.kubernetes_version ?? '-'
 }
 
 /* --------------------------------------------------------------- elevation --- */
@@ -129,7 +129,6 @@ function RecentCluster({ cluster }: { cluster: Cluster }) {
       to={clusterHref(cluster)}
       className="group flex flex-col gap-1.5 rounded-card border border-line bg-surface p-3.5 transition-[border-color,box-shadow] hover:border-accent-line hover:lift"
     >
-      <span className="label">Last opened</span>
       <span className="flex min-w-0 items-center gap-2">
         <LinkStatus state={linkState(cluster)} variant="glyph" />
         <span className="truncate font-data text-body font-semibold text-fg group-hover:text-accent">
@@ -233,22 +232,13 @@ export function FleetDeveloperBody({
       .slice(0, RECENT_SHOWN)
   }, [recentIds, clusters])
 
-  const reachable = clusters.filter((cluster) => cluster.status === 'healthy').length
-  const environments = BANDS.filter(({ environment }) =>
-    clusters.some((cluster) => cluster.environment === environment),
-  ).length
-
   return (
     <>
-      <section className="slab flex flex-wrap items-end gap-4 rounded-card px-5 py-6 sm:px-7">
+      <section className="slab flex flex-wrap items-center gap-4 rounded-card px-5 py-6 sm:px-7">
         <div>
           <h2 className="text-display text-slab-text">
             {clusters.length} {clusters.length === 1 ? 'cluster' : 'clusters'} you can open
           </h2>
-          <p className="mt-1.5 text-body text-slab-muted">
-            Across {environments} {environments === 1 ? 'environment' : 'environments'} ·{' '}
-            {reachable} reachable right now
-          </p>
         </div>
         <div className="ml-auto">
           <Button variant="primary" onClick={onRequestAccess} className="h-10 rounded-full px-4">
@@ -264,11 +254,11 @@ export function FleetDeveloperBody({
 
       {/* Recency is only a shortcut once there is something to shortcut past. */}
       {recents.length > 0 && clusters.length > 1 ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <section aria-label="Last opened" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {recents.map((cluster) => (
             <RecentCluster key={cluster.id} cluster={cluster} />
           ))}
-        </div>
+        </section>
       ) : null}
 
       {BANDS.map(({ environment, title }) => {
@@ -279,7 +269,6 @@ export function FleetDeveloperBody({
           <section key={environment} className="flex flex-col">
             <div className="flex items-center gap-2.5 px-0.5 pb-1.5">
               <h3 className="label text-fg">{title}</h3>
-              <EnvironmentTag environment={environment} />
               <span className="h-px flex-1 bg-line" />
               <span className="text-meta text-faint">
                 {band.length} {band.length === 1 ? 'cluster' : 'clusters'}

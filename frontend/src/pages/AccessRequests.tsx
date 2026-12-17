@@ -28,7 +28,6 @@ export function AccessRequests() {
   return (
     <AppShell
       title="Access requests"
-      description="Time-bound access, approved by someone else."
       docs={DOCS.pages.accessRequests}
     >
       <JitApprovalsPanel clusters={clusters} focusRequest={params.get('request')} />

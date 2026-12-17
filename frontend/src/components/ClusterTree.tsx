@@ -10,6 +10,7 @@ import {
   KeyRound,
   Network,
   Package,
+  Plug,
   Puzzle,
   Recycle,
   GitCompareArrows,
@@ -26,11 +27,9 @@ import {
   Waypoints,
 } from 'lucide-react'
 import { Link, NavLink, useLocation, useSearchParams } from 'react-router'
-import { fetchResourceCounts } from '../api/client'
-import type { Cluster, ResourceCount } from '../api/types'
+import type { Cluster } from '../api/types'
 import type { ClusterPage } from '../lib/navigation'
 import {
-  NAMESPACE_PARAM,
   clusterPageHref,
   currentClusterSlot,
   hasTunnel,
@@ -39,8 +38,6 @@ import {
 } from '../lib/navigation'
 import { useFavorites } from '../lib/favorites'
 import { useVulnCounts } from '../lib/useVulnCounts'
-import { vulnNavCount } from '../lib/vulnFindings'
-import { queryKey, useCachedQuery } from '../lib/query'
 import type {
   CategoryId,
   OperatorCategoryId,
@@ -48,7 +45,7 @@ import type {
   ResourceItem,
   ResourceKey,
 } from '../lib/resources'
-import { ALL_NAMESPACES, isOperatorCategory, matchesResource } from '../lib/resources'
+import { isOperatorCategory, matchesResource } from '../lib/resources'
 
 /**
  * ClusterTree is the console's second level of navigation: everything in the
@@ -121,6 +118,7 @@ const PAGE_ROWS: readonly PageEntry[] = [
   { page: 'dashboard', label: 'Dashboard', icon: Gauge },
   { page: 'events', label: 'Events', icon: Siren },
   { page: 'alerts', label: 'Alerts', icon: BellRing },
+  { page: 'integrations', label: 'Integrations', icon: Plug },
   // The shell is deliberately absent: it is not a page somebody browses to, it
   // is what they reach for mid-question from whatever page raised the question.
   // It lives as one icon in the header instead — see AppShell.
@@ -230,61 +228,6 @@ function buildGroups(
   ]
 }
 
-/*
- * The numbers beside the rows.
- *
- * A count is read at limit=1 on the server, so what it costs does not grow with
- * the cluster — but it is still a real impersonated LIST per kind, landing in the
- * audit trail and served from etcd rather than the API server's watch cache. Two
- * rules follow, and they are the whole reason this is not simply another live
- * read:
- *
- *   - **Only what is open.** A collapsed section asks for nothing. Discovered
- *     operator sections and the RBAC and CRD groups start collapsed, so a cluster
- *     with forty CRDs costs the same as one with none until somebody opens them.
- *   - **Never on a tick.** These do not go through the live machinery. A number
- *     beside a nav row is not what anybody has this console open to watch, and
- *     re-reading thirty kinds every fifteen seconds for as long as a tab is open
- *     is the load pattern the whole counting approach exists to avoid. They are
- *     read when the question changes — the cluster, the namespace, which sections
- *     are open — and otherwise left alone.
- *
- * A failed batch is silence, not an error: the tree's job is navigation, and a
- * column of numbers must never become the thing that reports a problem.
- */
-
-/**
- * The keys worth asking about. A Helm release is a labelled Secret rather than a
- * kind the API server counts, so it is left out rather than asked for and
- * refused — the row simply carries no number.
- */
-function countableKeys(groups: Group[], open: (group: Group) => boolean): string[] {
-  // A set, because a pinned row is the same kind as the row it was pinned from:
-  // asking for it twice would spend a second count on an answer already in the
-  // batch, and both rows read the same entry back.
-  const keys = new Set<string>()
-  for (const group of groups) {
-    if (!open(group)) continue
-    for (const row of group.rows) {
-      if (row.kind !== 'resource') continue
-      if (row.item.key === 'helmreleases') continue
-      keys.add(row.item.key)
-    }
-  }
-  return [...keys]
-}
-
-/**
- * What a count reads as on a row. A kind the caller may not list, one the
- * cluster does not serve, or a total the cluster would not report all come back
- * without a number, and all three draw as nothing: a nav column has no room to
- * explain itself, and a guess in place of a blank would be worse than either.
- */
-function countLabel(entry: ResourceCount | undefined): string | null {
-  if (!entry?.available || entry.count === undefined) return null
-  return entry.count.toLocaleString()
-}
-
 /**
  * Whether a section holds what is on screen. A section that starts closed opens
  * for it: the current row folded out of sight would leave nothing in the column
@@ -344,7 +287,6 @@ export function ClusterTree({
   // see findings and the cluster's alerts are on: an entry in the counts.
   const vulnCounts = useVulnCounts(useMemo(() => [cluster], [cluster])).get(cluster.id)
   const showVulns = vulnCounts !== undefined
-  const vulnCount = vulnNavCount(vulnCounts)
 
   const groups = useMemo(
     () => buildGroups(categories, favorites, showVulns),
@@ -379,40 +321,6 @@ export function ClusterTree({
     [collapsed, needle, selected, page],
   )
 
-  // The namespace travels in the address, and with none named the tree is asking
-  // about the whole cluster rather than about nothing.
-  const namespace = searchParams.get(NAMESPACE_PARAM) || ALL_NAMESPACES
-
-  /*
-   * Which counts to ask for is decided from the sections' own state and
-   * deliberately *not* from the filter, even though a filter opens every section
-   * on screen. Two reasons, and the first is the important one: the filter
-   * changes on every keystroke, so counting what it reveals would put a batch of
-   * reads against the cluster behind each letter typed. The second is that a
-   * filter is a way of finding a row, not of asking how many of everything there
-   * are — the numbers already on screen stay, and a section opened only by a
-   * search shows its rows without them.
-   */
-  const keys = useMemo(
-    () =>
-      countableKeys(groups, (group) => {
-        const holds = holdsSelection(group, selected, page)
-        return !(collapsed[group.id] ?? (group.collapsed && !holds))
-      }),
-    [groups, collapsed, selected, page],
-  )
-
-  const counts = useCachedQuery<Record<string, ResourceCount>>(
-    // Without a tunnel there is nothing to count; a null key is what keeps the
-    // read from being made at all rather than made and refused.
-    live && keys.length > 0
-      ? queryKey('counts', cluster.id, namespace, [...keys].sort().join(','))
-      : null,
-    () => fetchResourceCounts(cluster.id, keys, namespace),
-    // Deliberately not live — see the note above countableKeys.
-  )
-  const countOf = counts.data ?? {}
-
   return (
     <div className="flex min-h-0 flex-col">
       <div className="relative mb-2">
@@ -441,8 +349,8 @@ export function ClusterTree({
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
           <span>
             {cluster.connection_mode === 'agent'
-              ? 'No agent tunnel right now, so live lists cannot be read. The dashboard and the audit trail still work.'
-              : 'This cluster is registered in direct mode, which has no agent tunnel for live reads.'}
+              ? 'The agent is not connected. Live lists are unavailable.'
+              : 'Direct mode: live lists are unavailable.'}
           </span>
         </p>
       )}
@@ -486,13 +394,6 @@ export function ClusterTree({
                         search={search}
                         selected={selected}
                         live={rowIsLive(row, live)}
-                        count={
-                          row.kind === 'resource'
-                            ? countLabel(countOf[row.item.key])
-                            : row.page === 'vulnerabilities' && vulnCount !== null
-                              ? String(vulnCount)
-                              : null
-                        }
                         pinned={row.kind === 'resource' && favorites.has(row.item.key)}
                         onPin={toggle}
                       />
@@ -518,7 +419,6 @@ function TreeRow({
   search,
   selected,
   live,
-  count,
   pinned,
   onPin,
 }: {
@@ -527,8 +427,6 @@ function TreeRow({
   search: string
   selected: ResourceKey | null
   live: boolean
-  /** How many the cluster holds, or null where that is not known. */
-  count: string | null
   /** Whether this kind is in the operator's favourites. */
   pinned: boolean
   onPin: (key: ResourceKey) => void
@@ -556,9 +454,6 @@ function TreeRow({
         className={({ isActive }) => rowClass(isActive)}
       >
         <span className="min-w-0 flex-1 truncate">{row.label}</span>
-        {count === null ? null : (
-          <span className="shrink-0 font-data text-meta text-rail-muted tabular-nums">{count}</span>
-        )}
       </NavLink>
     )
   }
@@ -576,21 +471,6 @@ function TreeRow({
         className={`${rowClass(active)} min-w-0 flex-1`}
       >
         <span className="min-w-0 flex-1 truncate">{row.label}</span>
-        {/* The count reads before the scope word: it is the thing the eye is
-            scanning the column for, and it is data, so it is set as data like every
-            other number in the console. A row with no count draws nothing — the
-            space simply stays empty rather than holding a placeholder that
-            would read as a zero. */}
-        {count === null ? null : (
-          <span className="shrink-0 font-data text-meta text-rail-muted tabular-nums">
-            {count}
-          </span>
-        )}
-        {/* Cluster-scoped lists ignore the namespace picker; saying so here is
-            why it disappears. */}
-        {row.item.scope === 'cluster' ? (
-          <span className="shrink-0 font-data text-meta text-rail-faint">cluster</span>
-        ) : null}
       </Link>
       <PinButton item={row.item} pinned={pinned} onPin={onPin} />
     </div>
@@ -600,8 +480,7 @@ function TreeRow({
 /**
  * The star. A pinned row wears one at all times — it is why the row is at the
  * top — while an unpinned one only shows it under the pointer or the keyboard,
- * because a permanent column of empty stars beside every kind would compete
- * with the counts for the one thing this column is scanned for.
+ * because a permanent column of empty stars beside every kind is noise.
  */
 function PinButton({
   item,

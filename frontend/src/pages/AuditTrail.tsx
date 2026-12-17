@@ -9,7 +9,6 @@ import {
   PlayCircle,
   Radio,
   RefreshCw,
-  ScrollText,
   ShieldX,
   SquareTerminal,
 } from 'lucide-react'
@@ -316,7 +315,6 @@ export function AuditTrail() {
   return (
     <AppShell
       title="Audit trail"
-      description="Every call through kubemg, allowed or refused."
       docs={DOCS.pages.audit}
       timeRange
       actions={
@@ -639,7 +637,6 @@ export function AuditTrail() {
 
           {!loading && events.length === 0 ? (
             <EmptyState
-              icon={<ScrollText aria-hidden="true" className="size-5" />}
               title="No activity yet"
             >
               Proxied kubectl traffic against agent-based clusters lands here, refusals included.
@@ -673,11 +670,6 @@ export function AuditTrail() {
           ) : null}
         </div>
 
-        <p className="text-meta text-muted">
-          A session - exec, attach, watch or a followed log - is recorded twice: once when it opens
-          and once when it ends, with how long it ran and how much passed through it. An exec or an
-          attach is also recorded in full, and plays back from the row it is on.
-        </p>
       </div>
 
       {/* The record, opened. It carries no fetch of its own — every field is

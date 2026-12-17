@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Bot, Check, KeyRound, Network, Plus, PowerOff, Trash2 } from 'lucide-react'
+import { Bot, KeyRound, Network, Plus, PowerOff, Trash2 } from 'lucide-react'
 import {
   assignPermission,
   createMachineAccount,
@@ -25,7 +25,6 @@ import {
   IconButton,
   Notice,
   OBJECT_NAME,
-  Panel,
   Row,
   SearchInput,
   Select,
@@ -154,7 +153,6 @@ export function MachineAccounts() {
   return (
     <AppShell
       title="Machine accounts"
-      description="Automation that acts under its own name."
       docs={DOCS.pages.machineAccounts}
       actions={
         <Button variant="primary" onClick={() => setCreateOpen(true)}>
@@ -188,8 +186,6 @@ export function MachineAccounts() {
             tone={accounts.some((entry) => !entry.is_active) ? 'warn' : 'neutral'}
           />
         </div>
-
-        <SetupPath accounts={accounts} />
 
         <div className="card min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
@@ -326,9 +322,7 @@ export function MachineAccounts() {
           {!loading && visible.length === 0 ? (
             <p className="flex flex-col items-center gap-2 border-t border-line-soft px-4 py-10 text-center text-body text-muted">
               <Bot aria-hidden="true" className="size-5 text-faint" />
-              {accounts.length === 0
-                ? 'No machine accounts yet. Add one for the pipeline that needs a kubeconfig - you grant it a cluster next, and issue its credential after that.'
-                : 'Nothing matches that filter.'}
+              {accounts.length === 0 ? 'No machine accounts' : 'Nothing matches that filter'}
             </p>
           ) : null}
         </div>
@@ -376,68 +370,6 @@ export function MachineAccounts() {
   )
 }
 
-/**
- * SetupPath is the order the three surfaces on this page have to be used in.
- *
- * Every piece was already here — a create button, a grant form inside the
- * account sheet, an issue button on the row — and none of them said that a
- * credential is refused until the grant exists, or that the grant lives one
- * click inside the account's own name. The steps are drawn from the fleet
- * rather than from a counter, so the strip reads as where this installation
- * actually is rather than as a tutorial that never finishes.
- */
-export function SetupPath({ accounts }: { accounts: MachineAccount[] }) {
-  const steps = [
-    {
-      label: 'Add the account',
-      body: 'The name the cluster sees as the caller. It never signs in and holds no password.',
-      done: accounts.length > 0,
-    },
-    {
-      label: 'Grant it a cluster',
-      body: 'Open its name, then pick a cluster, a role and the namespaces. Until this exists a credential would authenticate and then be refused.',
-      done: accounts.some((account) => account.access.length > 0),
-    },
-    {
-      label: 'Issue a credential',
-      body: 'The key button on the row. It hands back a kubeconfig once - paste it into whatever holds it, and revoke it here when that changes.',
-      done: accounts.some((account) => account.active_tokens > 0),
-    },
-  ]
-
-  return (
-    <Panel title="What a machine account needs, in order" eyebrow="Path">
-      <ol className="grid gap-3 p-5 md:grid-cols-3">
-        {steps.map((step, index) => (
-          <li
-            key={step.label}
-            className={`flex min-w-0 gap-3 rounded-card border p-4 ${
-              step.done ? 'border-accent-line bg-surface' : 'border-line-soft bg-raised/40'
-            }`}
-          >
-            {/* A step taken trades its number for a check: the strip reads as
-                where this installation is, not as a tutorial that never ends. */}
-            <span
-              aria-hidden="true"
-              className={`grid size-8 shrink-0 place-items-center rounded-full text-body font-semibold ${
-                step.done
-                  ? 'bg-accent-fill text-on-accent'
-                  : 'border border-line bg-surface font-data text-muted'
-              }`}
-            >
-              {step.done ? <Check className="size-4" /> : index + 1}
-            </span>
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-body font-semibold text-fg">{step.label}</span>
-              <span className="text-body text-muted">{step.body}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </Panel>
-  )
-}
-
 function CreateMachineAccountSheet({
   onClose,
   onCreated,
@@ -466,7 +398,6 @@ function CreateMachineAccountSheet({
 
   return (
     <Sheet
-      eyebrow="Programmatic access"
       title="Add a machine account"
       onClose={onClose}
       onSubmit={submit}
@@ -484,7 +415,7 @@ function CreateMachineAccountSheet({
       <Field
         label="Name"
         htmlFor="machine-username"
-        hint="This is the name the cluster sees as the caller, so keep it recognisable in a RoleBinding and in the audit trail: lowercase letters, digits, dots, dashes and underscores."
+        hint="Lowercase letters, digits, dots, dashes and underscores."
       >
         <TextInput
           id="machine-username"
@@ -498,7 +429,7 @@ function CreateMachineAccountSheet({
       <Field
         label="Owner"
         htmlFor="machine-email"
-        hint="Who to ask about a credential nobody recognises. Optional, and the one thing that makes an abandoned token actionable rather than merely visible."
+        hint="Optional. Who to ask about its credentials."
       >
         <TextInput
           id="machine-email"
@@ -510,9 +441,7 @@ function CreateMachineAccountSheet({
       </Field>
 
       <Notice tone="info">
-        A machine account never signs in and holds no password. It can never be an administrator:
-        what it may do is decided entirely by the cluster grant you give it next. Creating it opens
-        that grant, and the credential comes after it.
+        Next you grant it a cluster, then issue its credential.
       </Notice>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
@@ -632,7 +561,6 @@ function MachineAccountSheet({
 
   return (
     <Sheet
-      eyebrow="Machine account"
       width="lg"
       title={<span className="font-data text-accent">{account.username}</span>}
       onClose={onClose}
@@ -653,8 +581,7 @@ function MachineAccountSheet({
         <h3 className="label">Cluster access</h3>
         {account.access.length === 0 ? (
           <p className="text-body text-muted">
-            No access yet. A credential issued before a grant exists authenticates and is then
-            refused by the cluster, so kubemg will not issue one.
+            No access yet. Grant a cluster before issuing a credential.
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -717,7 +644,7 @@ function MachineAccountSheet({
           <Field
             label="Namespaces"
             htmlFor="machine-namespaces"
-            hint="Comma-separated. Leave empty for every namespace the role allows - a pipeline that deploys one service should name it."
+            hint="Comma-separated. Empty means every namespace."
           >
             <TextInput
               id="machine-namespaces"
@@ -740,8 +667,8 @@ function MachineAccountSheet({
         {tokens.length === 0 ? (
           <p className="text-body text-muted">
             {account.access.length === 0
-              ? 'None issued yet, and none can be until this account holds a cluster grant above.'
-              : 'None issued yet. “Issue a credential” hands back a kubeconfig once, for whatever is going to hold it.'}
+              ? 'None issued. Grant a cluster first.'
+              : 'None issued.'}
           </p>
         ) : (
           <ul className="flex flex-col gap-2">

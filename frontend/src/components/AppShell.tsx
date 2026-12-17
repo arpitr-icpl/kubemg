@@ -57,7 +57,7 @@ import { railChip } from '../lib/branding'
 import { linkState } from '../lib/status'
 import { useVulnCounts } from '../lib/useVulnCounts'
 import { vulnRailDot } from '../lib/vulnFindings'
-import { DocsLink } from './DocsLink'
+import { DocsIcon } from './DocsLink'
 import { ClusterMenu } from './ClusterMenu'
 import { ClusterSwitcher } from './ClusterSwitcher'
 import { ClusterTree } from './ClusterTree'
@@ -70,7 +70,7 @@ import { LinkStatus } from './LinkStatus'
 import { Lockup, MarkChip } from './Mark'
 import { OrganisationIdentity } from './OrganisationIdentity'
 import { TimeRangeControl } from './TimeRangeControl'
-import { Button, EnvironmentDot, EnvironmentTag, IconButton, KeyHint } from './primitives'
+import { Button, EnvironmentDot, EnvironmentTag, IconButton, InfoTip, KeyHint } from './primitives'
 
 /**
  * The deck has two levels of navigation because the work has two levels: which
@@ -328,7 +328,7 @@ function storedPanelCollapsed(): boolean {
 
 export function AppShell({
   title,
-  description,
+  info,
   docs,
   parent,
   actions,
@@ -339,13 +339,9 @@ export function AppShell({
   children,
 }: {
   title: string
-  /**
-   * A few words under the title: what this page is for, said once. It is read
-   * in a glance, so it stays short and the rest lives in the manual, which
-   * `docs` links as Learn more.
-   */
-  description?: ReactNode
-  /** The manual's page for this one, linked after the description. */
+  /** Only what changes how the page is read, in a sentence, behind an ⓘ. */
+  info?: ReactNode
+  /** The manual's page for this one, as an icon beside the title. */
   docs?: DocTarget
   /** Rendered ahead of the title as a breadcrumb, for pages nested under another. */
   parent?: { label: string; to: string }
@@ -715,9 +711,7 @@ export function AppShell({
                 is scoped by and offers. It scrolls with the page; only the
                 search bar above it stays. */}
             <div
-              className={`mb-5 flex flex-wrap justify-between gap-x-4 gap-y-3 ${
-                description ? 'items-start' : 'items-center'
-              }`}
+              className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3"
             >
               <div className="min-w-0">
               <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
@@ -726,10 +720,14 @@ export function AppShell({
                     view is named after it. */}
                 {openCluster && !inAdmin ? (
                   <>
-                    <ClusterSwitcher cluster={openCluster} />
-                    <span aria-hidden="true" className="text-faint">
-                      /
-                    </span>
+                    {/* The panel beside this already names the cluster and
+                        switches it; here only where there is no panel. */}
+                    <div className={`flex min-w-0 items-center gap-2 ${mode === 'full' ? 'lg:hidden' : ''}`}>
+                      <ClusterSwitcher cluster={openCluster} />
+                      <span aria-hidden="true" className="text-faint">
+                        /
+                      </span>
+                    </div>
                   </>
                 ) : parent ? (
                   <>
@@ -745,18 +743,9 @@ export function AppShell({
                   </>
                 ) : null}
                 <h1 className="min-w-0 truncate text-title text-fg">{title}</h1>
+                {info ? <InfoTip tip={info} label={`About ${title}`} /> : null}
+                {docs ? <DocsIcon to={docs} label={title} /> : null}
               </nav>
-              {description ? (
-                <p className="mt-1 max-w-3xl text-body text-muted">
-                  {description}
-                  {docs ? (
-                    <>
-                      {' '}
-                      <DocsLink to={docs}>Learn more</DocsLink>
-                    </>
-                  ) : null}
-                </p>
-              ) : null}
               </div>
 
               {scope || scopeAction || timeRange || actions ? (
@@ -886,14 +875,12 @@ function PanelContext({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        title="Switch cluster"
         onClick={() => setOpen((current) => !current)}
         className="flex min-h-14 w-full items-center gap-2.5 rounded-control border border-rail-line bg-rail-raised px-3 py-2 text-left transition-colors duration-300 hover:border-accent-line"
       >
         {cluster ? (
           <>
-            {/* The link leads the card, at the size of an avatar: the
-                environment already has its tag on the line below. */}
-            <LinkStatus state={linkState(cluster)} variant="glyph" surface="rail" size="lg" />
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block truncate font-data text-body font-semibold text-rail-fg">
                 {cluster.name}
@@ -921,7 +908,12 @@ function PanelContext({
             </span>
           </>
         )}
-        <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-rail-faint" />
+        <span
+          aria-hidden="true"
+          className="grid size-7 shrink-0 place-items-center rounded-control border border-rail-line bg-rail text-rail-muted"
+        >
+          <ChevronsUpDown className="size-3.5" />
+        </span>
       </button>
 
       {open ? (

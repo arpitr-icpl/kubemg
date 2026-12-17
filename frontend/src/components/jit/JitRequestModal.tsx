@@ -106,7 +106,6 @@ export function JitRequestModal({
 
   return (
     <Sheet
-      eyebrow="Just-in-time access"
       title="Request elevated access"
       onClose={onClose}
       onSubmit={submit}
@@ -173,16 +172,12 @@ export function JitRequestModal({
             </Chip>
           ))}
         </div>
-        <p className="text-meta text-muted">
-          Access ends by itself when the window does - nobody has to remember to take it back. You
-          can hand it back earlier from the access requests page.
-        </p>
       </div>
 
       <Field
         label="Namespaces"
         htmlFor="jit-namespaces"
-        hint="Comma-separated. Leave empty for every namespace the role allows - which is usually what cluster-admin is for, and rarely what edit needs."
+        hint="Comma-separated. Empty means every namespace."
       >
         <TextInput
           id="jit-namespaces"
@@ -204,7 +199,7 @@ export function JitRequestModal({
             ? `A few more words - at least ${MIN_REASON} characters.`
             : undefined
         }
-        hint="Read by whoever approves this, and kept with the record. Name the incident, ticket or change it is for."
+        hint="Name the incident, ticket or change."
       >
         <TextArea
           id="jit-reason"
@@ -223,11 +218,9 @@ export function JitRequestModal({
         <span className="inline-flex items-baseline gap-1.5">
           <ShieldAlert aria-hidden="true" className="size-3.5 translate-y-0.5 shrink-0" />
           <span>
-            An approval grants <strong>{role}</strong> on{' '}
+            Grants <strong>{role}</strong> on{' '}
             <strong>{target ? target.name : 'the cluster'}</strong> for{' '}
-            {formatWindow(minutes)}. Every call still goes down the audited tunnel under your own
-            identity, so the cluster&rsquo;s own RBAC decides what that role can do - and you cannot
-            approve this yourself.
+            {formatWindow(minutes)}. You cannot approve your own request.
           </span>
         </span>
       </Notice>

@@ -122,7 +122,6 @@ import type {
   NewUser,
   NodeMetrics,
   OptionalList,
-  ResourceCount,
   MetricKind,
   MetricCompareResponse,
   MetricQueryResponse,
@@ -1091,31 +1090,6 @@ async function fetchOptionalList<T>(
     available: data.available !== false,
     reason: data.reason as string | undefined,
   }
-}
-
-/**
- * How many objects of each kind the cluster holds.
- *
- * One request for every kind the sidebar wants a number for, because a nav
- * count must not cost what opening the list costs: the server reads each at
- * `limit=1`, so the price is flat in the size of the cluster rather than
- * proportional to it, and batching keeps a column of thirty numbers to one round
- * trip and one cache entry.
- *
- * A kind the caller may not list, or one this cluster does not serve, comes back
- * unavailable with a reason rather than as a failure — the sidebar simply shows
- * no number there, which is the honest reading of "we cannot know".
- */
-export async function fetchResourceCounts(
-  clusterId: number,
-  keys: string[],
-  namespace: string,
-): Promise<Record<string, ResourceCount>> {
-  const { data } = await http.get<{ counts?: Record<string, ResourceCount> }>(
-    resourceURL(clusterId, 'counts'),
-    { params: { ...scopeParams(namespace), keys: keys.join(',') } },
-  )
-  return data.counts ?? {}
 }
 
 export function fetchDeployments(clusterId: number, namespace: string): Promise<Workload[]> {

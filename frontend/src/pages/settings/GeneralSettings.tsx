@@ -20,16 +20,16 @@ const MAX_RATE_BURST = 100000
 
 /** The words for each enforcement policy, in the order the select offers them. */
 const MFA_POLICY: { value: MFAEnforcement; label: string; reach: string }[] = [
-  { value: 'off', label: 'Optional', reach: 'Anyone may set up a second factor; nobody is made to.' },
+  { value: 'off', label: 'Optional', reach: 'Nobody is made to.' },
   {
     value: 'admins',
     label: 'Administrators',
-    reach: 'Administrators and super admins set one up at their next sign-in and cannot remove their last.',
+    reach: 'Set up at next sign-in.',
   },
   {
     value: 'all',
     label: 'Everyone',
-    reach: 'Every local and LDAP account sets one up at its next sign-in and cannot remove its last.',
+    reach: 'Every local and LDAP account sets one up at next sign-in.',
   },
 ]
 
@@ -179,8 +179,6 @@ export function GeneralSettings() {
   return (
     <SettingsLayout
       title="General settings"
-      description="Server address, kubeconfig limits, rate limits and sign-in."
-      info="Where clusters reach this server, how long a kubeconfig may live, how fast one account may call a cluster, who needs a second factor to sign in, and how long a password lasts. A value set here overrides what the server read from its environment at boot; clearing it falls back to that."
       aside={
         settings ? (
           <>
@@ -188,13 +186,13 @@ export function GeneralSettings() {
               label="Server URL in force"
               value={settings.effective.public_url}
               source={settingSource(settings.overrides.public_url, settings.defaults.public_url)}
-              reach="Every agent install command rendered from now on, and the address in every kubeconfig issued for an agent-mode cluster. An agent already running keeps the address it was installed with until its manifests are re-applied. Security keys are bound to its host: changing the host retires every key registered under the old one, and their owners sign in with another factor or a recovery code and register again."
+              reach="New installs and kubeconfigs. Changing the host retires every registered security key."
             />
             <SettingsAside
               label="Longest kubeconfig window"
               value={humanHours(settings.effective.kubeconfig_max_ttl_hours)}
               source={settingSource(settings.overrides.kubeconfig_max_ttl_hours, 0)}
-              reach="Credentials issued from now on. A kubeconfig already in somebody's hands keeps the window it was signed with - shortening the ceiling does not shorten it, revoking it does."
+              reach="New credentials only. Issued kubeconfigs keep their window."
             />
             <SettingsAside
               label="Calls per account and cluster"
@@ -203,13 +201,13 @@ export function GeneralSettings() {
                 settings.overrides.proxy_rate_limit_per_second || settings.overrides.proxy_rate_limit_burst,
                 0,
               )}
-              reach="Takes effect at once, for kubectl, the console, the CLI and machine tokens alike. A shell, exec, log follow or port-forward already open is never cut off - only opening one counts."
+              reach="Takes effect at once. Open streams are never cut off."
             />
             <SettingsAside
               label="Second factor"
               value={MFA_POLICY.find((p) => p.value === (settings.effective.mfa_enforcement || 'off'))?.label ?? 'Optional'}
               source={settingSource(settings.overrides.mfa_enforcement, '')}
-              reach="Sign-ins from now on. A session already open runs to its own expiry - requiring a factor does not end it."
+              reach="New sign-ins. Open sessions run to expiry."
             />
             <SettingsAside
               label="Password expiry"
@@ -219,7 +217,7 @@ export function GeneralSettings() {
                   : 'Never'
               }
               source={settingSource(settings.overrides.password_max_age_days, 0)}
-              reach="Takes effect at once, counted from each password's last change: an open session whose password is now past due is held at the change screen at its next click. Kubeconfigs and CLI sessions are not affected."
+              reach="Takes effect at once. Open sessions past due are held at the change screen."
             />
           </>
         ) : null
@@ -274,16 +272,14 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Server"
-            title="Where clusters reach kubemg"
-            description="The address agents and kubectl dial."
-            info="Baked into every agent install command and into the agent's tunnel address, so it must be routable from inside a target cluster - not the address your browser uses."
+            title="Server address"
+            info="Must be routable from inside a target cluster."
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <Field
               label="Server URL"
               htmlFor="public_url"
-              hint={`Leave empty to use ${settings.defaults.public_url}.`}
+              hint={`Default ${settings.defaults.public_url}.`}
             >
               <TextInput
                 id="public_url"
@@ -301,17 +297,13 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Cluster access"
-            title="How long a kubeconfig may live"
-            description="The longest window a kubeconfig may have."
-            info="The ceiling anyone generating a kubeconfig is measured against. They still choose their own window inside it - this is the longest one the choice offers."
+            title="Kubeconfig"
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <Field
               label="Longest window (hours)"
               htmlFor="kubeconfig_max_ttl_hours"
               hint={`Hours. Default ${settings.defaults.kubeconfig_max_ttl_hours}.`}
-              info={`Leave empty for the default of ${settings.defaults.kubeconfig_max_ttl_hours} hours. 2160 is three months, 720 a month, 8 a shift.`}
               error={ceilingError}
             >
               <TextInput
@@ -335,17 +327,14 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Cluster access"
-            title="The kubemg command line"
-            description="How long a kubemg login session lasts."
-            info="kubemg login signs a command line in through this console - your second factor included - and it then hands kubectl a fifteen-minute credential at a time."
+            title="Command line"
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <Field
               label="A sign-in lasts (hours)"
               htmlFor="cli_session_max_hours"
               hint={`Hours. Default ${settings.defaults.cli_session_max_hours}.`}
-              info={`Leave empty for the default of ${settings.defaults.cli_session_max_hours} hours. Never longer than the kubeconfig window above.`}
+              info="Never longer than the kubeconfig window."
               error={cliHoursError}
             >
               <TextInput
@@ -367,17 +356,10 @@ export function GeneralSettings() {
             <Field
               label="Agent-mode kubeconfig files"
               htmlFor="kubeconfig_issuance"
-              // The scope is what an admin weighs before choosing, so it stays
-              // on the page; the reason behind it is a hover away.
               hint={
                 issuance === 'cli_only'
                   ? 'CLI only. Direct-mode clusters are unaffected.'
                   : 'Console and CLI. Direct-mode clusters are unaffected.'
-              }
-              info={
-                issuance === 'cli_only'
-                  ? "Not handed out. kubectl reaches agent-mode clusters through the CLI only. A direct-mode cluster's credential is a token the cluster mints, which no CLI session governs."
-                  : "Handed out from the console, alongside the CLI. A direct-mode cluster's credential is a token the cluster mints, which this setting does not govern."
               }
             >
               <Select
@@ -398,17 +380,15 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Cluster access"
-            title="How fast one account may call a cluster"
-            description="Over budget, a call waits, then gets a 429."
-            info="Every call kubemg makes into a cluster on somebody's behalf spends from that person's budget for that cluster - a kubectl command, each read behind a console page, a CLI or machine token. A call over budget waits up to two seconds for its turn, then is refused with 429 and recorded in the audit trail; kubectl waits and retries on its own."
+            title="Rate limit"
+            info="Per account and cluster. A call over budget waits up to two seconds, then gets 429."
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <Field
               label="Calls per second"
               htmlFor="proxy_rate_limit_per_second"
               hint={`Default ${settings.defaults.proxy_rate_limit_per_second}.`}
-              info={`Leave empty for the default of ${settings.defaults.proxy_rate_limit_per_second}, the same as kubectl's own client-side limit. The limit cannot be turned off; ${MAX_RATE_PER_SECOND} is as far out of the way as it goes.`}
+              info={`The limit cannot be turned off. Maximum ${MAX_RATE_PER_SECOND}.`}
               error={ratePerSecondError}
             >
               <TextInput
@@ -431,7 +411,7 @@ export function GeneralSettings() {
               label="Burst"
               htmlFor="proxy_rate_limit_burst"
               hint={`Default ${settings.defaults.proxy_rate_limit_burst}.`}
-              info={`Leave empty for the default of ${settings.defaults.proxy_rate_limit_burst}. How many calls may go at once before the rate applies - one console page across every namespace is up to fifty.`}
+              info="Calls allowed at once before the rate applies."
               error={rateBurstError}
             >
               <TextInput
@@ -455,10 +435,7 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Sign-in"
             title="Second factor"
-            description="Who must also use an authenticator app."
-            info="Whose password sign-in also asks for a code from an authenticator app. It covers local and LDAP accounts; an OIDC or SAML account's second factor is its identity provider's."
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <Field
@@ -487,17 +464,13 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Sign-in"
             title="Password expiry"
-            description="How long a local password lasts."
-            info="How long a password held here lasts before its owner has to choose a new one. It covers local accounts only; an LDAP, OIDC or SAML account's password is its directory's."
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <Field
               label="Passwords expire after (days)"
               htmlFor="password_max_age_days"
               hint="Days. Empty means no expiry."
-              info="Leave empty for no expiry. People are mailed 14, 7, 3 and 1 days before, through the relay under Settings → Email. One account's password can also be expired by hand from its page under Users."
               error={passwordDaysError}
             >
               <TextInput

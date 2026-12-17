@@ -40,6 +40,11 @@ export function docsHref(base: string, target: DocTarget): string {
 export const DOCS = {
   /** The page behind each page subtitle's Learn more. */
   pages: {
+    capacity: 'clusters/capacity.md',
+    events: 'clusters/events.md',
+    gitops: 'clusters/gitops.md',
+    security: 'clusters/security-posture.md',
+    waste: 'clusters/waste.md',
     accessRequests: 'access/jit.md',
     audit: 'audit/trail.md',
     clusters: 'clusters/managing.md',
@@ -47,6 +52,7 @@ export const DOCS = {
     groups: 'access/users-and-groups.md',
     users: 'access/users-and-groups.md#users',
     credentials: 'access/kubeconfigs.md#the-register-of-issued-credentials',
+    integrations: 'observability/datasources.md',
     machineAccounts: 'access/machine-accounts.md',
     permissions: 'access/model.md',
     recordings: 'audit/session-recording.md',

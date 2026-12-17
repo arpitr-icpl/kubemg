@@ -194,14 +194,13 @@ export function EmailSettings() {
   return (
     <SettingsLayout
       title="Email"
-      description="The SMTP relay KubeMG sends its own mail through - today, reminders before a password expires."
       aside={
         relay ? (
           <>
             <SettingsAside
               label="Relay in force"
               value={stored ? `${stored.host}:${stored.port}` : 'None - no mail is sent'}
-              reach="Reminders go 14, 7, 3 and 1 days before a password expires, and once when it has, to the account's own email address. An account with no address gets none."
+              reach="Password reminders go 14, 7, 3 and 1 days before expiry."
             />
             {stored ? (
               <SettingsAside
@@ -242,9 +241,7 @@ export function EmailSettings() {
 
         {relay ? (
           <Panel
-            eyebrow="Outgoing mail"
             title="SMTP relay"
-            description="Where KubeMG hands its mail over. The relay delivers it; KubeMG never connects to a recipient's server itself."
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
@@ -296,7 +293,7 @@ export function EmailSettings() {
             <Field
               label="Sender address"
               htmlFor="smtp-from"
-              hint="The From of every message, for example KubeMG <kubemg@example.com>."
+              hint="The From of every message, for example kubemg <kubemg@example.com>."
             >
               <TextInput
                 id="smtp-from"
@@ -355,9 +352,7 @@ export function EmailSettings() {
 
         {stored ? (
           <Panel
-            eyebrow="Check"
             title="Send a test message"
-            description="Sends one message through the saved relay - save changes first. A refusal is shown in the relay's own words."
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <Field

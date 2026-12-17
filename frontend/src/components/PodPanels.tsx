@@ -99,7 +99,6 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
       {running ? (
         <Panel
           title="Usage"
-          eyebrow="Live"
           bodyClassName="flex flex-col gap-3 px-5 py-4"
         >
           {error ? <Notice tone="error">{error}</Notice> : null}

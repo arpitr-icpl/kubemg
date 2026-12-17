@@ -126,8 +126,6 @@ export function AgentSettings() {
   return (
     <SettingsLayout
       title="Agent settings"
-      description="What kubemg installs into a cluster."
-      info="What gets installed into a cluster: the agent, the browser shell and the debug container. A change reaches install packages rendered from now on; an agent already running keeps what it was installed with until its manifests are re-applied."
       aside={
         settings ? (
           <>
@@ -135,13 +133,13 @@ export function AgentSettings() {
               label="Agent image in force"
               value={settings.effective.agent_image}
               source={settingSource(settings.overrides.agent_image, settings.defaults.agent_image)}
-              reach="Install packages rendered from now on. An agent already running keeps the image it was installed with until somebody re-applies its manifests - changing this upgrades nothing on its own."
+              reach="New install packages. Running agents keep their image until re-applied."
             />
             <SettingsAside
               label="Agent namespace"
               value={settings.effective.agent_namespace}
               source={settingSource(settings.overrides.agent_namespace, settings.defaults.agent_namespace)}
-              reach="New installs only. An agent already running lives where it was installed, and the shell runner's Role is bound in that namespace."
+              reach="New installs only."
             />
             <SettingsAside
               label="Image pull secret"
@@ -150,22 +148,22 @@ export function AgentSettings() {
                 settings.overrides.agent_image_pull_secret,
                 settings.defaults.agent_image_pull_secret,
               )}
-              reach="Install packages rendered from now on, and the next shell pod started. An agent already running keeps the pull secret it was installed with until its manifest is re-applied."
+              reach="New install packages and the next shell pod."
             />
             <SettingsAside
               label="Browser shell"
               value={settings.effective.shell_enabled ? settings.effective.shell_image || 'on' : 'off'}
               reach={
                 settings.defaults.shell_enabled
-                  ? 'Every agent-mode cluster, on the next shell somebody opens. Turning it off refuses new shells and leaves the ones already open running - a session somebody is mid-command in is not a setting.'
-                  : 'This server was started without a shell image, so a stored value can only ever keep it off.'
+                  ? 'The next shell on every agent cluster. Open shells keep running.'
+                  : 'No shell image is set, so it stays off.'
               }
             />
             <SettingsAside
               label="Debug image"
               value={settings.effective.debug_image}
               source={settingSource(settings.overrides.debug_image, settings.defaults.debug_image)}
-              reach="The next debug container anyone adds to a pod, on any agent-mode cluster. There is no switch to turn the feature off - any grant that can already exec into a pod can already ask for one."
+              reach="The next debug container on any agent cluster."
             />
           </>
         ) : null
@@ -205,15 +203,13 @@ export function AgentSettings() {
         {settings ? (
           <>
             <Panel
-              eyebrow="Agent"
-              title="What gets installed into a cluster"
+              title="Agent install"
               bodyClassName="flex flex-col gap-4 p-4"
             >
               <Field
                 label="Agent image"
                 htmlFor="agent_image"
                 hint={`Default ${settings.defaults.agent_image}.`}
-                info={`Container image the generated manifests install. Leave empty for ${settings.defaults.agent_image}.`}
               >
                 <TextInput
                   id="agent_image"
@@ -228,7 +224,6 @@ export function AgentSettings() {
                 label="Agent namespace"
                 htmlFor="agent_namespace"
                 hint={`Default ${settings.defaults.agent_namespace}.`}
-                info={`Namespace the agent is installed into on target clusters. Leave empty for ${settings.defaults.agent_namespace}.`}
               >
                 <TextInput
                   id="agent_namespace"
@@ -243,7 +238,6 @@ export function AgentSettings() {
                 label="Image pull secret"
                 htmlFor="agent_image_pull_secret"
                 hint="A docker-registry Secret name, or empty."
-                info={`For a mirror that requires authentication: the name of a docker-registry Secret in the agent namespace, which the agent and the browser shell pull with. KubeMG stores only the name - the install sheet shows the command that creates it. ${settings.defaults.agent_image_pull_secret ? `Leave empty for ${settings.defaults.agent_image_pull_secret}.` : 'Leave empty for none.'}`}
               >
                 <TextInput
                   id="agent_image_pull_secret"
@@ -260,8 +254,7 @@ export function AgentSettings() {
                 else's cluster, and the questions it raises — which image, how
                 long it lives — are the agent's questions. */}
             <Panel
-              eyebrow="Browser shell"
-              title="A terminal KubeMG runs on a cluster"
+              title="Browser shell"
               bodyClassName="flex flex-col gap-4 p-4"
             >
               <span className="flex items-start gap-1">
@@ -278,21 +271,14 @@ export function AgentSettings() {
                     {/* A warning stays on the page; the explanation is a hover away. */}
                     {settings.defaults.shell_enabled ? null : (
                       <span className="mt-0.5 block text-meta text-warn">
-                        This server was started without a shell image, so there is nothing to run.
+                        No shell image is set, so there is nothing to run.
                       </span>
                     )}
                   </span>
                 </label>
                 <InfoTip
                   label="About the browser shell"
-                  tip={
-                    <>
-                      A pod with <code>kubectl</code> in it, started only when somebody asks. It holds no
-                      cluster credential of its own: its kubeconfig points back at this server, so every
-                      command it runs is impersonated as the operator, answered by the cluster's own RBAC
-                      and audited. Turning this off refuses new shells and leaves running ones alone.
-                    </>
-                  }
+                  tip="Off refuses new shells and leaves running ones alone."
                 />
               </span>
 
@@ -300,7 +286,6 @@ export function AgentSettings() {
                 label="Shell image"
                 htmlFor="shell_image"
                 hint={`Default ${settings.defaults.shell_image || 'the build image'}.`}
-                info={`Leave empty for ${settings.defaults.shell_image || 'the build’s own image'}. An air-gapped site points this at its mirror.`}
               >
                 <TextInput
                   id="shell_image"
@@ -315,7 +300,6 @@ export function AgentSettings() {
                 label="Idle timeout (minutes)"
                 htmlFor="shell_idle_timeout_minutes"
                 hint={`Default ${settings.defaults.shell_idle_timeout_minutes} minutes.`}
-                info={`How long a shell may go without a keystroke before it is reclaimed. Leave empty for ${settings.defaults.shell_idle_timeout_minutes} minutes.`}
               >
                 <TextInput
                   id="shell_idle_timeout_minutes"
@@ -330,7 +314,7 @@ export function AgentSettings() {
                 label="Maximum lifetime (hours)"
                 htmlFor="shell_max_lifetime_hours"
                 hint={`Hours. Default ${settings.defaults.shell_max_lifetime_hours}.`}
-                info={`Written into the pod itself, so it holds even while this server is down. Capped by the kubeconfig ceiling - a shell must not outlive the credential inside it. Leave empty for ${settings.defaults.shell_max_lifetime_hours} hours.`}
+                info="Capped by the kubeconfig ceiling."
               >
                 <TextInput
                   id="shell_max_lifetime_hours"
@@ -347,17 +331,7 @@ export function AgentSettings() {
                 own, and applies to a cluster's pods rather than to a session
                 KubeMG runs on its behalf. */}
             <Panel
-              eyebrow="Debug containers"
-              title="The pod that has no shell"
-              description="An extra container for a pod with no shell."
-              info={
-                <>
-                  An ephemeral container an operator can add to a running pod, sharing an existing
-                  container's process namespace, for exec into an image with no shell of its own -{' '}
-                  <code>kubectl debug</code>'s trick. It cannot be removed once added, and any grant
-                  that can already exec into a pod can already ask for one.
-                </>
-              }
+              title="Debug container"
               bodyClassName="flex flex-col gap-4 p-4"
             >
 
@@ -365,7 +339,6 @@ export function AgentSettings() {
                 label="Debug image"
                 htmlFor="debug_image"
                 hint={`Default ${settings.defaults.debug_image || 'the build default'}.`}
-                info={`Leave empty for ${settings.defaults.debug_image || "the build's own default"}. An air-gapped site points this at its mirror.`}
               >
                 <TextInput
                   id="debug_image"
@@ -378,9 +351,7 @@ export function AgentSettings() {
             </Panel>
 
             <Notice tone="info">
-              A change applies to install commands generated from now on. Agents already running keep
-              the address they were installed with - re-apply their manifest from the cluster page to
-              move them.
+              A change applies to new install commands. Re-apply the manifest to update running agents.
             </Notice>
           </>
         ) : null}

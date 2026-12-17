@@ -60,7 +60,6 @@ export function PasswordSheet({ onClose, onRevoked }: {
   return (
     <Sheet
       title="Change your password"
-      eyebrow="Your account"
       onClose={onClose}
       onSubmit={submit}
       footer={
@@ -88,8 +87,7 @@ export function PasswordSheet({ onClose, onRevoked }: {
 
       {done ? (
         <Notice tone="ok">
-          Your password is changed. Sessions already signed in keep working - the password is what
-          opens a new one.
+          Password changed.
           {done.credentials ? (
             <>
               {' '}

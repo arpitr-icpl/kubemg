@@ -66,7 +66,7 @@ export function ClusterManagement() {
     const confirmed = await confirm({
       eyebrow: 'Cluster',
       title: `Remove ${cluster.name}?`,
-      body: 'Its grants, its datasources and its console links go with it. Kubeconfigs already issued keep working until they expire - revoke them from Issued credentials if that is not what you want.',
+      body: 'Its grants, datasources and console links go with it. Issued kubeconfigs keep working until they expire.',
       confirmLabel: 'Remove',
     })
     if (!confirmed) return
@@ -127,7 +127,6 @@ export function ClusterManagement() {
   return (
     <AppShell
       title="Clusters"
-      description="Every registered cluster and its link."
       docs={DOCS.pages.clusters}
       actions={
         <LinkButton to="/admin/clusters/new" variant="primary">
@@ -291,7 +290,6 @@ export function ClusterManagement() {
 
           {!loading && clusters.length === 0 ? (
             <EmptyState
-              icon={<Server aria-hidden="true" className="size-5" />}
               title="No clusters registered"
               action={
                 <LinkButton to="/admin/clusters/new" variant="primary">
@@ -299,16 +297,13 @@ export function ClusterManagement() {
                     Register cluster
                 </LinkButton>
               }
-            >
-              Registration walks through identity, how kubemg reaches the cluster, the handshake,
-              and who gets access.
-            </EmptyState>
+            />
           ) : null}
 
           {clusters.length > 0 && visible.length === 0 ? (
             <p className="px-4 py-10 text-center text-body text-muted">
               {behindOnly && !needle
-                ? 'Every agent is on the newest version running in the fleet.'
+                ? 'Every agent is up to date.'
                 : `No cluster matches “${filter}”.`}
             </p>
           ) : null}

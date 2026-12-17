@@ -199,11 +199,7 @@ export function CreateResourceSheet({
         <Field
           label="Namespace"
           htmlFor={fieldId}
-          hint={
-            missingNamespace
-              ? undefined
-              : 'Where this object is created. Leave metadata.namespace out of the manifest - this is the namespace it is checked against.'
-          }
+          hint={missingNamespace ? undefined : 'Leave metadata.namespace out of the manifest.'}
           error={missingNamespace ? 'No namespace is available for this cluster and grant.' : undefined}
         >
           <Select
@@ -234,8 +230,7 @@ export function CreateResourceSheet({
                   in <span className="font-data">{created.namespace}</span>
                 </>
               ) : null}
-              . The manifest below is what the cluster stored, including everything it filled in
-              itself.
+              .
             </span>
           </span>
         </Notice>
@@ -275,9 +270,6 @@ export function CreateResourceSheet({
               },
             ]}
           />
-          <p className="text-meta text-muted">
-            The form writes the YAML. What is sent is always the YAML.
-          </p>
         </div>
       ) : null}
 
@@ -285,8 +277,7 @@ export function CreateResourceSheet({
         <>
           {handEdited ? (
             <Notice tone="warn">
-              The YAML has been edited by hand. The form does not read it back - changing a field
-              here rewrites the manifest and those edits are lost.
+              The YAML was edited by hand. Changing a field here discards those edits.
             </Notice>
           ) : null}
           <div className="flex flex-col gap-3">
@@ -301,11 +292,9 @@ export function CreateResourceSheet({
         />
       )}
 
-      <p className="text-meta text-muted">
-        {created
-          ? 'Open it from the list to change it - the manifest editor writes to the object that now exists.'
-          : 'Sent to the cluster through the agent tunnel under your own identity. The cluster’s RBAC decides whether you may create this, and the call is recorded in the audit trail as a create.'}
-      </p>
+      {created ? (
+        <p className="text-meta text-muted">Open it from the list to change it.</p>
+      ) : null}
 
       {savingTemplate ? (
         <SaveAsTemplateSheet

@@ -1,15 +1,17 @@
 import type { ReactNode } from 'react'
+import { CircleCheck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import type { Tone } from '../lib/status'
+import { Pill } from './primitives'
 
 /**
- * IntegrationTile is one thing a cluster is wired to — a series backend, a
- * console, a curation of its sidebar — drawn as a card in a grid of its kind.
+ * IntegrationTile is one thing a cluster is wired to: a series backend, a
+ * console, a scanner, the curation of its sidebar.
  *
- * A wired tile is a plate: its glyph in a round chip, the name, its state, what
- * it points at, and its actions along the foot. An unwired one is the same card
- * with a dashed edge and the line that says what it would be for, so a row of
- * them reads as "three of these, two connected" at a glance rather than as a
- * list somebody has to read down.
+ * A wired tile is its glyph, its name, what it is, and its actions along the
+ * foot. An unwired one says "Not connected" and offers the one button that
+ * changes that. Neither says what the thing would be for: somebody connecting a
+ * metrics backend knows, and everybody else is reading past it.
  */
 export function IntegrationTile({
   icon: Icon,
@@ -17,19 +19,22 @@ export function IntegrationTile({
   meta,
   state,
   wired,
+  connect,
   children,
   link,
   actions,
 }: {
   icon: LucideIcon
   title: string
-  /** Beside the name, quieter: a provider, a project. */
+  /** Under the name, quieter: a provider, a project. */
   meta?: ReactNode
-  /** The state pill, top right. */
+  /** The state, top right. */
   state?: ReactNode
-  /** Whether there is anything here yet — an unwired tile is dashed. */
+  /** Whether there is anything here yet. */
   wired: boolean
-  /** The body: what it points at, or what it would be for. */
+  /** The way to connect it, for somebody who may. */
+  connect?: ReactNode
+  /** What is wrong, where something is. */
   children?: ReactNode
   /** Bottom left: the way out to the thing itself. */
   link?: ReactNode
@@ -38,13 +43,11 @@ export function IntegrationTile({
 }) {
   return (
     <article
-      className={`flex min-w-0 flex-col rounded-card border p-4 ${
-        wired
-          ? 'border-line bg-linear-to-b from-raised/60 to-surface shadow-deck'
-          : 'border-dashed border-line bg-surface'
+      className={`flex min-h-36 min-w-0 flex-col rounded-card border border-line p-4 ${
+        wired ? 'bg-linear-to-b from-raised/60 to-surface shadow-deck' : 'bg-surface'
       }`}
     >
-      <header className="flex items-start gap-3">
+      <header className="flex items-center gap-3">
         <span
           aria-hidden="true"
           className={`grid size-9 shrink-0 place-items-center rounded-full border border-line-soft bg-surface ${
@@ -54,13 +57,18 @@ export function IntegrationTile({
           <Icon className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-2">
-            <h4 className="truncate text-body font-semibold text-fg">{title}</h4>
-            {state ? <span className="ml-auto flex shrink-0">{state}</span> : null}
-          </div>
-          {meta ? <div className="mt-0.5 truncate text-meta text-muted">{meta}</div> : null}
+          <h3 className="truncate text-body font-semibold text-fg">{title}</h3>
+          {meta ? <div className="truncate text-meta text-muted">{meta}</div> : null}
         </div>
+        {state ? <span className="flex shrink-0">{state}</span> : null}
       </header>
+
+      {wired ? null : (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 pt-2">
+          <p className="text-body text-muted">Not connected</p>
+          {connect}
+        </div>
+      )}
 
       {children ? <div className="mt-3 min-w-0 text-meta">{children}</div> : null}
 
@@ -74,35 +82,43 @@ export function IntegrationTile({
   )
 }
 
-/** The grid a set of tiles sits in: one column on a phone, three on a desk. */
-export const INTEGRATION_GRID = 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3'
-
 /**
- * IntegrationGroup is one set of tiles under its own heading, for a panel that
- * holds several sets — the heading carries the set's actions so they sit with
- * the tiles they act on rather than at the top of the whole panel.
+ * The state of a wired tile. Working is a tick, because it is the answer nobody
+ * needs to read; anything else is a word.
  */
+export function TileState({ tone, label, title }: { tone: Tone; label: string; title?: string }) {
+  if (tone !== 'ok') {
+    return (
+      <Pill tone={tone} title={title}>
+        {label}
+      </Pill>
+    )
+  }
+  return (
+    <span role="img" aria-label={label} title={title ?? label} className="text-ok">
+      <CircleCheck aria-hidden="true" className="size-4.5" />
+    </span>
+  )
+}
+
+/** The grid a set of tiles sits in: one column on a phone, three on a desk. */
+export const INTEGRATION_GRID = 'grid gap-3 sm:grid-cols-2 xl:grid-cols-4'
+
+/** IntegrationGroup is one set of tiles under its own heading. */
 export function IntegrationGroup({
   title,
-  description,
   actions,
   children,
 }: {
   title: string
-  description?: string
   actions?: ReactNode
   children: ReactNode
 }) {
   return (
-    <section className="flex flex-col gap-3">
-      <header className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-        <div className="min-w-0">
-          <h3 className="text-body font-semibold text-fg">{title}</h3>
-          {description ? (
-            <p className="mt-0.5 max-w-2xl text-meta text-muted">{description}</p>
-          ) : null}
-        </div>
-        {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
+    <section aria-label={title} className="flex flex-col gap-3">
+      <header className="flex min-h-8 flex-wrap items-center justify-between gap-3">
+        <h2 className="text-heading text-fg">{title}</h2>
+        {actions}
       </header>
       {children}
     </section>

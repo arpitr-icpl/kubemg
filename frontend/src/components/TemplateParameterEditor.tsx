@@ -39,9 +39,7 @@ export function TemplateParameterEditor({
         </Button>
       </div>
       {parameters.length === 0 ? (
-        <p className="text-meta text-muted">
-          No parameters. A template with none renders exactly as stored below.
-        </p>
+        <p className="text-meta text-muted">No parameters.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {parameters.map((parameter, index) => (

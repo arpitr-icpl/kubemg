@@ -67,7 +67,7 @@ describe('AgentInstallSheet', () => {
       ).toBeTruthy(),
     )
     // The upgrade path is the point of the sheet, so it is stated, not implied.
-    expect(screen.getByText(/upgraded/i)).toBeTruthy()
+    expect(screen.getByText(/Run again to upgrade/)).toBeTruthy()
   })
 
   it('says the install URL works once, and offers a fresh one', async () => {
@@ -95,7 +95,7 @@ describe('AgentInstallSheet', () => {
     )
 
     expect(screen.getByText('kubectl apply -f rotated')).toBeTruthy()
-    expect(screen.getByText(/was rotated/)).toBeTruthy()
+    expect(screen.getByText(/Token rotated/)).toBeTruthy()
     expect(calls).toEqual([])
   })
 

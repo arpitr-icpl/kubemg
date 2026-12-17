@@ -159,7 +159,7 @@ With `KUBEMG_TOKEN` set, `kubemg credential` hands kubectl that token as it is a
 
 ## How long it lasts
 
-A sign-in lasts **12 hours** by default - a working day, so one second factor a day. Administrators change it under **Admin → Settings → General → The kubemg command line** (`cli_session_max_hours`, 1–720 hours). It is never longer than the kubeconfig window (`kubeconfig_max_ttl_hours`): a CLI session cannot outlive what a downloaded file could.
+A sign-in lasts **12 hours** by default - a working day, so one second factor a day. Administrators change it under **Admin → Settings → General → Command line** (`cli_session_max_hours`, 1–720 hours). It is never longer than the kubeconfig window (`kubeconfig_max_ttl_hours`): a CLI session cannot outlive what a downloaded file could.
 
 Within a session, each credential kubectl receives lives **15 minutes** and is renewed by the CLI as needed. When the session ends, kubectl stops with a message telling you to run `kubemg login` again.
 

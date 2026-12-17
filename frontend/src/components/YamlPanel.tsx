@@ -363,13 +363,9 @@ export function YamlPanel({
         />
       )}
 
-      <p className="text-meta text-muted">
-        {reviewing
-          ? 'Confirming replaces the object through the agent tunnel under your own identity. The cluster’s RBAC decides whether you may, and the change is recorded in the audit trail.'
-          : editing
-            ? 'Apply reviews the change before writing it - nothing reaches the cluster until you confirm.'
-            : 'Read live through the agent tunnel under your own identity. Server-side bookkeeping - managed fields and kubectl’s last-applied copy - is stripped.'}
-      </p>
+      {reviewing ? (
+        <p className="text-meta text-muted">Confirming replaces the object.</p>
+      ) : null}
 
       {savingTemplate && manifest ? (
         <SaveAsTemplateSheet

@@ -253,7 +253,7 @@ export function SsoSettingsPanel() {
       !(await confirm({
         eyebrow: 'Identity provider',
         title: `Delete ${provider.name}?`,
-        body: 'Accounts it created keep their access and their audit history, but nobody will be able to sign in through it - including anybody who has no local password.',
+        body: 'Nobody can sign in through it afterwards, including people with no local password.',
         confirmLabel: 'Delete',
       }))
     ) {
@@ -277,9 +277,7 @@ export function SsoSettingsPanel() {
   return (
     <>
       <Panel
-        eyebrow="Identity"
         title="Single sign-on"
-        description="Federate kubemg accounts to your own directory. An account signs in through exactly one of these or with a local password - never both - and what an external group is worth here is decided by the mapping rules, not by the directory."
         actions={
           <Button type="button" variant="primary" onClick={() => setEditing('new')}>
             <Plus aria-hidden="true" className="size-4" />
@@ -292,10 +290,7 @@ export function SsoSettingsPanel() {
         {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {!loading && providers.length === 0 ? (
-          <EmptyState icon={<KeyRound className="size-4" />} title="No identity providers">
-            kubemg is using local accounts only. Add Okta, or any OIDC, SAML or LDAP provider, to let
-            people sign in with the credentials they already have.
-          </EmptyState>
+          <EmptyState title="No identity providers" />
         ) : null}
 
         {providers.map((provider) => {
@@ -454,7 +449,6 @@ function ProviderSheet({
 
   return (
     <Sheet
-      eyebrow="Identity provider"
       title={provider ? `Configure ${provider.name}` : 'Add identity provider'}
       onClose={onClose}
       onSubmit={submit}
@@ -509,8 +503,8 @@ function ProviderSheet({
       {!provider && okta ? (
         <Notice tone="info">
           {draft.protocol === 'oidc'
-            ? 'In the Okta Admin Console, create an app integration of type OIDC - Web Application and copy its client ID and secret here. The sign-in redirect URI to give Okta appears on this provider once it is saved.'
-            : 'In the Okta Admin Console, create an app integration of type SAML 2.0 and paste its metadata URL here. The single sign-on URL and audience URI to give Okta appear on this provider once it is saved.'}
+            ? 'Create an OIDC Web Application in Okta. The redirect URI appears after saving.'
+            : 'Create a SAML 2.0 app in Okta. The sign-on URL appears after saving.'}
         </Notice>
       ) : null}
 
@@ -536,8 +530,8 @@ function ProviderSheet({
             htmlFor="sso-issuer"
             hint={
               okta
-                ? 'Your org domain alone for the org authorization server, or /oauth2/{server id} after it for a custom one - not the -admin console address.'
-                : "kubemg reads the provider's discovery document from here; no endpoint has to be entered by hand."
+                ? 'Org domain, or /oauth2/{server id}. Not the -admin address.'
+                : 'Discovery document is read from here.'
             }
           >
             <TextInput
@@ -579,8 +573,8 @@ function ProviderSheet({
             htmlFor="sso-scopes"
             hint={
               okta && draft.issuer_url.includes('/oauth2/')
-                ? 'Space separated, on top of openid. Leave empty for profile email: a custom authorization server carries groups as a claim you add on the server, and refuses a groups scope it has not declared.'
-                : `Space separated, on top of openid. Leave empty for ${defaultScopes(draft.vendor, draft.issuer_url)}.`
+                ? 'Space separated. A custom server refuses undeclared groups.'
+                : `Space separated. Empty means ${defaultScopes(draft.vendor, draft.issuer_url)}.`
             }
           >
             <TextInput
@@ -598,7 +592,6 @@ function ProviderSheet({
           <Field
             label="IdP metadata URL"
             htmlFor="sso-saml-url"
-            hint="Re-read periodically, so a certificate rotation at the IdP does not need a change here."
           >
             <TextInput
               id="sso-saml-url"
@@ -615,7 +608,7 @@ function ProviderSheet({
           <Field
             label="IdP metadata document"
             htmlFor="sso-saml-xml"
-            hint="Paste the XML instead when your IdP hands out a file rather than a URL."
+            hint="Paste the XML if there is no URL."
           >
             <TextArea
               id="sso-saml-xml"
@@ -628,7 +621,7 @@ function ProviderSheet({
           <Field
             label="Entity ID"
             htmlFor="sso-saml-entity"
-            hint="What kubemg calls itself to this IdP. Leave empty to use the SP metadata URL."
+            hint="Empty uses the SP metadata URL."
           >
             <TextInput
               id="sso-saml-entity"
@@ -670,7 +663,6 @@ function ProviderSheet({
           <Toggle
             id="sso-ldap-tls"
             label="LDAPS"
-            hint="Dial with TLS from the start. Turn off only for StartTLS or an internal plaintext directory."
             checked={draft.ldap_use_tls}
             onChange={(next) => set('ldap_use_tls', next)}
           />
@@ -685,14 +677,12 @@ function ProviderSheet({
           ) : null}
           {!draft.ldap_use_tls && !draft.ldap_start_tls ? (
             <Notice tone="warn">
-              Without TLS the bind password and every user's password cross the network in the
-              clear. Use this only against a directory on a trusted local network.
+              Without TLS, passwords cross the network in the clear.
             </Notice>
           ) : null}
           <Toggle
             id="sso-ldap-skip"
             label="Skip certificate verification"
-            hint="For a directory with an internal certificate nobody has exported yet."
             checked={draft.ldap_skip_verify}
             onChange={(next) => set('ldap_skip_verify', next)}
           />
@@ -700,7 +690,7 @@ function ProviderSheet({
           <Field
             label="Bind DN"
             htmlFor="sso-ldap-binddn"
-            hint="The service account kubemg searches as. Leave empty for an anonymous search."
+            hint="Empty searches anonymously."
           >
             <TextInput
               id="sso-ldap-binddn"
@@ -736,7 +726,7 @@ function ProviderSheet({
           <Field
             label="User filter"
             htmlFor="sso-ldap-filter"
-            hint="%s is the username. A filter without it is combined with the username attribute rather than replacing it."
+            hint="%s is the username."
           >
             <TextInput
               id="sso-ldap-filter"
@@ -771,7 +761,7 @@ function ProviderSheet({
           <Field
             label="Group attribute"
             htmlFor="sso-ldap-groupattr"
-            hint="The attribute on the user entry listing its groups. Default memberOf."
+            hint="Default memberOf."
           >
             <TextInput
               id="sso-ldap-groupattr"
@@ -784,7 +774,7 @@ function ProviderSheet({
           <Field
             label="Group search filter"
             htmlFor="sso-ldap-groupfilter"
-            hint="Only for a directory that keeps membership on the group instead. %s is the user's DN."
+            hint="%s is the user's DN."
           >
             <TextInput
               id="sso-ldap-groupfilter"
@@ -806,7 +796,7 @@ function ProviderSheet({
             <Field
               label="Group name attribute"
               htmlFor="sso-ldap-groupname"
-              hint="Match rules on cn rather than on the whole DN."
+              hint="Match rules on cn, not the whole DN."
             >
               <TextInput
                 id="sso-ldap-groupname"
@@ -858,24 +848,20 @@ function ProviderSheet({
           ) : (
             'The default username claim'
           )}{' '}
-          is one many providers let a person edit. The first sign-in makes it the account's name for good, and a
-          person who renames themselves at the provider to somebody else's name is refused rather than let in -
-          but only once that account has signed in and recorded its provider ID. Use{' '}
-          <span className="font-data">sub</span> or an attribute only a directory administrator writes.
+          is user-editable at many providers. Use <span className="font-data">sub</span> instead.
         </Notice>
       ) : null}
 
       <Toggle
         id="sso-enabled"
         label="Enabled"
-        hint="Turning this off stops sign-ins immediately without deleting anything."
         checked={draft.enabled}
         onChange={(next) => set('enabled', next)}
       />
       <Toggle
         id="sso-jit"
         label="Create accounts on first sign-in"
-        hint="With this off, someone the directory authenticates is still refused unless an account already exists here."
+        hint="Off refuses anyone without an existing account."
         checked={draft.allow_jit}
         onChange={(next) => set('allow_jit', next)}
       />
@@ -883,7 +869,7 @@ function ProviderSheet({
       <Field
         label="Role for new accounts"
         htmlFor="sso-default-role"
-        hint="Administrators can also be conferred by a mapping rule. Super admin never is - that account has to survive an outage of this provider."
+        hint="Super admin is never granted here."
       >
         <Select
           id="sso-default-role"

@@ -235,7 +235,7 @@ describe('Login second factor', () => {
     await act(async () => {
       fireEvent.submit(screen.getByLabelText('Recovery code').closest('form') as HTMLFormElement)
     })
-    expect(screen.getByText(/You have 2 left/)).toBeTruthy()
+    expect(screen.getByText(/2 left/)).toBeTruthy()
     expect(adopt).not.toHaveBeenCalled()
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Continue/ }))
@@ -448,7 +448,7 @@ describe('the sign-in on the way to approving a kubemg login', () => {
 
   it('is the ordinary sign-in otherwise', async () => {
     await draw()
-    expect(screen.getByText('Use the account your administrator issued.')).toBeTruthy()
+    expect(screen.getByRole('heading', { name: 'Sign in' })).toBeTruthy()
     expect(screen.queryByText(/A command line is waiting/)).toBeNull()
   })
 })

@@ -1161,7 +1161,7 @@ function PodTable({
           {/* Ready rides beside the phase pill rather than a column of its own —
               1/1 only means something once you already know a pod is Running,
               so the two are one reading, not two. */}
-          <SortTh className="w-[28%] sm:w-[22%] md:w-[16%]" {...column('phase')}>
+          <SortTh className="w-[28%] sm:w-[22%] md:w-[19%]" {...column('phase')}>
             Phase
           </SortTh>
           {/* CPU and memory are the two numbers `kubectl top` answers with, in
@@ -1171,10 +1171,10 @@ function PodTable({
           <SortTh className="hidden sm:table-cell sm:w-[11%] md:w-[8%]" {...column('cpu')}>
             CPU
           </SortTh>
-          <SortTh className="hidden sm:table-cell sm:w-[11%] md:w-[9%]" {...column('memory')}>
+          <SortTh className="hidden sm:table-cell sm:w-[14%] md:w-[11%]" {...column('memory')}>
             Memory
           </SortTh>
-          <SortTh className="hidden md:table-cell md:w-[9%]" {...column('restarts')}>
+          <SortTh className="hidden md:table-cell md:w-[11%]" {...column('restarts')}>
             Restarts
           </SortTh>
           {/* A node name is long and this table is the one with the most columns,
@@ -1459,13 +1459,10 @@ function WorkloadTable({
               their measurements and the name takes what is left. */}
           <Th columnKey="name">Name</Th>
           <NamespaceHead show={showNamespace} />
-          <Th className="w-[22%] md:w-[13%]" columnKey="kind">
-            Kind
-          </Th>
           <Th className="w-[16%] md:w-[9%]" columnKey="ready">
             Ready
           </Th>
-          <Th className="hidden lg:table-cell lg:w-[26%]" columnKey="image">
+          <Th className="hidden lg:table-cell lg:w-[34%]" columnKey="image">
             Image
           </Th>
           <Th className="w-[16%] md:w-[10%]" columnKey="age">
@@ -1537,7 +1534,6 @@ const WorkloadRow = memo(function WorkloadRow({
         <VulnBadge kind={workload.kind} namespace={workload.namespace} name={workload.name} />
       </Td>
       <NamespaceCell show={showNamespace} namespace={workload.namespace} />
-      <Td className="text-meta text-muted">{workload.kind}</Td>
       <Td
         className={`font-data text-body ${
           workload.ready === workload.desired ? 'text-muted' : 'text-warn'
@@ -3112,9 +3108,6 @@ function CustomResourceTable({
         <tr>
           <Th columnKey="name">Name</Th>
           <NamespaceHead show={showNamespace} />
-          <Th className="hidden md:table-cell md:w-[22%]" columnKey="kind">
-            Kind
-          </Th>
           <Th className="hidden lg:table-cell lg:w-[20%]" columnKey="apiversion">
             API version
           </Th>
@@ -3133,9 +3126,6 @@ function CustomResourceTable({
               </Name>
             </Td>
             <NamespaceCell show={showNamespace} namespace={row.namespace} />
-            <Td className="hidden truncate text-body text-fg md:table-cell">
-              {row.kind || '-'}
-            </Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>{row.api_version || '-'}</Td>
             <Td className={AGE}><Age iso={row.created_at} /></Td>
             <ManifestCell onManifest={onManifest} name={row.name} namespace={row.namespace} />

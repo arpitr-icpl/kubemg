@@ -214,9 +214,7 @@ export function AccessReviewPanel({
 
   return (
     <Panel
-      eyebrow="The cluster's verdict"
       title="Can this identity do that?"
-      description="Asked of the cluster's own authorizer as a SubjectAccessReview, not derived from the bindings below. Creating a review is itself a write in RBAC's eyes, so a grant that may not create one is refused - by the cluster, in its own words."
       bodyClassName="flex flex-col gap-4 p-4"
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -226,7 +224,7 @@ export function AccessReviewPanel({
             htmlFor="review-subject"
             hint={
               identity && subject.trim() === identity.subject
-                ? `You, as kubemg impersonates you here${
+                ? `You${
                     identity.groups.length > 0 ? ` (${identity.groups.join(', ')})` : ''
                   }`
                 : 'A user, a group, or system:serviceaccount:<namespace>:<name>'
@@ -259,7 +257,7 @@ export function AccessReviewPanel({
         <Field
           label="Resource"
           htmlFor="review-resource"
-          hint="A subresource is written the way a Role writes it: pods/exec."
+          hint="Subresource as in a Role: pods/exec."
         >
           <TextInput
             id="review-resource"
@@ -279,7 +277,7 @@ export function AccessReviewPanel({
         <Field
           label="API group"
           htmlFor="review-group"
-          hint="Empty means the core group, not any group - which is why picking a known resource fills this in."
+          hint="Empty is the core group."
         >
           <TextInput
             id="review-group"
@@ -307,11 +305,10 @@ export function AccessReviewPanel({
       <p className="text-meta text-muted">
         {scope ? (
           <>
-            Asked in <span className="font-data">{scope}</span> - the namespace this page is open
-            on.
+            Asked in <span className="font-data">{scope}</span>.
           </>
         ) : (
-          'Asked cluster-wide, because this page is open across every namespace.'
+          'Asked cluster-wide.'
         )}
       </p>
 
@@ -353,8 +350,7 @@ function AccessReviewVerdict({ result }: { result: AccessReviewResult }) {
           <span className="flex items-start gap-2">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <span>
-              The authorizer could not decide. That is not a denial, and treating it as one would
-              be wrong about the cluster.
+              The authorizer could not decide. This is not a denial.
             </span>
           </span>
         </Notice>

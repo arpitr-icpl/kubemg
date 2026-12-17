@@ -276,7 +276,7 @@ export function ResourceInsights({
           </div>
           {rest > 0 ? (
             <span className="shrink-0 text-meta text-faint">
-              and {rest} more in the table
+              +{rest}
             </span>
           ) : null}
         </div>

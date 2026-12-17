@@ -273,7 +273,7 @@ function WorkloadFields({
           <Field
             label="Tag"
             htmlFor={`${id}-tag`}
-            hint="Left blank the cluster pulls :latest, which is a different image tomorrow."
+            hint="Blank pulls :latest."
           >
             <TextInput
               id={`${id}-tag`}
@@ -337,7 +337,6 @@ function WorkloadFields({
 
         <RowList<EnvEntry>
           label="Environment"
-          hint="A literal value, or one key out of a ConfigMap or a Secret."
           addLabel="Add variable"
           empty="No environment variables."
           entries={values.env}
@@ -404,7 +403,7 @@ function WorkloadFields({
 
       <Group
         title="Resources"
-        hint="A container with no limit is accounted for as nothing, which is what makes a node run out. Blank leaves the field out."
+        hint="Blank leaves the field out."
       >
         <Grid>
           <Field label="CPU request" htmlFor={`${id}-cpureq`}>
@@ -463,7 +462,7 @@ function WorkloadFields({
 
       <Group
         title="Security"
-        hint="On, the manifest declares non-root and forbids privilege escalation - what the workload posture scan reads. An image whose own USER is root will refuse to start under it, which is the point: change the image rather than the manifest."
+        hint="Images that run as root will not start."
       >
         <label className="flex items-center gap-2 text-body text-fg">
           <input
@@ -521,7 +520,7 @@ function ServiceFields({
         </Grid>
       </Group>
 
-      <Group title="Selector" hint="The labels a pod has to carry for this Service to send it traffic.">
+      <Group title="Selector">
         <RowList<LabelEntry>
           label="Labels"
           addLabel="Add label"
@@ -554,7 +553,6 @@ function ServiceFields({
       <Group title="Ports">
         <RowList<ServicePortEntry>
           label="Ports"
-          hint="The target may be a number or the container port's name."
           addLabel="Add port"
           empty="No ports."
           entries={values.ports}
@@ -631,7 +629,6 @@ function IngressFields({
           <Field
             label="Ingress class"
             htmlFor={`${id}-class`}
-            hint="Has to name a controller this cluster runs - the IngressClass list says which."
           >
             <TextInput
               id={`${id}-class`}
@@ -645,7 +642,7 @@ function IngressFields({
 
       <Group
         title="Routes"
-        hint="One row per URL. Rows sharing a host become one rule; a row with no host matches any."
+        hint="One row per URL."
       >
         <RowList<IngressFormValues['rules'][number]>
           label="Routes"
@@ -714,7 +711,7 @@ function IngressFields({
         <Field
           label="Certificate Secret"
           htmlFor={`${id}-tls`}
-          hint="Named, the hosts above are terminated with it. Blank writes no tls block at all."
+          hint="Blank writes no tls block."
         >
           <TextInput
             id={`${id}-tls`}
@@ -884,7 +881,6 @@ function ConfigMapFields({
 
       <Group
         title="Data"
-        hint="A value with newlines in it is written as a block scalar, so a whole file pasted here keeps its own indentation."
       >
         <RowList<ConfigMapFormValues['entries'][number]>
           label="Entries"

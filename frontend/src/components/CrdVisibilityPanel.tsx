@@ -4,7 +4,7 @@ import { errorMessage, fetchCRDVisibility, fetchCRDs, saveCRDVisibility } from '
 import type { Cluster, CustomResourceDefinition } from '../api/types'
 import { useInventory } from '../state/inventory-context'
 import { IntegrationGroup, IntegrationTile } from './IntegrationTile'
-import { Button, Notice, Panel, Pill, SearchInput, Segmented, Sheet, Switch } from './primitives'
+import { Button, Notice, Pill, SearchInput, Segmented, Sheet, Switch } from './primitives'
 
 /**
  * Which of this cluster's custom resources the Explore sidebar offers.
@@ -32,13 +32,8 @@ import { Button, Notice, Panel, Pill, SearchInput, Segmented, Sheet, Switch } fr
  */
 export function CrdVisibilityPanel({
   cluster,
-  className,
-  bare = false,
 }: {
   cluster: Cluster
-  className?: string
-  /** Drawn as a group inside somebody else's panel rather than as its own. */
-  bare?: boolean
 }) {
   const inventory = useInventory()
   const [crds, setCrds] = useState<CustomResourceDefinition[] | null>(null)
@@ -127,11 +122,6 @@ export function CrdVisibilityPanel({
           <Pill tone="idle">{hiddenHere} hidden</Pill>
         )
       }
-      link={
-        <span className="text-meta text-faint">
-          Navigation only - the cluster’s RBAC still decides what can be read.
-        </span>
-      }
       actions={chooseButton}
     >
       {error ? (
@@ -181,36 +171,13 @@ export function CrdVisibilityPanel({
     />
   ) : null
 
-  if (bare) {
-    return (
-      <IntegrationGroup
-        title="Explore sidebar"
-        description="Which of this cluster’s CRDs everybody browsing it is offered."
-      >
-        {tile}
-        {sheet}
-      </IntegrationGroup>
-    )
-  }
-
   return (
-    <>
-      <Panel
-        eyebrow="Explore"
-        title="Custom resources in the sidebar"
-        description={DESCRIPTION}
-        className={className}
-        bodyClassName="p-4"
-      >
-        {tile}
-      </Panel>
+    <IntegrationGroup title="Sidebar">
+      {tile}
       {sheet}
-    </>
+    </IntegrationGroup>
   )
 }
-
-const DESCRIPTION =
-  'Which of this cluster’s CRDs everybody browsing it is offered. This is what the navigation shows - it is not a permission.'
 
 /** How many API groups the summary names before it says how many more. */
 const GROUP_PREVIEW = 8
@@ -339,10 +306,7 @@ function CrdVisibilitySheet({
       {error ? <Notice tone="error">{error}</Notice> : null}
 
       <p className="text-meta text-muted">
-        A resource you turn off leaves the Explore sidebar for everybody on this cluster, including
-        you. It is still there - the manifest editor, a link somebody saved and{' '}
-        <span className="font-mono">kubectl</span> all reach it exactly as before, and what may be read
-        stays the cluster’s own RBAC to decide.
+        Hides a resource from everybody&rsquo;s sidebar. Access does not change.
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -462,9 +426,8 @@ function CrdVisibilitySheet({
 
       {absent.length > 0 ? (
         <Notice tone="info">
-          {absent.length === 1 ? 'One resource' : `${absent.length} resources`} this cluster no
-          longer serves are still on the hidden list, and are kept there in case the operator comes
-          back.
+          {absent.length} hidden {absent.length === 1 ? 'resource is' : 'resources are'} no longer served by this
+          cluster.
         </Notice>
       ) : null}
     </Sheet>
