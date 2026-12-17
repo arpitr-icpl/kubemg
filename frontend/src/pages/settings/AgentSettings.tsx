@@ -4,8 +4,7 @@ import { RotateCcw } from 'lucide-react'
 import { errorMessage, fetchSettings, updateSettings } from '../../api/client'
 import type { SettingsResponse } from '../../api/types'
 import { Button, Field, InfoTip, Notice, Panel, TextInput } from '../../components/primitives'
-import { settingSource } from '../../lib/settings'
-import { SettingsAside, SettingsLayout } from '../../components/settings/SettingsLayout'
+import { SettingsLayout } from '../../components/settings/SettingsLayout'
 import { useUnsavedGuard } from '../../lib/unsavedGuard'
 
 type Draft = {
@@ -125,49 +124,7 @@ export function AgentSettings() {
 
   return (
     <SettingsLayout
-      title="Agent settings"
-      aside={
-        settings ? (
-          <>
-            <SettingsAside
-              label="Agent image in force"
-              value={settings.effective.agent_image}
-              source={settingSource(settings.overrides.agent_image, settings.defaults.agent_image)}
-              reach="New install packages. Running agents keep their image until re-applied."
-            />
-            <SettingsAside
-              label="Agent namespace"
-              value={settings.effective.agent_namespace}
-              source={settingSource(settings.overrides.agent_namespace, settings.defaults.agent_namespace)}
-              reach="New installs only."
-            />
-            <SettingsAside
-              label="Image pull secret"
-              value={settings.effective.agent_image_pull_secret || 'none'}
-              source={settingSource(
-                settings.overrides.agent_image_pull_secret,
-                settings.defaults.agent_image_pull_secret,
-              )}
-              reach="New install packages and the next shell pod."
-            />
-            <SettingsAside
-              label="Browser shell"
-              value={settings.effective.shell_enabled ? settings.effective.shell_image || 'on' : 'off'}
-              reach={
-                settings.defaults.shell_enabled
-                  ? 'The next shell on every agent cluster. Open shells keep running.'
-                  : 'No shell image is set, so it stays off.'
-              }
-            />
-            <SettingsAside
-              label="Debug image"
-              value={settings.effective.debug_image}
-              source={settingSource(settings.overrides.debug_image, settings.defaults.debug_image)}
-              reach="The next debug container on any agent cluster."
-            />
-          </>
-        ) : null
-      }
+      title="Agent"
       actions={
         settings ? (
           <>
@@ -209,7 +166,7 @@ export function AgentSettings() {
               <Field
                 label="Agent image"
                 htmlFor="agent_image"
-                hint={`Default ${settings.defaults.agent_image}.`}
+                hint={draft.agent_image.trim() ? `Default ${settings.defaults.agent_image}` : undefined}
               >
                 <TextInput
                   id="agent_image"
@@ -223,7 +180,7 @@ export function AgentSettings() {
               <Field
                 label="Agent namespace"
                 htmlFor="agent_namespace"
-                hint={`Default ${settings.defaults.agent_namespace}.`}
+                hint={draft.agent_namespace.trim() ? `Default ${settings.defaults.agent_namespace}` : undefined}
               >
                 <TextInput
                   id="agent_namespace"
@@ -285,7 +242,7 @@ export function AgentSettings() {
               <Field
                 label="Shell image"
                 htmlFor="shell_image"
-                hint={`Default ${settings.defaults.shell_image || 'the build image'}.`}
+                hint={draft.shell_image.trim() ? `Default ${settings.defaults.shell_image || 'the build image'}` : undefined}
               >
                 <TextInput
                   id="shell_image"
@@ -299,7 +256,7 @@ export function AgentSettings() {
               <Field
                 label="Idle timeout (minutes)"
                 htmlFor="shell_idle_timeout_minutes"
-                hint={`Default ${settings.defaults.shell_idle_timeout_minutes} minutes.`}
+                hint={draft.shell_idle_timeout_minutes.trim() ? `Default ${settings.defaults.shell_idle_timeout_minutes}` : undefined}
               >
                 <TextInput
                   id="shell_idle_timeout_minutes"
@@ -313,7 +270,7 @@ export function AgentSettings() {
               <Field
                 label="Maximum lifetime (hours)"
                 htmlFor="shell_max_lifetime_hours"
-                hint={`Hours. Default ${settings.defaults.shell_max_lifetime_hours}.`}
+                hint={draft.shell_max_lifetime_hours.trim() ? `Default ${settings.defaults.shell_max_lifetime_hours}` : undefined}
                 info="Capped by the kubeconfig ceiling."
               >
                 <TextInput
@@ -338,7 +295,7 @@ export function AgentSettings() {
               <Field
                 label="Debug image"
                 htmlFor="debug_image"
-                hint={`Default ${settings.defaults.debug_image || 'the build default'}.`}
+                hint={draft.debug_image.trim() ? `Default ${settings.defaults.debug_image || 'the build default'}` : undefined}
               >
                 <TextInput
                   id="debug_image"

@@ -190,6 +190,10 @@ line over an area fading from its own slot colour, the latest sample is
 marked, gridlines are dashed, and the legend carries each series' latest
 reading.
 
+A settings page is one column of `Panel`s. A field shows the default as its
+placeholder and an override as its value; `Default N` appears under it only once
+it is overridden, and nothing beside the form restates what is in force.
+
 A list page keeps its filters in the query string through `lib/urlState`
 (`useUrlText`, `useUrlFlag`, `useUrlList`), so a narrowed list survives a
 reload and is a link. Writes replace the history entry and read the address as

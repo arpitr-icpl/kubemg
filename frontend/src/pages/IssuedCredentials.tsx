@@ -26,6 +26,7 @@ import {
   SearchInput,
   Segmented,
   StatTile,
+  StatTiles,
   Table,
   Td,
   Th,
@@ -238,7 +239,10 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
         {error ? <Notice tone="error">{error}</Notice> : null}
         {rowError ? <Notice tone="error">{rowError}</Notice> : null}
 
-        <div className={`grid grid-cols-2 gap-4 ${mine ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
+        <StatTiles
+          counts={[live.length, expiringSoon, unrevocable]}
+          className={`grid grid-cols-2 gap-4 ${mine ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}
+        >
           <StatTile
             icon={FileKey}
             label="Live"
@@ -259,7 +263,7 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
             tone={unrevocable > 0 ? 'warn' : 'neutral'}
           />
           {mine ? null : <StatTile icon={Users} label="Holders" value={holders} />}
-        </div>
+        </StatTiles>
 
         {blanket ? (
           <Notice tone={blanket.still_valid > 0 ? 'warn' : 'ok'}>
@@ -310,11 +314,11 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
               label="Filter credentials"
               placeholder="Filter by holder or cluster…"
             />
-            <span className="ml-auto text-body text-muted">
-              {visible.length === rows.length
-                ? `${rows.length} ${rows.length === 1 ? 'credential' : 'credentials'}`
-                : `${visible.length} of ${rows.length}`}
-            </span>
+            {visible.length === rows.length ? null : (
+              <span className="ml-auto text-body text-muted">
+                {visible.length} of {rows.length}
+              </span>
+            )}
           </div>
 
           <Table>

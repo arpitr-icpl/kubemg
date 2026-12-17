@@ -32,6 +32,7 @@ import {
   Select,
   Sheet,
   StatTile,
+  StatTiles,
   Table,
   Td,
   Th,
@@ -223,7 +224,7 @@ export function SessionRecordings() {
       <div className="flex min-w-0 flex-col gap-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatTiles counts={[total]} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StatTile icon={SquareTerminal} label="Recorded sessions" value={total} />
           <StatTile
             icon={MonitorPlay}
@@ -231,7 +232,6 @@ export function SessionRecordings() {
             value={enabled ? 'On' : 'Off'}
             data={false}
             tone={enabled ? 'ok' : 'warn'}
-            sub={enabled ? 'every new exec and attach' : 'nothing new is recorded'}
           />
           <StatTile
             icon={Eye}
@@ -239,7 +239,7 @@ export function SessionRecordings() {
             value={scopedToSelf ? 'Your own sessions' : 'Every session'}
             data={false}
           />
-        </div>
+        </StatTiles>
 
         {/* An empty list means two entirely different things, and the server says
             which: nobody opened a shell, or nobody was recording when they did. */}

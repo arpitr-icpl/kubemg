@@ -7,7 +7,7 @@ import { BANNER_TONE_CLASS, bannerTone, hasBanner } from '../../lib/branding'
 import { Button, Field, Notice, Panel, Select, TextInput } from '../../components/primitives'
 import { Lockup } from '../../components/Mark'
 import { OrganisationIdentityView } from '../../components/OrganisationIdentity'
-import { SettingsAside, SettingsLayout } from '../../components/settings/SettingsLayout'
+import { SettingsLayout } from '../../components/settings/SettingsLayout'
 import { useBranding } from '../../state/branding-context'
 import { useUnsavedGuard } from '../../lib/unsavedGuard'
 
@@ -114,20 +114,6 @@ export function BrandingSettings() {
   return (
     <SettingsLayout
       title="Branding"
-      aside={
-        <>
-          <SettingsAside
-            label="Sign-in page"
-            value={hasBanner(draft) ? 'Carries the banner' : 'No banner'}
-            reach="Drawn before sign-in, so anyone can see it."
-          />
-          <SettingsAside
-            label="Every page"
-            value={draft.footer_notice?.trim() ? draft.footer_notice : 'No notice'}
-            reach="Shown under every page."
-          />
-        </>
-      }
       actions={
         <>
           <Button
@@ -216,7 +202,7 @@ export function BrandingSettings() {
           <Field
             label="Banner"
             htmlFor="banner_text"
-            hint="Empty shows no banner."
+            hint="Anyone can read it, before signing in."
           >
             <TextInput
               id="banner_text"

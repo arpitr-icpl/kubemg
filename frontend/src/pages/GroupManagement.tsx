@@ -141,7 +141,6 @@ export function GroupManagement() {
               icon={UserRound}
               label="Accounts in a group"
               value={new Set(groups.flatMap((group) => group.member_ids)).size}
-              sub={`of ${users.length}`}
             />
             <StatTile
               icon={UserMinus}

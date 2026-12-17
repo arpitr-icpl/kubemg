@@ -210,7 +210,6 @@ export function UserManagement() {
             icon={UserCheck}
             label="Active"
             value={users.filter((entry) => entry.is_active).length}
-            sub={`of ${users.length}`}
             tone="ok"
           />
           <StatTile
@@ -223,7 +222,6 @@ export function UserManagement() {
             icon={Waypoints}
             label="Federated"
             value={users.filter((entry) => entry.auth_source !== 'local').length}
-            sub="signed in through a provider"
           />
         </div>
 
@@ -235,11 +233,11 @@ export function UserManagement() {
               label="Filter users"
               placeholder="Filter by name or email…"
             />
-            <span className="ml-auto text-body text-muted">
-              {visible.length === users.length
-                ? `${users.length} ${users.length === 1 ? 'account' : 'accounts'}`
-                : `${visible.length} of ${users.length}`}
-            </span>
+            {visible.length === users.length ? null : (
+              <span className="ml-auto text-body text-muted">
+                {visible.length} of {users.length}
+              </span>
+            )}
           </div>
 
           {/* Narrow screens drop email and last sign-in, the two columns that

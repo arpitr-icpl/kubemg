@@ -1,4 +1,3 @@
-import { ShieldCheck } from 'lucide-react'
 import type { RuntimeSettings } from '../../api/types'
 import { Chip, Field, InfoTip, Notice, Panel, TextInput } from '../primitives'
 
@@ -130,13 +129,8 @@ export function AuditSettingsPanel({
             a way to act unobserved, and an operator has to be able to read it
             before they untick anything. */}
         <Notice tone="info">
-          <span className="inline-flex items-baseline gap-1.5">
-            <ShieldCheck aria-hidden="true" className="size-3.5 translate-y-0.5" />
-            <span>
-              Always recorded: <strong>refusals</strong> and failures, open{' '}
-              <strong>sessions</strong>, and who <strong>replayed or deleted</strong> a recording.
-            </span>
-          </span>
+          Always recorded: <strong>refusals</strong> and failures, open <strong>sessions</strong>,
+          and who <strong>replayed or deleted</strong> a recording.
         </Notice>
 
       </Panel>
@@ -145,11 +139,10 @@ export function AuditSettingsPanel({
         title="Retention"
         bodyClassName="flex flex-col gap-4 p-4"
       >
-        <p className="text-body text-muted">Older records are deleted for good.</p>
         <Field
           label="Audit trail (days)"
           htmlFor="audit_retention_days"
-          hint={`Days, default ${defaults.audit_retention_days}. Older records are deleted.`}
+          hint={`Default ${defaults.audit_retention_days}. Older records are deleted for good.`}
           error={retentionError}
         >
           <TextInput
@@ -165,13 +158,12 @@ export function AuditSettingsPanel({
             onChange={(event) => onRetentionChange(event.target.value)}
           />
         </Field>
-        <Effective label="In use" value={`${effective.audit_retention_days} days`} />
 
         <Field
           label="Session recordings (days)"
           htmlFor="session_recording_retention_days"
-          hint="Days. Empty follows the audit window."
-          info="Cannot be longer than the audit window."
+          hint="Empty follows the audit trail."
+          info="Cannot be longer than the audit trail."
           error={recordingRetentionError}
         >
           <TextInput
@@ -187,10 +179,6 @@ export function AuditSettingsPanel({
             onChange={(event) => onRecordingRetentionChange(event.target.value)}
           />
         </Field>
-        <Effective
-          label="In use"
-          value={`${effective.session_recording_retention_days} days`}
-        />
 
         {/* This lives beside retention rather than beside the exec-session
             switch below: it is governed by the same window, deleted the same
@@ -224,14 +212,10 @@ export function AuditSettingsPanel({
             }
           />
         </span>
-        <Effective
-          label="Right now"
-          value={effective.record_manifest_diffs ? 'kept' : 'not kept'}
-        />
       </Panel>
 
       <Panel
-        title="Interactive session capture"
+        title="Session recording"
         bodyClassName="flex flex-col gap-4 p-4"
       >
         {effective.recording_available ? (
@@ -251,10 +235,6 @@ export function AuditSettingsPanel({
                 tip="Off stops the next session being recorded. Sessions are still audited."
               />
             </span>
-            <Effective
-              label="Right now"
-              value={effective.record_exec_sessions ? 'recording' : 'not recording'}
-            />
           </>
         ) : (
           // A switch that silently does nothing is worse than one that says why.
@@ -265,14 +245,5 @@ export function AuditSettingsPanel({
         )}
       </Panel>
     </>
-  )
-}
-
-function Effective({ label, value }: { label: string; value: string }) {
-  return (
-    <p className="flex flex-wrap items-baseline gap-2 rounded-control bg-raised px-3 py-2">
-      <span className="label">{label}</span>
-      <span className="min-w-0 truncate font-data text-body text-fg">{value}</span>
-    </p>
   )
 }

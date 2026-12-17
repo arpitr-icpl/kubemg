@@ -61,14 +61,14 @@ including the ones the console hands out. See [Kubernetes](kubernetes.md#mirrore
 [Docker Compose](docker-compose.md#air-gapped-installs).
 
 The three cluster-side images can also be changed later, without a restart, on
-the **Agent settings** page.
+the **Admin → Settings → Agent** page.
 
 ## A mirror that requires authentication
 
 The pulling pod is on your cluster, so the pull secret is too. kubemg only
 **names** the Secret; it never holds the registry credentials.
 
-1. Name the Secret once for the whole install: **Agent settings → Image pull
+1. Name the Secret once for the whole install: **Admin → Settings → Agent → Image pull
    secret**, `KUBEMG_AGENT_IMAGE_PULL_SECRET`, or the chart's
    `agent.imagePullSecret`. It is the name of a `docker-registry` Secret in the
    agent namespace, the same name on every cluster.

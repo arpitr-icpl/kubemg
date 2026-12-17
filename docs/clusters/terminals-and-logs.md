@@ -142,7 +142,7 @@ The credential written into the shell is listed under **You → My access**, mar
 
 ### Operator settings
 
-Under **Admin → Agent settings**:
+Under **Admin → Settings → Agent**:
 
 | Setting | Environment | Default |
 | --- | --- | --- |

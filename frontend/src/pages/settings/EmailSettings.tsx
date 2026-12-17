@@ -10,7 +10,7 @@ import {
 } from '../../api/client'
 import type { SMTPRelay, SMTPSecurity } from '../../api/types'
 import { Button, Field, Notice, Panel, Select, TextInput } from '../../components/primitives'
-import { SettingsAside, SettingsLayout } from '../../components/settings/SettingsLayout'
+import { SettingsLayout } from '../../components/settings/SettingsLayout'
 import { useUnsavedGuard } from '../../lib/unsavedGuard'
 import { useAuth } from '../../state/auth-context'
 import { useConfirm } from '../../state/confirm-context'
@@ -22,13 +22,13 @@ const SECURITY: { value: SMTPSecurity; label: string; hint: string }[] = [
   {
     value: 'starttls',
     label: 'STARTTLS',
-    hint: 'Connects in plain text and upgrades to TLS before anything is sent. A relay that does not offer the upgrade is refused, never used unencrypted.',
+    hint: 'A relay that does not offer the upgrade is refused.',
   },
-  { value: 'tls', label: 'TLS', hint: 'TLS from the first byte, usually on port 465.' },
+  { value: 'tls', label: 'TLS', hint: 'Usually port 465.' },
   {
     value: 'none',
     label: 'None',
-    hint: 'Plain text. Only for a relay that needs no login; a password is never sent this way except to this host.',
+    hint: 'Plain text. A login is refused unless the relay is this host.',
   },
 ]
 
@@ -194,24 +194,6 @@ export function EmailSettings() {
   return (
     <SettingsLayout
       title="Email"
-      aside={
-        relay ? (
-          <>
-            <SettingsAside
-              label="Relay in force"
-              value={stored ? `${stored.host}:${stored.port}` : 'None - no mail is sent'}
-              reach="Password reminders go 14, 7, 3 and 1 days before expiry."
-            />
-            {stored ? (
-              <SettingsAside
-                label="Sends as"
-                value={stored.from}
-                reach={stored.username ? `Signs in to the relay as ${stored.username}.` : 'Sends without a login.'}
-              />
-            ) : null}
-          </>
-        ) : null
-      }
       actions={
         relay ? (
           <>
@@ -242,6 +224,7 @@ export function EmailSettings() {
         {relay ? (
           <Panel
             title="SMTP relay"
+            info="Password reminders go out 14, 7, 3, 1 and 0 days before expiry. Without a relay no mail is sent."
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">

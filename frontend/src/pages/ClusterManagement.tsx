@@ -5,7 +5,6 @@ import { checkCluster, deleteCluster, errorMessage } from '../api/client'
 import type { Cluster } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { ClusterLabelsSheet } from '../components/ClusterLabelsSheet'
-import { LinkStatus } from '../components/LinkStatus'
 import {
   Age,
   Chip,
@@ -27,7 +26,6 @@ import {
 import { railChip } from '../lib/branding'
 import { fleetLinkCounts, newestAgentVersion } from '../lib/fleet'
 import { AGENT_BEHIND, AGENT_FILTER_PARAM, agentsBehind } from '../lib/fleetStrip'
-import { linkState } from '../lib/status'
 import { useClusters } from '../state/clusters-context'
 import { useConfirm } from '../state/confirm-context'
 import { useResult } from '../state/result-context'
@@ -182,11 +180,11 @@ export function ClusterManagement() {
                 <X aria-hidden="true" className="size-3.5" />
               </Chip>
             ) : null}
-            <span className="ml-auto text-body text-muted">
-              {visible.length === clusters.length
-                ? `${clusters.length} ${clusters.length === 1 ? 'cluster' : 'clusters'}`
-                : `${visible.length} of ${clusters.length}`}
-            </span>
+            {visible.length === clusters.length ? null : (
+              <span className="ml-auto text-body text-muted">
+                {visible.length} of {clusters.length}
+              </span>
+            )}
           </div>
 
           {/* Narrow screens drop the two widest, least scannable columns rather
@@ -199,11 +197,10 @@ export function ClusterManagement() {
                     rather than derived is that two of them must not collide —
                     and a collision is only visible when they are in a line. */}
                 <Th className="hidden md:table-cell md:w-[6%]">Chip</Th>
-                <Th className="w-[26%] md:w-[9%]">Environment</Th>
-                <Th className="hidden md:table-cell md:w-[14%]">Link</Th>
-                <Th className="hidden md:table-cell md:w-[18%]">API server</Th>
-                <Th className="w-[24%] md:w-[12%]">State</Th>
-                <Th className="hidden md:table-cell md:w-[9%]">Version</Th>
+                <Th className="w-[26%] md:w-[11%]">Environment</Th>
+                <Th className="hidden md:table-cell md:w-[20%]">API server</Th>
+                <Th className="w-[24%] md:w-[18%]">State</Th>
+                <Th className="hidden md:table-cell md:w-[13%]">Version</Th>
                 <Th align="right" className="w-[12%] md:w-[12%]">
                   <span className="sr-only">Actions</span>
                 </Th>
@@ -227,18 +224,13 @@ export function ClusterManagement() {
                   <Td>
                     <EnvironmentTag environment={cluster.environment} />
                   </Td>
-                  <Td className="hidden md:table-cell">
-                    {/* The API server column already says which way the link
-                        runs, so the badge stands alone. */}
-                    <LinkStatus state={linkState(cluster)} />
-                  </Td>
                   <Td
                     className="hidden truncate font-data text-meta text-muted md:table-cell"
                     title={cluster.api_url}
                   >
                     {/* An agent cluster has no API URL here on purpose: KubeMG
                         never learns one, it just answers the tunnel. */}
-                    {cluster.api_url || 'via agent tunnel'}
+                    {cluster.api_url || 'Agent tunnel'}
                   </Td>
                   <Td title={cluster.status_message}>
                     <span className="flex flex-col items-start gap-0.5">

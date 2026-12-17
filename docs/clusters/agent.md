@@ -167,7 +167,7 @@ The agent image is public at `ghcr.io/kubemg/kubemg-agent` (amd64 and arm64, no 
 KUBEMG_AGENT_IMAGE=registry.internal/kubemg/kubemg-agent:0.17.4
 ```
 
-If the mirror needs authentication, name a pull secret under **Agent settings → Image pull secret** (or `KUBEMG_AGENT_IMAGE_PULL_SECRET`). The manifest names it, and the install package's first step creates it from credentials in your shell; kubemg never holds them. For sites that receive images on physical media, `make save-images` writes every image an install needs into one `docker load` tarball. See [Air-gapped installs](../install/air-gapped.md).
+If the mirror needs authentication, name a pull secret under **Admin → Settings → Agent → Image pull secret** (or `KUBEMG_AGENT_IMAGE_PULL_SECRET`). The manifest names it, and the install package's first step creates it from credentials in your shell; kubemg never holds them. For sites that receive images on physical media, `make save-images` writes every image an install needs into one `docker load` tarball. See [Air-gapped installs](../install/air-gapped.md).
 
 To build the image yourself:
 

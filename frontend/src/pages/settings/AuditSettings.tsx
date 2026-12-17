@@ -6,8 +6,7 @@ import type { SettingsResponse } from '../../api/types'
 import { Button, Notice } from '../../components/primitives'
 import { AuditForwardingPanel } from '../../components/settings/AuditForwardingPanel'
 import { AuditSettingsPanel } from '../../components/settings/AuditSettingsPanel'
-import { settingSource } from '../../lib/settings'
-import { SettingsAside, SettingsLayout } from '../../components/settings/SettingsLayout'
+import { SettingsLayout } from '../../components/settings/SettingsLayout'
 import { useUnsavedGuard } from '../../lib/unsavedGuard'
 
 /**
@@ -150,46 +149,7 @@ export function AuditSettings() {
 
   return (
     <SettingsLayout
-      title="Audit settings"
-      aside={
-        settings ? (
-          <>
-            <SettingsAside
-              label="Trail kept for"
-              value={`${settings.effective.audit_retention_days} days`}
-              source={settingSource(
-                settings.overrides.audit_retention_days,
-                settings.defaults.audit_retention_days,
-              )}
-              reach="Shortening deletes older records on the next pass."
-            />
-            <SettingsAside
-              label="Recordings kept for"
-              value={`${settings.effective.session_recording_retention_days} days`}
-              source={settingSource(settings.overrides.session_recording_retention_days, 0)}
-              reach="Capped by the trail's window."
-            />
-            <SettingsAside
-              label="Verbs recorded"
-              value={
-                settings.effective.audit_verbs_selected
-                  ? settings.effective.audit_verbs.join(', ')
-                  : 'every verb'
-              }
-              reach="Refusals and streaming calls are always recorded."
-            />
-            <SettingsAside
-              label="Session recording"
-              value={settings.effective.record_exec_sessions ? 'on' : 'off'}
-              reach={
-                settings.effective.recording_available
-                  ? 'Every exec and attach from now on.'
-                  : 'No recording directory is set, so it stays off.'
-              }
-            />
-          </>
-        ) : null
-      }
+      title="Audit & retention"
       actions={
         settings ? (
           <>
