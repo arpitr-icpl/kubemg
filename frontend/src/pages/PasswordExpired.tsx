@@ -31,8 +31,6 @@ export function PasswordExpired() {
           has to change.
         </>
       }
-      lede="Nothing else in the console opens until it does. Kubeconfigs and kubemg command-line sessions you already hold keep working."
-      footnote="Choose a password you have not used here before."
     >
       <PasswordExpiredBody user={user} onSignOut={signOut} />
     </AuthLayout>

@@ -87,8 +87,7 @@ export function PasswordSheet({ onClose, onRevoked }: {
 
       {done ? (
         <Notice tone="ok">
-          Your password is changed. Sessions already signed in keep working - the password is what
-          opens a new one.
+          Password changed.
           {done.credentials ? (
             <>
               {' '}

@@ -12,13 +12,11 @@ import {
 } from '../api/client'
 import type { Cluster, Group, K8sRole, Permission, SubjectType, User } from '../api/types'
 import { AppShell } from '../components/AppShell'
-import { useDisclosureState } from '../lib/disclosures'
 import { formatInstant } from '../lib/time'
 import {
   Avatar,
   Button,
   DetailList,
-  Disclosure,
   EmptyState,
   EnvironmentTag,
   Field,
@@ -28,7 +26,6 @@ import {
   Sheet,
   TextInput,
 } from '../components/primitives'
-import { useAuth } from '../state/auth-context'
 import { useClusters } from '../state/clusters-context'
 import { useConfirm } from '../state/confirm-context'
 import { useUrlText } from '../lib/urlState'
@@ -57,12 +54,7 @@ function cellKey(subjectId: number, clusterId: number) {
 }
 
 export function PermissionsMatrix() {
-  const { user: viewer } = useAuth()
   const { clusters } = useClusters()
-  const [scopeOpen, setScopeOpen] = useDisclosureState(
-    'permissions-matrix.scope',
-    viewer?.id ?? null,
-  )
   // Which matrix is showing is part of the address, so a link opens on it.
   const [tabParam, setTabParam] = useUrlText('subjects', 'user')
   const tab: SubjectType = tabParam === 'group' ? 'group' : 'user'
@@ -156,12 +148,10 @@ export function PermissionsMatrix() {
           <Notice tone="warn">
             <strong className="font-semibold">
               {directClusters === clusters.length
-                ? 'These grants govern kubemg, not the cluster.'
-                : `${directClusters} of these clusters use direct mode, where a grant governs kubemg rather than the cluster.`}
+                ? 'Direct mode: roles are not applied.'
+                : `${directClusters} of these clusters use direct mode: roles are not applied there.`}
             </strong>{' '}
-            In direct mode kubemg issues a token but creates no RoleBinding, so a grant decides what
-            someone sees here and what their kubeconfig claims. Agent-based clusters bind these roles
-            for real, and the cluster&rsquo;s own RBAC decides.
+            Grants govern kubemg only.
           </Notice>
         ) : null}
 
@@ -175,50 +165,24 @@ export function PermissionsMatrix() {
               { value: 'group', label: 'Groups', count: groups.length },
             ]}
           />
-          <span className="text-meta text-muted">
-            Click a cell to grant, change, or revoke access.
-          </span>
         </div>
 
-        {/* What this page governs, and what it does not. A grant here decides
-            which cluster and namespaces KubeMG will carry somebody to; what they
-            may then *do* is the cluster's decision, and that is a different
-            model living in a different place. Saying so is only honest if the
-            console can show the other one, which it now can — folded behind
-            one line rather than left open ahead of the matrix, and
-            remembered per person from here on. */}
         {rbacCluster ? (
-          <Disclosure
-            open={scopeOpen}
-            onOpenChange={setScopeOpen}
-            summary="What these grants govern, and what they do not"
+          <Link
+            to={`/clusters/${rbacCluster.id}/explore/clusterroles`}
+            className="text-meta text-accent hover:underline"
           >
-            <p className="text-meta text-muted">
-              These grants govern kubemg. On an agent cluster the substantive
-              &ldquo;may they&rdquo; is the cluster&rsquo;s, decided by its own RBAC through
-              impersonation -{' '}
-              <Link
-                to={`/clusters/${rbacCluster.id}/explore/clusterroles`}
-                className="text-accent hover:underline"
-              >
-                read what {rbacCluster.name} itself binds
-              </Link>
-              , and ask it directly whether an identity may do something.
-            </p>
-          </Disclosure>
+            Read what {rbacCluster.name} itself binds
+          </Link>
         ) : null}
 
         {clusters.length === 0 || subjects.length === 0 ? (
           <div className="card">
             <EmptyState
-              title="Nothing to map yet"
-            >
-              {clusters.length === 0
-                ? 'Register a cluster first.'
-                : tab === 'user'
-                  ? 'Add a user first.'
-                  : 'Create a group first.'}
-            </EmptyState>
+              title={
+                clusters.length === 0 ? 'No clusters' : tab === 'user' ? 'No users' : 'No groups'
+              }
+            />
           </div>
         ) : (
           <div className="card min-w-0 overflow-hidden">

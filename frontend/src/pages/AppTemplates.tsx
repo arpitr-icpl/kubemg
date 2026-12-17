@@ -177,10 +177,7 @@ export function AppTemplates() {
           </Table>
 
           {!loading && templates.length === 0 ? (
-            <EmptyState title="No templates yet">
-              Add one from scratch, or open an object already in a cluster and save its manifest as a
-              template - that is the path most templates here come from.
-            </EmptyState>
+            <EmptyState title="No templates yet" />
           ) : null}
         </div>
       </div>
@@ -270,8 +267,8 @@ function TemplateEditorSheet({
           error={name && !nameValid ? 'Lowercase letters, digits, dashes and dots.' : undefined}
           hint={
             template
-              ? 'The address this template is stored and rendered from - renaming means writing a new one.'
-              : 'What this template is addressed by when it is rendered.'
+              ? 'Renaming writes a new template.'
+              : undefined
           }
         >
           <TextInput
@@ -303,9 +300,7 @@ function TemplateEditorSheet({
         <span className="label">Manifests</span>
         <YamlView value={manifests} onChange={setManifests} className="min-h-[320px] flex-1" />
         <p className="text-meta text-muted">
-          One or more documents, separated by <span className="font-mono">---</span>. A placeholder
-          matches a declared parameter's name; the render call refuses one that is undeclared or, if
-          required, left unfilled.
+          Separate documents with <span className="font-mono">---</span>.
         </p>
       </div>
     </Sheet>

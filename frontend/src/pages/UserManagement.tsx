@@ -170,7 +170,7 @@ export function UserManagement() {
     const confirmed = await confirm({
       eyebrow: 'Account',
       title: `Delete ${target.username}?`,
-      body: 'Their cluster grants and group memberships go with them, and any kubeconfig they hold stops being useful when it expires. What they did stays in the audit trail.',
+      body: 'Their grants and group memberships go with them. What they did stays in the audit trail.',
       confirmLabel: 'Delete',
     })
     if (!confirmed) return
@@ -339,7 +339,7 @@ export function UserManagement() {
                             !(await confirm({
                               eyebrow: row.username,
                               title: `Disable ${row.username}`,
-                              body: 'They cannot sign in from now, and kubeconfigs they hold stop being accepted. Their grants and group memberships are kept for when the account is activated again.',
+                              body: 'They cannot sign in and their kubeconfigs stop working. Grants are kept.',
                               confirmLabel: 'Disable',
                               tone: 'danger',
                             }))
@@ -567,7 +567,7 @@ function AddUserSheet({
       <Field
         label="Initial password"
         htmlFor="password"
-        hint="At least 8 characters. There is no self-service reset yet, so share it out of band."
+        hint="At least 8 characters."
       >
         <TextInput
           id="password"
@@ -582,7 +582,7 @@ function AddUserSheet({
       <Field
         label="System role"
         htmlFor="system_role"
-        hint="Admins manage clusters, users, and permissions. Only a super admin can create another one."
+        hint="Only a super admin can create another."
       >
         <Select
           id="system_role"

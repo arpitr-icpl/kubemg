@@ -183,7 +183,7 @@ export function SessionRecordings() {
     const confirmed = await confirm({
       eyebrow: 'Session recording',
       title: `Delete the recording of ${session.username}'s session in ${sessionTarget(session)}?`,
-      body: 'It is audit evidence and there is no second copy: deleting it cannot be undone. The audit records of the session itself stay.',
+      body: 'There is no second copy. Deleting cannot be undone; the audit records stay.',
       confirmLabel: 'Delete',
     })
     if (!confirmed) return
@@ -245,17 +245,15 @@ export function SessionRecordings() {
             which: nobody opened a shell, or nobody was recording when they did. */}
         {!enabled ? (
           <Notice tone="warn">
-            Session recording is switched off on this server, so nothing new is being recorded.
-            Sessions still appear in the audit trail. Turn it on with{' '}
-            <span className="font-mono">KUBEMG_SESSION_RECORDING_ENABLED</span> and a writable{' '}
+            Session recording is off, so nothing new is recorded. Set{' '}
+            <span className="font-mono">KUBEMG_SESSION_RECORDING_ENABLED</span> and{' '}
             <span className="font-mono">KUBEMG_SESSION_RECORDING_DIR</span>.
           </Notice>
         ) : null}
 
         {scopedToSelf ? (
           <Notice tone="info">
-            You are seeing your own sessions. Replaying somebody else&rsquo;s is a capability of
-            its own, separate from administering kubemg, and only a super admin can grant it.
+            You see your own sessions. Only a super admin can grant replay of others.
           </Notice>
         ) : null}
 
@@ -414,13 +412,7 @@ export function SessionRecordings() {
           ) : null}
 
           {!loading && sessions.length === 0 ? (
-            <EmptyState
-              title={enabled ? 'No sessions recorded yet' : 'Recording is switched off'}
-            >
-              {enabled
-                ? 'Every exec and attach through the proxy is recorded in full and lands here, whether it was opened from the console or from kubectl.'
-                : 'Sessions opened while recording is off are still in the audit trail, but there is no recording to replay.'}
-            </EmptyState>
+            <EmptyState title={enabled ? 'No sessions recorded' : 'Recording is off'} />
           ) : null}
 
           {total > PAGE_SIZE ? (
@@ -450,16 +442,6 @@ export function SessionRecordings() {
           ) : null}
         </div>
 
-        <p className="text-meta text-muted">
-          A recording is what was done in a shell, not just that one was opened - the audit trail
-          says the second, this says the first. Only output is drawn on the terminal; what was typed
-          has its own view, because a pty echoes keystrokes back and drawing both would double every
-          character. Recordings are pruned on the same retention window as the audit trail.
-        </p>
-        <p className="text-meta text-muted">
-          Watching a recording is itself audited - the trail records who replayed which session,
-          refusals included - and a recording written under a recording key is encrypted at rest.
-        </p>
       </div>
 
       {replaying ? (

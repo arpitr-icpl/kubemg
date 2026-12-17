@@ -332,7 +332,16 @@ export function IconButton({
  * an `absolute` menu would be clipped by that implicit vertical scrollbar
  * instead of floating over the page.
  */
-export function RowMenu({ label, children }: { label: string; children: ReactNode }) {
+export function RowMenu({
+  label,
+  className = 'size-8 rounded-control text-muted hover:bg-raised hover:text-fg',
+  children,
+}: {
+  label: string
+  /** The trigger's size and tone, where it does not sit on a row. */
+  className?: string
+  children: ReactNode
+}) {
   const [open, setOpen] = useState(false)
   const [rect, setRect] = useState<{ top: number; right: number } | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
@@ -377,7 +386,7 @@ export function RowMenu({ label, children }: { label: string; children: ReactNod
           if (box) setRect({ top: box.bottom + 4, right: window.innerWidth - box.right })
           setOpen((current) => !current)
         }}
-        className="inline-grid size-8 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-raised hover:text-fg"
+        className={`inline-grid shrink-0 place-items-center transition-colors ${className}`}
       >
         <MoreVertical aria-hidden="true" className="size-3.5" />
         <span className="sr-only">{label}</span>
@@ -390,7 +399,7 @@ export function RowMenu({ label, children }: { label: string; children: ReactNod
               aria-label={label}
               onClick={() => setOpen(false)}
               style={{ top: rect.top, right: rect.right }}
-              className="pop-in card fixed z-40 flex w-44 flex-col gap-0.5 p-1 lift"
+              className="pop-in card fixed z-40 flex w-48 flex-col gap-0.5 p-1 lift"
             >
               {children}
             </div>,
@@ -875,7 +884,7 @@ export function StatTile({
       </span>
       <span
         className={`mt-1 min-w-0 break-words ${
-          data ? 'font-data text-figure tabular-nums' : 'text-title'
+          data ? `font-data text-figure ${typeof value === 'string' && /[a-z]/i.test(value) ? '' : 'tabular-nums'}` : 'text-title'
         } ${dim ? 'text-muted' : STAT_VALUE[tone]}`}
       >
         {value}
@@ -1197,7 +1206,7 @@ export function InfoTip({
   useEffect(() => {
     if (import.meta.env.DEV && tipRef.current?.querySelector(INTERACTIVE)) {
       console.error(
-        `InfoTip "${label}" holds a link or a control. A tip is not in the tab order, so it cannot be reached there; put it on the page instead.`,
+        `InfoTip "${label}" holds a link or a control, which a tip cannot be tabbed to. Put it on the page.`,
       )
     }
   }, [label, tip])
@@ -1705,6 +1714,8 @@ function useOverlay(panel: React.RefObject<HTMLElement | null>, onClose: () => v
 export function Sheet({
   title,
   eyebrow,
+  status,
+  actions,
   onClose,
   children,
   footer,
@@ -1713,7 +1724,11 @@ export function Sheet({
   canvas = false,
 }: {
   title: ReactNode
-  eyebrow?: string
+  eyebrow?: ReactNode
+  /** The object's state, beside its name. */
+  status?: ReactNode
+  /** What can be done to the object, beside Close. */
+  actions?: ReactNode
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
@@ -1784,17 +1799,27 @@ export function Sheet({
         tabIndex={-1}
         className={`sheet-in relative my-2 mr-2 flex h-[calc(100%-1rem)] w-full flex-col overflow-hidden rounded-card border border-line bg-surface shadow-lift outline-none max-sm:m-0 max-sm:h-full max-sm:rounded-none ${SHEET_WIDTH[width]}`}
       >
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-          <div className="min-w-0">
-            <h2 id={titleId} className="truncate text-title text-fg">
-              {title}
-            </h2>
+        <header className="flex shrink-0 flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-line-soft px-5 pt-4 pb-3.5 sm:flex-nowrap">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 id={titleId} className="truncate text-title text-fg">
+                {title}
+              </h2>
+              {status}
+            </div>
             {/* What the sheet is about, said under its title rather than as a
                 micro-label above it. */}
             {eyebrow ? (
               <p className="mt-0.5 truncate text-body text-muted">{eyebrow}</p>
             ) : null}
           </div>
+          {/* On a phone the actions take a line of their own, so they never
+              squeeze the name out of the header. */}
+          {actions ? (
+            <div className="order-last flex w-full items-center gap-2 sm:order-none sm:w-auto sm:shrink-0">
+              {actions}
+            </div>
+          ) : null}
           <IconButton label="Close" onClick={onClose} type="button" className="rounded-full">
             <X aria-hidden="true" className="size-4" />
           </IconButton>
@@ -2148,7 +2173,6 @@ export function ArcGauge({
   value,
   percent,
   capacity,
-  free,
   className,
 }: {
   label: string
@@ -2158,8 +2182,6 @@ export function ArcGauge({
   percent?: number
   /** The denominator, already formatted. Omitted when there is none. */
   capacity?: string
-  /** What is left, already formatted — the figure the next decision is made on. */
-  free?: string
   className?: string
 }) {
   const bounded = percent !== undefined && capacity !== undefined
@@ -2228,11 +2250,6 @@ export function ArcGauge({
         <span className="font-data font-semibold text-fg tabular-nums">{value}</span>
         <span className="font-data tabular-nums">{bounded ? `/ ${capacity}` : 'no limit'}</span>
       </p>
-      {free ? (
-        <p className="mt-0.5 text-meta text-muted">
-          <span className="font-data tabular-nums">{free}</span> free
-        </p>
-      ) : null}
     </div>
   )
 }

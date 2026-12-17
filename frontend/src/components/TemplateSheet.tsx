@@ -314,7 +314,6 @@ export function TemplateSheet({
             <Field
               label="Namespace"
               htmlFor="tpl_namespace"
-              hint="Where every namespaced object below is created - the namespace is the address, not a line in any of the manifests."
               error={missingNamespace ? 'No namespace is available for this cluster and grant.' : undefined}
             >
               <Select
@@ -366,8 +365,7 @@ export function TemplateSheet({
               <span className="inline-flex items-start gap-1.5">
                 <Check aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                 <span>
-                  Created what the cluster accepted. Open a row from the list behind this to see what
-                  it stored, including everything it filled in itself.
+                  Created what the cluster accepted.
                 </span>
               </span>
             </Notice>
@@ -437,8 +435,7 @@ function TemplatePicker({
   if (templates.length === 0) {
     return (
       <Notice tone="info">
-        No templates yet. An admin adds one from the app templates page - or by saving one from an
-        object already in a cluster.
+        No templates yet. An admin adds them.
       </Notice>
     )
   }

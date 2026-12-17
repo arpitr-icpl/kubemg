@@ -74,9 +74,7 @@ export function FeedbackSheet({ version, onClose }: { version?: string; onClose:
     >
       <div className="flex flex-col gap-4">
         <p className="text-body text-muted">
-          Your note opens as a new discussion on the kubemg GitHub repository, ready to post from
-          your own GitHub account. Nothing is sent from this server, and the discussion is public:
-          leave out cluster names, addresses and anything else about your install.
+          Opens a public GitHub discussion. Leave out cluster names and addresses.
         </p>
         <Field label="Kind" htmlFor={`${id}-category`}>
           <Select id={`${id}-category`} value={category} onChange={(event) => setCategory(event.target.value)}>

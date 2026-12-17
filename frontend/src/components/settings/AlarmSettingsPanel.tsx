@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { BellRing, CheckCircle2, Pencil, Plus, Send, Trash2, XCircle } from 'lucide-react'
+import { CheckCircle2, Pencil, Plus, Send, Trash2, XCircle } from 'lucide-react'
 import {
   createAlarmChannel,
   createAlarmRule,
@@ -69,16 +69,16 @@ const KIND_LABEL: Record<AlarmChannelKind, string> = {
     address to the wrong path is the most common way one of these silently 404s. */
 const KIND_HINT: Record<AlarmChannelKind, string> = {
   alertmanager:
-    'The v2 alerts endpoint, usually https://alertmanager.example.com/api/v2/alerts. Alarms then route through your existing silences and on-call rotation rather than beside them.',
-  slack: 'An incoming webhook URL. The URL is the credential, so it needs no token.',
+    'The v2 alerts endpoint, usually https://alertmanager.example.com/api/v2/alerts.',
+  slack: 'An incoming webhook URL.',
   teams:
-    'A Teams incoming webhook URL. Like Slack’s, the URL is the credential. Alarms arrive as an Adaptive Card - and so do access approval requests, if you use the just-in-time workflow.',
+    'A Teams incoming webhook URL.',
   pagerduty:
     'https://events.pagerduty.com/v2/enqueue, with the integration’s Events API v2 routing key.',
   servicenow:
     'The Table API incident endpoint, usually https://your-instance.service-now.com/api/now/table/incident, with a user that may open one.',
   webhook:
-    'Any endpoint that accepts JSON. It receives the signal itself rather than a vendor envelope, which is what a SIEM’s own parsers want.',
+    'Any endpoint that accepts JSON.',
 }
 
 const SEVERITY_TONE: Record<AlarmSeverity, Tone> = {
@@ -231,9 +231,7 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
         {rules && !rules.dispatcher_running ? (
           <div className="px-4 pt-4">
             <Notice tone="warn">
-              No alarm dispatcher is running on this server, so nothing configured here will be
-              delivered. Rules can still be written; they will start firing when a server with the
-              dispatcher enabled picks them up.
+              No alarm dispatcher is running, so nothing here is delivered.
             </Notice>
           </div>
         ) : null}
@@ -242,7 +240,7 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
 
         {!loading && channels.length === 0 ? (
           <p className="px-4 py-6 text-body text-muted">
-            No channels yet. Add one and a rule can start delivering to it.
+            No channels yet.
           </p>
         ) : null}
 
@@ -336,8 +334,8 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
         {rules && rules.rules.length === 0 ? (
           <p className="px-4 py-6 text-body text-muted">
             {channels.length === 0
-              ? 'Add a channel first - a rule with nowhere to deliver looks like coverage and is not.'
-              : 'No rules yet. Nothing is polled and nothing is delivered until one exists.'}
+              ? 'Add a channel first.'
+              : 'No rules yet.'}
           </p>
         ) : null}
 
@@ -562,8 +560,8 @@ function ChannelSheet({
           htmlFor="channel_url"
           hint={
             channel
-              ? `Stored for ${channel.url_masked || 'this channel'} and never read back - a webhook's path is its credential. Leave this empty to keep it.`
-              : 'Dialled from kubemg, so it has to be reachable from here. An internal address is the usual case. Stored encrypted; only the host is shown again.'
+              ? `Stored for ${channel.url_masked || 'this channel'}. Empty keeps it.`
+              : 'Must be reachable from the server.'
           }
         >
           <TextInput
@@ -582,8 +580,8 @@ function ChannelSheet({
           htmlFor="channel_auth"
           hint={
             draft.kind === 'pagerduty'
-              ? 'PagerDuty has no header for its routing key - it rides in the payload.'
-              : 'A Slack webhook needs none: the URL is the credential.'
+              ? 'The routing key rides in the payload.'
+              : 'A Slack webhook needs none.'
           }
         >
           <Select
@@ -622,10 +620,10 @@ function ChannelSheet({
             htmlFor="channel_secret"
             hint={
               draft.kind === 'slack'
-                ? "From the Slack app's Basic Information page. Verifies that a just-in-time approval clicked in Slack really came from Slack - without it, one-click approve/reject over this channel is refused."
+                ? 'From the Slack app. Needed to approve from Slack.'
                 : channel?.has_secret
-                  ? 'A credential is stored. Leave this empty to keep it - it is never read back out.'
-                  : 'Stored and never returned by the API.'
+                  ? 'Stored. Empty keeps it.'
+                  : 'Never read back.'
             }
           >
             <TextInput
@@ -803,7 +801,6 @@ function RuleSheet({
         <Field
           label="Why this rule exists"
           htmlFor="rule_description"
-          hint="The field that stops a rule set from becoming undeletable six months later."
         >
           <TextArea
             id="rule_description"
@@ -831,17 +828,9 @@ function RuleSheet({
           label="Watch"
           htmlFor="rule_trigger"
           hint={
-            trigger === 'cluster_event'
-              ? vocabulary.cluster_events_available
-                ? 'Kubernetes Events read down the agent tunnel, once a minute per cluster a rule covers.'
-                : 'This server has no proxy, so there is no tunnel to read cluster events down. A rule here would never fire.'
-              : trigger === 'gitops_drift'
-                ? vocabulary.cluster_events_available
-                  ? 'The sync state Argo CD and Flux record, read once a minute per cluster a rule covers. Fires when something goes out of sync, never for drift already there.'
-                  : 'This server has no proxy, so there is no tunnel to read GitOps records down. A rule here would never fire.'
-                : trigger === 'vulnerability_kev'
-                  ? 'The vulnerability summary, every ten minutes per cluster with alerts on. Fires when a workload starts running a CVE on CISA’s known-exploited catalogue - a new deployment, or CISA adding one the cluster already runs.'
-                  : 'kubemg’s own audit records - including the refusals no cluster ever sees.'
+            (trigger === 'cluster_event' || trigger === 'gitops_drift') && !vocabulary.cluster_events_available
+              ? 'No proxy, so this never fires.'
+              : undefined
           }
         >
           <Select
@@ -859,7 +848,6 @@ function RuleSheet({
         <Field
           label="Cluster"
           htmlFor="rule_cluster"
-          hint="Leaving this on every cluster covers ones registered later too, which a per-cluster rule could never keep up with."
         >
           <Select
             id="rule_cluster"
@@ -916,11 +904,6 @@ function RuleSheet({
                   </Chip>
                 ))}
               </div>
-              <p className="text-meta text-muted">
-                An event’s reason comes from whichever controller wrote it, so these are
-                suggestions rather than the whole set. A rule matching neither a type nor a reason
-                would fire on everything the cluster says, and is refused.
-              </p>
             </div>
           </>
         ) : trigger === 'gitops_drift' ? (
@@ -934,10 +917,6 @@ function RuleSheet({
                   </Chip>
                 ))}
               </div>
-              <p className="text-meta text-muted">
-                None selected means any tool. Argo CD fires per object going from Synced to
-                OutOfSync; Flux fires when a Kustomization or HelmRelease stops being ready.
-              </p>
             </div>
 
             <Field
@@ -954,16 +933,10 @@ function RuleSheet({
               />
             </Field>
 
-            <p className="text-meta text-muted">
-              The alarm names the last write to the object that went through kubemg. A change made
-              outside kubemg leaves no record here, and the alarm says so.
-            </p>
           </>
         ) : trigger === 'vulnerability_kev' ? (
           <p className="text-meta text-muted">
-            Needs vulnerability alerts on the cluster and a CISA KEV list in hand (Vulnerabilities, Exploit
-            intelligence). The first summary that can see the list is where things stand and fires nothing; an
-            accepted finding never fires.
+            Needs vulnerability alerts on the cluster and a KEV list (Exploit intelligence).
           </p>
         ) : (
           <>
@@ -976,9 +949,6 @@ function RuleSheet({
                   </Chip>
                 ))}
               </div>
-              <p className="text-meta text-muted">
-                None selected means any action.
-              </p>
             </div>
 
             <label className="flex items-start gap-2.5">
@@ -990,17 +960,13 @@ function RuleSheet({
               />
               <span className="min-w-0">
                 <span className="text-body text-fg">Only when kubemg refused it</span>
-                <span className="mt-0.5 block text-meta text-muted">
-                  A refused request never reached the API server, so no cluster-side alerting can
-                  see it. This is the setting most audit rules want.
-                </span>
               </span>
             </label>
 
             <Field
               label="Minimum HTTP status"
               htmlFor="rule_min_status"
-              hint="Optional. 500 narrows to errors rather than refusals."
+              hint="Optional. 500 narrows to errors."
             >
               <TextInput
                 id="rule_min_status"
@@ -1032,7 +998,7 @@ function RuleSheet({
         <Field
           label="Cool-off (seconds)"
           htmlFor="rule_cooloff"
-          hint="How long the same problem is suppressed after it fires. Empty takes 5 minutes. A crash loop re-emits its event every few seconds, and a channel that pages that often gets muted by its recipient."
+          hint="Empty takes 5 minutes."
         >
           <TextInput
             id="rule_cooloff"
@@ -1056,11 +1022,6 @@ function RuleSheet({
           <span className="text-body text-fg">Enabled</span>
         </label>
 
-        <p className="flex items-baseline gap-1.5 text-meta text-muted">
-          <BellRing aria-hidden="true" className="size-3.5 translate-y-0.5 shrink-0" />
-          Use Test on the channel to prove the endpoint accepts kubemg’s payload before relying on
-          this rule.
-        </p>
       </div>
     </Sheet>
   )

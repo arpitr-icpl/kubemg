@@ -118,13 +118,7 @@ export function ClusterWorkloadSummary({
   if (!live) {
     return (
       <Panel title="Workloads">
-        <EmptyState
-          title="Nothing to read from this cluster yet"
-        >
-          What is running here is read through the cluster&rsquo;s own agent tunnel, and this
-          cluster has none open. Ask whoever registered it - until the agent dials in there is no
-          live state for kubemg to show.
-        </EmptyState>
+        <EmptyState title="Agent not connected" />
       </Panel>
     )
   }
@@ -138,9 +132,7 @@ export function ClusterWorkloadSummary({
       ) : null}
       {query.data?.truncatedAt ? (
         <Notice tone="info">
-          This cluster holds more than {query.data.truncatedAt} objects of one of these kinds, so
-          the counts below are that many rather than all of them. Open a list to read a namespace at
-          a time.
+          This list is partial: counts stop at {query.data.truncatedAt} objects of one kind.
         </Notice>
       ) : null}
 
@@ -204,7 +196,6 @@ function SummaryCard({
       icon={label === 'Pods' ? Boxes : Layers}
       label={label}
       value={insight.total.value}
-      sub={shown.length === 0 ? insight.headline : undefined}
     >
       {shown.length > 0 ? (
         <>
@@ -248,12 +239,7 @@ function AttentionPanel({ cluster, rows }: { cluster: Cluster; rows: Attention[]
   if (rows.length === 0) {
     return (
       <Panel title="Needs attention">
-        <EmptyState
-          title="Everything you can see is running"
-        >
-          Every workload has the replicas it asked for and no pod is failing, pending or
-          restarting in the namespaces granted to you.
-        </EmptyState>
+        <EmptyState title="Nothing needs attention" />
       </Panel>
     )
   }

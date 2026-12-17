@@ -68,7 +68,7 @@ export function ObjectAlertsPanel({
       !(await confirm({
         eyebrow: 'Alarm',
         title: `Delete the "${alarm.condition_label}" alarm?`,
-        body: `The PrometheusRule ${alarm.name} is removed from ${alarm.namespace}. Anything it is firing resolves once Prometheus re-reads its rules.`,
+        body: `The PrometheusRule ${alarm.name} is removed from ${alarm.namespace}.`,
         confirmLabel: 'Delete',
       }))
     ) {
@@ -86,7 +86,7 @@ export function ObjectAlertsPanel({
   return (
     <Panel
       title="Alerts"
-      eyebrow={firing.length > 0 ? `${firing.filter((a) => a.state === 'firing').length} firing` : 'Alerting'}
+      eyebrow={firing.length > 0 ? `${firing.filter((a) => a.state === 'firing').length} firing` : undefined}
       bodyClassName="grid gap-4 px-5 py-4 lg:grid-cols-2"
     >
       <section aria-label="Firing" className="flex flex-col gap-2">
@@ -137,12 +137,7 @@ export function ObjectAlertsPanel({
         ) : alarms.loading ? (
           <p className="text-meta text-muted">Reading the alarms…</p>
         ) : own.length === 0 ? (
-          <p
-            className="text-meta text-muted"
-            title={`Create alarm at the top of this drawer writes one for this ${target.label.toLowerCase()}.`}
-          >
-            None yet
-          </p>
+          <p className="text-meta text-muted">None yet</p>
         ) : (
           <ul className="flex flex-col divide-y divide-line-soft rounded-control border border-line-soft">
             {own.map((alarm) => (
@@ -279,9 +274,6 @@ export function SilenceForm({
           {busy ? 'Silencing…' : 'Silence'}
         </Button>
       </div>
-      <p className="text-meta text-faint">
-        Matches every label of this alert exactly, and is recorded in the audit trail under your name.
-      </p>
     </form>
   )
 }

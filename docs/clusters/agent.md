@@ -123,7 +123,7 @@ The agent holds almost nothing itself: its only privilege is to *impersonate*. W
 The image is set by `KUBEMG_AGENT_IMAGE` (default `ghcr.io/kubemg/kubemg-agent:0.17.4`), overridable in **Settings → Agent** without a restart. A change affects **future** install commands; a running agent keeps its image until you re-apply.
 
 1. Set the new image.
-2. Open **the cluster's dashboard → Agent install** (admin only, agent-mode clusters). It re-renders the package from the stored token against current settings and mints a new single-use URL, nothing else. It is offered whether or not the agent is attached, since a down tunnel is when you need it.
+2. Open **the cluster's dashboard → ⋯ → Agent install** (admin only, agent-mode clusters). It re-renders the package from the stored token against current settings and mints a new single-use URL, nothing else. It is offered whether or not the agent is attached, since a down tunnel is when you need it.
 3. Apply it with `kubectl apply -f` (or `-k`). The old pod stops before the new one starts, so the tunnel drops and reconnects. That is normal.
 
 A tunnel drop ends every session open through it: shells, `kubectl exec` and `attach`, `logs -f`, port-forwards. An `exec` or `attach` ended this way fails rather than looking finished - kubectl prints `error: kubemg lost the session before the command finished: …` and exits non-zero, and the console's terminals show the same line. A script can tell a command that finished from one whose tunnel went away by its exit code. Run it again once the agent has reconnected.
@@ -135,7 +135,7 @@ A tunnel drop ends every session open through it: shells, `kubectl exec` and `at
 
 The token is the agent's only credential: whoever presents it can hold the cluster's tunnel. Rotate it if it may have leaked (an old install URL in a log, a copied Secret, a departing administrator) or on a schedule.
 
-Use **the cluster's dashboard → Rotate agent token** (admin only, agent-mode clusters; direct mode answers `409`). There is **no grace window**:
+Use **the cluster's dashboard → ⋯ → Rotate agent token** (admin only, agent-mode clusters; direct mode answers `409`). There is **no grace window**:
 
 1. The new token replaces the old one, and every outstanding install URL stops working.
 2. The attached agent is **disconnected immediately** (its log says `registration token rotated: re-apply the agent install package`) and reconnects with the old token are refused. On a multi-replica install, a tunnel held by another replica closes within 30 seconds.
@@ -194,7 +194,7 @@ The agent reconnects forever with exponential backoff (1s to 60s, jittered), so 
 
 === "x509: certificate signed by unknown authority"
 
-    The agent cannot verify kubemg's certificate. kubemg is self-signed or on an internal CA but the Secret's `bastion-ca` is empty or wrong, usually because the manifest was rendered before the certificate existed. Open **the cluster's dashboard → Agent install** and re-apply; the current CA is baked in at render time.
+    The agent cannot verify kubemg's certificate. kubemg is self-signed or on an internal CA but the Secret's `bastion-ca` is empty or wrong, usually because the manifest was rendered before the certificate existed. Open **the cluster's dashboard → ⋯ → Agent install** and re-apply; the current CA is baked in at render time.
 
     If you see `bastion certificate verification is disabled; the tunnel can be intercepted`, `KUBEMG_BASTION_INSECURE_SKIP_VERIFY=true` is set on the agent. That is for hand-running against a development kubemg only.
 

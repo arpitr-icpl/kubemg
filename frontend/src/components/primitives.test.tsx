@@ -53,7 +53,7 @@ describe('Meter', () => {
 describe('ArcGauge', () => {
   it('lights its share of the dial and says the reading in words', () => {
     const { container } = render(
-      <ArcGauge label="CPU" value="2.00 cores" percent={50} capacity="4.00 cores" free="2.00 cores" />,
+      <ArcGauge label="CPU" value="2.00 cores" percent={50} capacity="4.00 cores" />,
     )
     const gauge = screen.getByRole('meter', { name: 'CPU' })
     expect(gauge.getAttribute('aria-valuenow')).toBe('50')
@@ -62,7 +62,6 @@ describe('ArcGauge', () => {
     expect(ticks.filter((tick) => tick.getAttribute('class')?.includes('stroke-ok'))).toHaveLength(
       ticks.length / 2,
     )
-    expect(screen.getByText('free')).toBeTruthy()
   })
 
   it('lights a tick for a reading above zero however small', () => {

@@ -80,7 +80,7 @@ export function Overview() {
                   aria-hidden="true"
                   className={`size-4 ${checking ? 'animate-spin' : ''}`}
                 />
-                {checking ? 'Checking…' : 'Check every cluster'}
+                {checking ? 'Checking…' : 'Check all'}
               </Button>
             ) : null
           ) : null}
@@ -92,7 +92,7 @@ export function Overview() {
         {checkError ? <Notice tone="error">{checkError}</Notice> : null}
 
         {loading && clusters.length === 0 ? (
-          <p className="text-body text-muted">Loading the fleet…</p>
+          <p className="text-body text-muted">Loading…</p>
         ) : null}
 
         {!loading && clusters.length === 0 ? (
@@ -111,11 +111,7 @@ export function Overview() {
                   </Button>
                 )
               }
-            >
-              {isAdmin
-                ? 'Register one to bring it under kubemg. The cluster dials out to here, so nothing needs to be opened inbound.'
-                : 'Ask for access to a cluster, or an administrator can grant you one.'}
-            </EmptyState>
+            />
           </div>
         ) : null}
 

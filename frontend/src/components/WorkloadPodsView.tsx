@@ -12,7 +12,7 @@ import { formatCPU, formatMemory, podLimit, podUsageIndex, ratio, usageTone } fr
 import type { PodUsageIndex } from '../lib/units'
 import {
   Age,
-  Button,
+  IconButton,
   EmptyState,
   Notice,
   OBJECT_NAME,
@@ -135,10 +135,7 @@ export function WorkloadPodsView({
 
   if (pods.length === 0) {
     return (
-      <EmptyState title="No pods right now">
-        This {label.toLowerCase()} owns no pods at the moment. Scale it up, or look at its events to
-        find out why.
-      </EmptyState>
+      <EmptyState title="No pods right now" />
     )
   }
 
@@ -165,17 +162,15 @@ export function WorkloadPodsView({
           </span>
         ) : null}
         {usageReason ? <span className="text-meta text-faint">{usageReason}</span> : null}
-        <Button
+        <IconButton
+          label="Refresh"
           type="button"
-          size="sm"
-          variant="ghost"
           className="ml-auto"
           onClick={() => void load()}
           disabled={loading}
         >
-          <RefreshCw aria-hidden="true" className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
+          <RefreshCw aria-hidden="true" className={`size-4 ${loading ? 'animate-spin' : ''}`} />
+        </IconButton>
       </div>
 
       {/* The plates. Every pod is in exactly one of them and they sum to the
@@ -190,8 +185,7 @@ export function WorkloadPodsView({
 
       {truncated ? (
         <Notice tone="info">
-          This {label.toLowerCase()} has more pods than kubemg lists at once, so the pods below are
-          the first of them.
+          More pods than fit. This list is partial.
         </Notice>
       ) : null}
 

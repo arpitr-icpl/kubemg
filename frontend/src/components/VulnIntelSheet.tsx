@@ -10,13 +10,13 @@ const COPY: Record<VulnIntelKind, { title: string; body: string; file: string }>
   kev: {
     title: 'Known exploited (CISA KEV)',
     body:
-      'CISA’s catalogue of vulnerabilities being exploited in the wild. A finding on it makes its workload red, whatever its severity, and a workload that starts running one can raise the vulnerability_kev alarm.',
+      'Vulnerabilities exploited in the wild. A finding on it turns its workload red.',
     file: 'known_exploited_vulnerabilities.json',
   },
   epss: {
     title: 'Exploit prediction (FIRST EPSS)',
     body:
-      'The probability each CVE is exploited in the next 30 days. It orders the findings in a workload’s panel; it colours nothing. Scores under 1% are not kept.',
+      'Chance each CVE is exploited in the next 30 days. Orders findings; scores under 1% are dropped.',
     file: 'epss_scores-current.csv.gz',
   },
 }
@@ -35,10 +35,6 @@ export function VulnIntelSheet({ onClose }: { onClose: () => void }) {
   return (
     <Sheet title="Exploit intelligence" width="lg" onClose={onClose}>
       <div className="flex flex-col gap-5">
-        <p className="text-body text-muted">
-          Two public lists decide which findings come first. They apply to every cluster with vulnerability alerts.
-          Turning one on lets this server download it once a day; an uploaded file is used whether or not that is on.
-        </p>
         {state.error ? <Notice tone="error">{errorMessage(state.error, 'Could not read the lists.')}</Notice> : null}
         {data
           ? data.sources.map((source) => <IntelSource key={source.kind} source={source} onChange={setCurrent} />)
@@ -109,7 +105,7 @@ function IntelSource({ source, onChange }: { source: VulnIntelSource; onChange: 
         </Notice>
       ) : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <Field label="Address" htmlFor={`intel-url-${source.kind}`} hint="Leave empty for the default. KEV defaults to CISA's GitHub publication of the catalogue; the cisa.gov feed is the same file.">
+      <Field label="Address" htmlFor={`intel-url-${source.kind}`} hint="Empty uses the default.">
         <div className="flex flex-wrap gap-2">
           <TextInput
             id={`intel-url-${source.kind}`}

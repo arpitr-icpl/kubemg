@@ -158,8 +158,7 @@ export function AuditRecordSheet({
         />
         {!event.source_addr && !event.user_agent ? (
           <p className="mt-2 text-meta text-faint">
-            Either this server did it on its own - an expiring grant closed out, an alarm poll -
-            or the record predates the columns that hold it. Neither can be filled in afterwards.
+            Not recorded: a server task, or a record from before these columns.
           </p>
         ) : null}
       </section>

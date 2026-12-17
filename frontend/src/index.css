@@ -255,8 +255,9 @@
   --deck-slab-end: #3a4033;
   --deck-slab-text: #f2f3ef;
   --deck-slab-muted: #c4c9bb;
-  /* State on the slab: the dark deck's amber and rust, on both decks, because
+  /* State on the slab: the dark deck's sage, amber and rust, on both decks, because
      the plate is dark on both. */
+  --deck-slab-ok: #7fb069;
   --deck-slab-warn: #e8a33d;
   --deck-slab-danger: #e4735c;
 
@@ -372,6 +373,7 @@
   --deck-slab-end: #3a4033;
   --deck-slab-text: #f2f3ef;
   --deck-slab-muted: #c4c9bb;
+  --deck-slab-ok: #7fb069;
   --deck-slab-warn: #e8a33d;
   --deck-slab-danger: #e4735c;
 
@@ -443,6 +445,7 @@
   --color-mark-chip: var(--deck-mark-chip);
   --color-slab-text: var(--deck-slab-text);
   --color-slab-muted: var(--deck-slab-muted);
+  --color-slab-ok: var(--deck-slab-ok);
   --color-slab-warn: var(--deck-slab-warn);
   --color-slab-danger: var(--deck-slab-danger);
   --color-accent-fill: var(--deck-accent-fill);

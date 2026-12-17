@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { VulnIndexContext } from '../components/VulnBadge'
 import { indexVulnSummaries, mayAskForVulns } from '../lib/vulnFindings'
-import { CheckSquare, LayoutTemplate, Plus, X } from 'lucide-react'
+import { ArrowUpRight, CheckSquare, LayoutTemplate, Plus, X } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   errorMessage,
@@ -45,6 +45,7 @@ import type { ConfigEntry, HelmRelease, Namespace } from '../api/types'
 import { useAuth } from '../state/auth-context'
 import { AccessReviewPanel } from '../components/AccessReviewPanel'
 import { AppShell } from '../components/AppShell'
+import { ClusterUnavailable } from '../components/ClusterUnavailable'
 import { BulkActionSheet } from '../components/BulkActionSheet'
 import { CreateResourceSheet } from '../components/CreateResourceSheet'
 import { HelmInstallSheet } from '../components/HelmInstallSheet'
@@ -65,8 +66,8 @@ import {
   Button,
   Chip,
   EmptyState,
+  LinkButton,
   Notice,
-  Pill,
   SearchInput,
   Select,
 } from '../components/primitives'
@@ -269,9 +270,9 @@ async function loadResource(
  */
 const SKELETON_COLUMNS: Partial<Record<string, number>> = {
   pods: 6,
-  deployments: 5,
-  statefulsets: 5,
-  daemonsets: 5,
+  deployments: 4,
+  statefulsets: 4,
+  daemonsets: 4,
   jobs: 5,
   cronjobs: 5,
   replicasets: 6,
@@ -904,12 +905,7 @@ export function Explore() {
     return (
       <AppShell title={item.label}>
         <div className="card">
-          <EmptyState
-            title="No cluster is reachable right now"
-          >
-            Live resources are read on demand through an agent tunnel. Register a cluster in agent
-            mode and wait for its agent to dial in.
-          </EmptyState>
+          <EmptyState title="No connected cluster" action={<LinkButton to="/">All clusters</LinkButton>} />
         </div>
       </AppShell>
     )
@@ -921,32 +917,7 @@ export function Explore() {
   if (!clustersLoading && clusterId !== null && !cluster) {
     return (
       <AppShell title={item.label}>
-        <div className="card">
-          <EmptyState
-            title={
-              unreadable
-                ? `${unreadable.name} has no live connection`
-                : 'That cluster is not registered'
-            }
-          >
-            {unreadable ? (
-              <>
-                {unreadable.connection_mode === 'agent'
-                  ? 'Its agent has not dialled in, so there is no tunnel to read through. '
-                  : 'It is registered in direct mode, which has no agent tunnel for live reads. '}
-                <Link
-                  to={clusterPageHref(unreadable.id, 'dashboard')}
-                  className="text-accent hover:underline"
-                >
-                  Open the cluster
-                </Link>{' '}
-                to check its connection, or pick another cluster from the fleet list.
-              </>
-            ) : (
-              <>Pick a cluster from the fleet list to read its resources.</>
-            )}
-          </EmptyState>
-        </div>
+        <ClusterUnavailable cluster={unreadable} />
       </AppShell>
     )
   }
@@ -1090,9 +1061,11 @@ export function Explore() {
         cluster && namespaced && namespace && namespace !== ALL_NAMESPACES ? (
           <Link
             to={namespaceHref(cluster.id, namespace)}
-            className="text-body text-accent hover:underline"
+            title={`Open namespace ${namespace}`}
+            aria-label={`Open namespace ${namespace}`}
+            className="grid size-8 place-items-center rounded-control text-muted transition-colors duration-300 hover:bg-raised hover:text-accent"
           >
-            Open namespace
+            <ArrowUpRight aria-hidden="true" className="size-4" />
           </Link>
         ) : undefined
       }
@@ -1109,9 +1082,8 @@ export function Explore() {
             note asks for. */}
         {truncatedAt !== null ? (
           <Notice tone="warn">
-            This cluster has more {item.label.toLowerCase()} than one read returns, so this is the
-            first {truncatedAt.toLocaleString()} of them and everything on this page describes only
-            those. Pick a single namespace, or filter by name, to see a complete answer.
+            This list is partial: the first {truncatedAt.toLocaleString()} {item.label.toLowerCase()}.
+            Pick a namespace to narrow it.
           </Notice>
         ) : null}
 
@@ -1213,31 +1185,6 @@ export function Explore() {
             <span className="font-data text-meta text-faint">
               {count !== totalCount ? `${count} of ${totalCount}` : count}
             </span>
-            {namespaced && namespace ? (
-              <span className="text-meta text-muted">
-                {allNamespaces ? (
-                  scoped ? (
-                    'across your granted namespaces'
-                  ) : (
-                    'across every namespace'
-                  )
-                ) : (
-                  <>
-                    in <span className="font-data">{namespace}</span>
-                  </>
-                )}
-              </span>
-            ) : null}
-            {!namespaced ? (
-              <Pill tone="idle" dot={false}>
-                cluster-scoped
-              </Pill>
-            ) : null}
-            {scoped && namespaced ? (
-              <Pill tone="accent" dot={false}>
-                scoped to your grant
-              </Pill>
-            ) : null}
             {bucketLabel ? (
               <Chip active onClick={() => setBucket(null)}>
                 {bucketLabel}
@@ -1245,7 +1192,7 @@ export function Explore() {
                 <span className="sr-only">Show every {item.label.toLowerCase()}</span>
               </Chip>
             ) : null}
-            {loading ? <span className="text-meta text-muted">Reading the cluster…</span> : null}
+            {loading ? <span className="text-meta text-muted">Loading…</span> : null}
             {totalCount > 0 ? (
               <SearchInput
                 value={objectFilter}
@@ -1340,11 +1287,6 @@ export function Explore() {
               <span className="font-data text-body text-fg">
                 {selected.length} selected
               </span>
-              {selected.length === 0 ? (
-                <span className="text-meta text-muted">
-                  Tick the rows you want to act on.
-                </span>
-              ) : null}
               <span className="ml-auto flex flex-wrap items-center gap-2">
                 {available.map((action) => (
                   <Button
@@ -1470,7 +1412,7 @@ export function Explore() {
 
           {!loading && namespaced && !namespace ? (
             <p className="px-4 py-10 text-center text-body text-muted">
-              Select a namespace to read {item.label.toLowerCase()}.
+              Pick a namespace
             </p>
           ) : null}
 
@@ -1490,15 +1432,6 @@ export function Explore() {
           {!loading && !unavailable && loaded && count === 0 && !needle && !bucketLabel ? (
             <p className="px-4 py-10 text-center text-body text-muted">
               No {item.label.toLowerCase()}
-              {allNamespaces || !namespaced ? (
-                ' in this cluster'
-              ) : (
-                <>
-                  {' '}
-                  in <span className="font-data">{namespace}</span>
-                </>
-              )}
-              .
             </p>
           ) : null}
 
@@ -1514,13 +1447,6 @@ export function Explore() {
             />
           ) : null}
         </div>
-
-        <p className="text-meta text-muted">
-          Read live through the agent tunnel under your own identity - the cluster&rsquo;s RBAC
-          decides what comes back, and every read is in the audit trail. Secrets are listed as
-          metadata only: a value leaves the cluster one key at a time, only when asked for, and
-          only for an account a super admin has granted that.
-        </p>
       </div>
 
       {detail && cluster ? (

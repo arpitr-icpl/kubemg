@@ -2,13 +2,11 @@ import { type ReactNode, Suspense, lazy, useCallback, useEffect, useState } from
 import {
   Ban,
   BellPlus,
-  Box,
   Bug,
   CalendarClock,
   ChevronDown,
   CircleCheck,
   ExternalLink,
-  FolderTree,
   Layers,
   type LucideIcon,
   Network,
@@ -70,6 +68,7 @@ import { YamlPanel } from './YamlPanel'
 import {
   Age,
   Button,
+  IconButton,
   Notice,
   Panel,
   Pill,
@@ -363,7 +362,7 @@ export function ResourceDetailDrawer({
       dirty &&
       !(await confirm({
         title: 'Discard your unsaved changes?',
-        body: 'What you have typed here is not saved anywhere and closing throws it away.',
+        body: 'Closing discards what you typed.',
         confirmLabel: 'Discard',
       }))
     ) {
@@ -441,14 +440,32 @@ export function ResourceDetailDrawer({
       }
     : null
 
+  const state = objectState(describe, pod)
+
   return (
     <Sheet
       width="wide"
       canvas
-      eyebrow={`${cluster.name}${target.namespace ? ` · ${target.namespace}` : ''} · ${target.label}`}
+      eyebrow={
+        <>
+          {cluster.name}
+          {target.namespace ? ` · ${target.namespace}` : ''} · {target.label}
+          {!pod && describe?.created_at ? (
+            <>
+              {' '}
+              · <Age iso={describe.created_at} />
+            </>
+          ) : null}
+        </>
+      }
       title={<span className="font-data">{target.name}</span>}
       onClose={close}
-      footer={
+      status={state.map(({ tone, word }) => (
+        <Pill key={word} tone={tone}>
+          {word}
+        </Pill>
+      ))}
+      actions={
         <>
           {/* A workload's two writes sit with the object rather than only in the
               list it came from: seeing that something is not ready and rolling
@@ -457,6 +474,7 @@ export function ResourceDetailDrawer({
           {capability?.scale ? (
             <Button
               type="button"
+              size="sm"
               variant={action === 'scale' ? 'primary' : 'secondary'}
               onClick={() => setAction(action === 'scale' ? null : 'scale')}
             >
@@ -501,16 +519,12 @@ export function ResourceDetailDrawer({
             </Button>
           ) : null}
 
-          <Button type="button" variant="ghost" onClick={close}>
-            Close
-          </Button>
           {/* A release refreshes from its own panel, which is the only thing
               there is to re-read for one. */}
           {release ? null : (
-            <Button type="button" onClick={() => void load()} disabled={loading}>
+            <IconButton label="Refresh" type="button" onClick={() => void load()} disabled={loading}>
               <RefreshCw aria-hidden="true" className={`size-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
+            </IconButton>
           )}
         </>
       }
@@ -528,22 +542,13 @@ export function ResourceDetailDrawer({
           <Tabs<DetailTab> ariaLabel="Resource view" value={tab} onChange={setTab} options={tabs} />
         ) : null}
 
-        <div className="ml-auto flex min-h-10 min-w-0 flex-wrap items-center justify-end gap-2 py-1.5">
+        <div className="ml-auto flex min-h-10 min-w-0 flex-wrap items-center justify-end gap-2 py-1.5 empty:hidden">
           {alarmTarget ? (
             <Button type="button" size="sm" variant="primary" onClick={() => openAlarm(null)}>
               <BellPlus aria-hidden="true" className="size-4" />
               Create alarm
             </Button>
           ) : null}
-          {/* A failing condition is the headline: it is the object saying, in
-              its own words, that it is not what it was asked to be — so it
-              stays in view whichever tab is open. */}
-          {failing(describe?.conditions).map((condition) => (
-            <Pill key={condition.type} tone="bad">
-              {condition.type}: {condition.status}
-            </Pill>
-          ))}
-
           {/* What deployed this. A workload that keeps reverting was reverted by
               something, and the label Argo writes on everything it owns is the
               one thing needed to open the application that owns it. A path, so
@@ -726,7 +731,7 @@ export function ResourceDetailDrawer({
                 size="sm"
                 className="ml-auto"
                 onClick={() => setDebugging(true)}
-                title="Add a throwaway container sharing this pod's process namespace, for an image with no shell of its own"
+                title="Add a throwaway debug container"
               >
                 <Bug aria-hidden="true" className="size-3.5" />
                 Debug
@@ -904,11 +909,7 @@ function OverviewTab({
       {/* A ConfigMap or a Secret is opened for what it holds, not for its
           metadata — so that leads, one key at a time. */}
       {namespace && (kind === 'configmaps' || kind === 'secrets') ? (
-        <Panel
-          title="Data"
-          eyebrow={kind === 'secrets' ? 'Keys' : 'Values'}
-          bodyClassName="px-5 py-4"
-        >
+        <Panel title="Data" bodyClassName="px-5 py-4">
           <ConfigDataPanel cluster={cluster} kind={kind} name={name} namespace={namespace} />
         </Panel>
       ) : null}
@@ -1012,12 +1013,28 @@ const FACT_GLYPH = { default: 'text-muted', warn: 'text-warn', bad: 'text-danger
 const FACT_VALUE = { default: 'text-fg', warn: 'text-warn', bad: 'text-danger' }
 
 /**
- * The object's identity, as one card: what it is in the header, and the facts
- * an operator reads before anything else as a row of glyphed readings under it.
+ * The state beside the object's name: a pod's phase, or — for every other kind
+ * that reports conditions — each failing one by name, in the object's own
+ * words. A kind with no conditions says nothing rather than claiming health it
+ * never reported.
+ */
+function objectState(
+  describe: ResourceDescribeResult | null | undefined,
+  pod?: Pod,
+): Array<{ tone: Tone; word: string }> {
+  if (pod) return [{ tone: podTone(pod), word: podStateWord(pod) }]
+  if (!describe || describe.conditions.length === 0) return []
+  const bad = failing(describe.conditions)
+  if (bad.length === 0) return [{ tone: 'ok', word: 'Healthy' }]
+  return bad.map((condition) => ({ tone: 'bad', word: `${condition.type}: ${condition.status}` }))
+}
+
+/**
+ * The facts an operator reads before anything else, as a row of glyphed
+ * readings. The name, kind, namespace and state are the drawer's own header.
  *
  * A pod's facts — node, IP, ready, restarts — come from the list row it was
- * opened from rather than from the describe, which is why they are here at all
- * for a pod and absent for every other kind. Everything else is read off the
+ * opened from rather than from the describe. Everything else is read off the
  * describe already on screen: no second call to fill a card.
  */
 function ObjectSummary({
@@ -1032,34 +1049,15 @@ function ObjectSummary({
   // What can be drawn rather than listed — replicas, a Job's outcomes, a
   // Service's or an Ingress's shape. A kind it does not know draws nothing.
   const glance = pod ? null : glanceFor(kind, describe)
-  const facts: SummaryFact[] = [
-    {
-      icon: FolderTree,
-      term: 'Namespace',
-      value: describe.namespace || pod?.namespace || 'Cluster-scoped',
-      phrase: !(describe.namespace || pod?.namespace),
-    },
-    {
-      icon: CalendarClock,
-      term: 'Age',
-      value: describe.created_at ? <Age iso={describe.created_at} /> : '-',
-    },
-  ]
-
-  // The header's state word: a pod's phase, or — for every other kind that
-  // reports conditions — whether any of them is failing. A kind with no
-  // conditions says nothing rather than claiming health it never reported.
-  const failingCount = failing(describe.conditions).length
-  const state: { tone: Tone; word: string } | null = pod
-    ? { tone: podTone(pod), word: podStateWord(pod) }
-    : describe.conditions.length > 0
-      ? failingCount > 0
-        ? { tone: 'bad', word: `${failingCount} failing` }
-        : { tone: 'ok', word: 'Healthy' }
-      : null
+  const facts: SummaryFact[] = []
 
   if (pod) {
     facts.push(
+      {
+        icon: CalendarClock,
+        term: 'Age',
+        value: describe.created_at ? <Age iso={describe.created_at} /> : '-',
+      },
       { icon: Server, term: 'Node', value: pod.node || 'Unscheduled', phrase: !pod.node },
       { icon: Network, term: 'Pod IP', value: pod.pod_ip || '-' },
       {
@@ -1085,24 +1083,12 @@ function ObjectSummary({
     }
   }
 
+  if (facts.length === 0 && !glance) return null
+
   return (
     <section className="card overflow-hidden">
-      <header className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 py-3.5">
-        <span
-          aria-hidden="true"
-          className="grid size-10 shrink-0 place-items-center rounded-full border border-line-soft bg-raised text-accent shadow-deck"
-        >
-          <Box className="size-4.5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-heading text-fg">{describe.kind || 'Object'}</h3>
-          {describe.api_version ? (
-            <p className="truncate font-data text-meta text-muted">{describe.api_version}</p>
-          ) : null}
-        </div>
-        {state ? <Pill tone={state.tone}>{state.word}</Pill> : null}
-      </header>
-      <dl className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-4 p-5">
+      {facts.length > 0 ? (
+      <dl className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4 p-5">
         {facts.map((fact) => {
           const tone = fact.tone ?? 'default'
           const Icon = fact.icon
@@ -1126,8 +1112,9 @@ function ObjectSummary({
           )
         })}
       </dl>
+      ) : null}
       {glance ? (
-        <div className="border-t border-line-soft px-5 py-4">
+        <div className={`px-5 py-4 ${facts.length > 0 ? 'border-t border-line-soft' : ''}`}>
           <ObjectGlance glance={glance} />
         </div>
       ) : null}
@@ -1283,9 +1270,7 @@ function Events({ describe }: { describe: ResourceDescribeResult }) {
   if (describe.events.length === 0) {
     return (
       <Panel title="Events" eyebrow="0" bodyClassName="px-5 py-4">
-        <p className="text-body text-muted" title="Kubernetes keeps events for about an hour, so a quiet object and an old one look the same here.">
-          Nothing recorded in the last hour or so.
-        </p>
+        <p className="text-body text-muted">No recent events.</p>
       </Panel>
     )
   }

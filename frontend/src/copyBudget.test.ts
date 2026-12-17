@@ -116,7 +116,9 @@ function scan(): { over: Over[]; seen: Record<string, number> } {
       if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) {
         const name = ts.isJsxAttribute(node.parent) ? node.parent.name.getText() : ''
         const text = node.getText()
-        if (name !== 'className' && !/[\n{;<]\s*$|:\s*\n|^`(?:apiVersion|#)/.test(text)) check('string', node)
+        // A path is geometry, and an error thrown at a developer is not the console's copy.
+        const aside = name === 'd' || /^['"`]M-?\d/.test(text) || ts.isNewExpression(node.parent)
+        if (!aside && name !== 'className' && !/[\n{;<]\s*$|:\s*\n|^`(?:apiVersion|#)/.test(text)) check('string', node)
         const banned = BANNED.find((phrase) => text.includes(phrase))
         if (banned) over.push({ at: path, slot: 'banned', words: 0, text: banned })
       }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { History, RefreshCw, Undo2, X } from 'lucide-react'
+import { RefreshCw, Undo2, X } from 'lucide-react'
 import { errorMessage, fetchHelmHistory, rollbackHelmRelease } from '../api/client'
 import type { Cluster, HelmHistory, HelmRelease, HelmWriteResult } from '../api/types'
 import type { Tone } from '../lib/status'
@@ -137,10 +137,7 @@ export function HelmHistoryPanel({
           </div>
 
           <p className="text-body text-muted">
-            Revision {pending.revision}’s chart and values will be re-applied to the cluster and
-            recorded as revision {current.revision + 1}, through the agent tunnel under your own
-            identity. The cluster’s RBAC decides whether you may, and every object it touches is its
-            own row in the audit trail.
+            Revision {pending.revision} is re-applied and recorded as revision {current.revision + 1}.
           </p>
 
           <div className="flex items-center justify-end gap-2">
@@ -220,11 +217,6 @@ export function HelmHistoryPanel({
           </tbody>
         </Table>
       )}
-
-      <p className="flex items-center gap-1.5 text-meta text-muted">
-        <History aria-hidden="true" className="size-3.5" />
-        Every revision is a Secret Helm wrote in this namespace; nothing here is stored by kubemg.
-      </p>
     </>
   )
 }

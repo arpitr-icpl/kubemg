@@ -75,23 +75,13 @@ const ACTION_ICON: Record<BulkActionName, typeof Trash2> = {
  * the list when it comes back.
  */
 const ACTION_BLURB: Record<BulkActionName, string> = {
-  delete:
-    'Deleting asks the cluster to remove these objects, along with anything they own. ' +
-    'Anything under a controller - a pod belonging to a Deployment, say - will be replaced by it.',
-  restart:
-    'A rollout restart replaces every pod these workloads own, one batch at a time. ' +
-    'Nothing about the spec changes.',
-  suspend: 'A suspended schedule stops firing. Runs already in flight are left alone.',
-  resume: 'A resumed schedule fires again at its next matching time. Missed runs are not made up.',
-  cordon:
-    'Cordoning stops new pods from being scheduled onto this node. Pods already running there ' +
-    'are not moved - that is a drain, which kubemg does not do here.',
-  uncordon: 'Uncordoning lets this node be scheduled onto again.',
-  run:
-    'Running a schedule now creates a Job from the CronJob\u2019s own template, straight away. ' +
-    'It is deliberately not owned by the CronJob, so its history limits will not reap it - ' +
-    'which also means it is yours to delete when you are done with it. The schedule itself is ' +
-    'untouched and still fires at its next matching time.',
+  delete: 'Removes these objects and anything they own. A controller may replace them.',
+  restart: 'Replaces every pod these workloads own, one batch at a time.',
+  suspend: 'Stops the schedule firing. Runs in flight continue.',
+  resume: 'The schedule fires again at its next time. Missed runs are not made up.',
+  cordon: 'Stops new pods landing on this node. Running pods stay.',
+  uncordon: 'New pods can land on this node again.',
+  run: 'Creates a Job now from the template. Delete it yourself when done.',
 }
 
 /**
@@ -206,14 +196,8 @@ export function BulkActionSheet({
           these objects is a reason to stop, not something to learn afterwards. */}
       {managed && !ran ? <Notice tone={managed.tone}>{managed.text}</Notice> : null}
 
-      {/* Said before the click rather than after a refusal: the grant that
-          decides this is the cluster's, not KubeMG's, and a selection can be
-          half-permitted. */}
       {ran ? null : (
-        <p className="text-meta text-muted">
-          Each of these is a separate call, made as you and recorded in the audit trail. The
-          cluster&apos;s own RBAC decides each one, so some may be refused while others go through.
-        </p>
+        <p className="text-meta text-muted">Each one is a separate call. Some may be refused.</p>
       )}
 
       {ran && !busy ? (

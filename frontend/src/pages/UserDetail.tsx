@@ -179,7 +179,7 @@ function Identity({
   async function expire() {
     const ok = await confirm({
       title: 'Expire password',
-      body: `${user.username} has to choose a new password before doing anything else - at their next sign-in, or at their next click if they are signed in now. The current password still signs them in once, to get to that screen. Kubeconfigs and command-line sessions they hold are not affected; revoke those separately if the password may have leaked.${user.email ? ` They are told by email at ${user.email} when a mail relay is configured.` : ''}`,
+      body: `${user.username} must choose a new password at next sign-in, or at their next click. Kubeconfigs and CLI sessions they hold are not revoked.`,
       confirmLabel: 'Expire',
       tone: 'danger',
     })
@@ -203,7 +203,7 @@ function Identity({
   async function reset() {
     const ok = await confirm({
       title: 'Reset second factor',
-      body: `${user.username} loses every factor and recovery code they hold. Their next sign-in is password-only - or, if your policy requires a factor, goes straight to setting up a new one. Do this for somebody who lost their phone, after confirming it is them.`,
+      body: `${user.username} loses every factor and recovery code. Confirm it is them first.`,
       confirmLabel: 'Reset',
       tone: 'danger',
     })
@@ -395,9 +395,7 @@ function Reach({ review }: { review: UserAccessReview }) {
       }
     >
       {review.clusters.length === 0 ? (
-        <EmptyState title="No access">
-          This account holds no grant on any registered cluster, directly or through a group.
-        </EmptyState>
+        <EmptyState title="No access" />
       ) : (
         <ul className="divide-y divide-line-soft">
           {review.clusters.map((entry) => (

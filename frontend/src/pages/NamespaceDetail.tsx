@@ -4,6 +4,7 @@ import { Activity, CalendarClock, ChevronRight, KeyRound } from 'lucide-react'
 import { errorMessage, fetchClusterEvents, fetchLimitRanges, fetchNamespaces, fetchResourceQuotas } from '../api/client'
 import type { EventGroup, Namespace } from '../api/types'
 import { AppShell } from '../components/AppShell'
+import { ClusterUnavailable } from '../components/ClusterUnavailable'
 import { ClusterWorkloadSummary } from '../components/ClusterWorkloadSummary'
 import { EventGroupRow } from '../components/EventGroupRow'
 import { NetworkPolicyCoveragePanel } from '../components/NetworkPolicyCoveragePanel'
@@ -102,15 +103,11 @@ export function NamespaceDetail() {
     // Explore follows: a link somebody was sent must say why it did not open.
     return (
       <AppShell title={name || 'Namespace'}>
-        <div className="card">
-          <EmptyState
-            title={clustersLoading ? 'Looking for that cluster' : 'That cluster is not registered'}
-          >
-            {clustersLoading
-              ? 'One moment.'
-              : 'This address names a cluster kubemg does not hold, or one your grant does not cover.'}
-          </EmptyState>
-        </div>
+        {clustersLoading ? (
+          <p className="text-body text-muted">Loading…</p>
+        ) : (
+          <ClusterUnavailable cluster={null} />
+        )}
       </AppShell>
     )
   }
@@ -118,17 +115,7 @@ export function NamespaceDetail() {
   if (!live) {
     return (
       <AppShell title={name} parent={{ label: 'Namespaces', to: resourceHref(cluster.id, 'namespaces') }}>
-        <div className="card">
-          <EmptyState
-            title={`${cluster.name} has no live connection`}
-          >
-            Everything on this page is read on demand through the cluster&rsquo;s own agent tunnel,
-            and this cluster has none open.{' '}
-            <Link to={clusterPageHref(cluster.id, 'dashboard')} className="text-accent hover:underline">
-              Its dashboard explains the connection.
-            </Link>
-          </EmptyState>
-        </div>
+        <ClusterUnavailable cluster={cluster} />
       </AppShell>
     )
   }
@@ -137,12 +124,7 @@ export function NamespaceDetail() {
     return (
       <AppShell title={name} parent={{ label: 'Namespaces', to: resourceHref(cluster.id, 'namespaces') }}>
         <div className="card">
-          <EmptyState
-            title={`${name} is outside your access`}
-          >
-            Your access to {cluster.name} is limited to {cluster.namespaces.join(', ')}, so nothing
-            in {name} is read for you.
-          </EmptyState>
+          <EmptyState title={`${name} is outside your access`} />
         </div>
       </AppShell>
     )
@@ -200,7 +182,7 @@ export function NamespaceDetail() {
           {limits.data ? (
             limits.data.quotas.length === 0 && limits.data.ranges.length === 0 ? (
               <p className="px-4 py-6 text-center text-body text-muted">
-                Nothing bounds this namespace: no ResourceQuota and no LimitRange.
+                No quotas or limits
               </p>
             ) : (
               <div className="flex flex-col gap-3">
@@ -233,7 +215,7 @@ export function NamespaceDetail() {
               to={`${clusterPageHref(cluster.id, 'events')}?ns=${encodeURIComponent(name)}`}
               className="inline-flex items-center gap-0.5 text-body text-accent hover:underline"
             >
-              Open the timeline
+              View all
               <ChevronRight aria-hidden="true" className="size-3.5" />
             </Link>
           }
@@ -267,11 +249,11 @@ function NamespaceIdentity({ entry, loading }: { entry?: Namespace; loading: boo
     return (
       <div role="status" className="card flex items-center gap-3 px-5 py-4 text-body text-muted">
         {loading
-          ? 'Reading this namespace…'
+          ? 'Loading…'
           : // A scoped grant answers the namespace list from the grant itself, so
             // a namespace outside it is simply not in the answer. Saying that is
             // more useful than an empty header.
-            'This namespace is not in the list your grant answers with. What is below is what the cluster lets you read.'}
+            'This namespace is outside your grant.'}
       </div>
     )
   }
@@ -290,8 +272,7 @@ function NamespaceIdentity({ entry, loading }: { entry?: Namespace; loading: boo
         icon={KeyRound}
         label="Your grant"
         data={false}
-        value={entry.granted ? 'Granted to you' : 'Not granted'}
-        sub={entry.granted ? undefined : 'what is below is what the cluster lets you read'}
+        value={entry.granted ? 'Granted' : 'Not granted'}
       />
       <StatTile
         icon={CalendarClock}
@@ -325,18 +306,13 @@ function NamespaceEvents({
   if (!available) {
     return (
       <p className="px-4 py-6 text-center text-body text-muted">
-        {reason ?? 'The cluster did not answer for events here.'}
+        {reason ?? 'Events are unavailable'}
       </p>
     )
   }
   if (groups.length === 0) {
     return (
-      <EmptyState
-        title="Nothing recorded in this window"
-      >
-        Kubernetes discards events after about an hour by default, so a quiet namespace and one
-        whose events have expired read the same.
-      </EmptyState>
+      <EmptyState title="No events" />
     )
   }
 

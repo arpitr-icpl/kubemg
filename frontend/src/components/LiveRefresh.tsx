@@ -45,8 +45,8 @@ export function LiveChip({
       onClick={() => setLive(!live)}
       title={
         live
-          ? `${read}Re-reads every ${Math.round(interval / 1000)}s while this tab is in front - a hidden or untouched tab reads nothing. Click to pause everywhere.`
-          : `${read}Automatic re-reads are paused for the whole console. Refresh still asks the cluster.`
+          ? `${read}Updates every ${Math.round(interval / 1000)}s while this tab is in front. Click to pause everywhere.`
+          : `${read}Paused for every page. Click to resume.`
       }
     >
       {live ? (
@@ -89,9 +89,14 @@ export function LiveRefresh({
   return (
     <div className="flex items-center gap-2">
       <LiveChip stale={query.stale} updatedAt={query.updatedAt} interval={interval} />
-      <Button onClick={() => void query.refresh()} disabled={disabled || busy}>
+      <Button
+        onClick={() => void query.refresh()}
+        disabled={disabled || busy}
+        title="Refresh"
+        className="w-9 px-0!"
+      >
         <RefreshCw aria-hidden="true" className={`size-4 ${busy ? 'animate-spin' : ''}`} />
-        Refresh
+        <span className="sr-only">Refresh</span>
       </Button>
     </div>
   )

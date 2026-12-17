@@ -63,14 +63,14 @@ describe('approving a CLI sign-in', () => {
     expect(screen.getByText('203.0.113.9')).toBeTruthy()
     expect(screen.getByText(/as you for 12 hours/)).toBeTruthy()
     // Same address: nothing to warn about.
-    expect(screen.queryByText(/not from the address this browser is using/)).toBeNull()
+    expect(screen.queryByText(/not this browser/)).toBeNull()
     expect(client.decideCLIDeviceRequest).not.toHaveBeenCalled()
   })
 
   it('warns when the request came from somewhere else', async () => {
     client.fetchCLIDeviceRequest.mockResolvedValue({ ...request, same_address: false })
     await draw('BCDF-GHJK')
-    expect(screen.getByText(/not from the address this browser is using/)).toBeTruthy()
+    expect(screen.getByText(/not this browser/)).toBeTruthy()
   })
 
   it('approves, then says to go back to the terminal', async () => {
@@ -89,7 +89,7 @@ describe('approving a CLI sign-in', () => {
     const onSwitchAccount = vi.fn()
     await draw('BCDF-GHJK', vi.fn(), { account: 'dana', onSwitchAccount })
     expect(screen.getByText('BCDF-GHJK')).toBeTruthy()
-    expect(screen.getByText(/matches the one in your terminal/)).toBeTruthy()
+    expect(screen.getByText(/matches your terminal/)).toBeTruthy()
     expect(screen.getAllByText('dana').length).toBeGreaterThan(0)
     fireEvent.click(screen.getByRole('button', { name: 'Use another account' }))
     expect(onSwitchAccount).toHaveBeenCalled()

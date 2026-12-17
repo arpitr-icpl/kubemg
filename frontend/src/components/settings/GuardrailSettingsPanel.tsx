@@ -182,7 +182,6 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
     <>
       <Panel
         title="Command guardrails"
-        info="Rules that refuse a call whatever the cluster’s RBAC allows - because the person who deletes the wrong namespace is usually the person entitled to delete it. They cover proxied API calls and what is typed into a container."
         bodyClassName="flex flex-col"
         actions={
           <>
@@ -206,9 +205,8 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
         {silent > 0 ? (
           <div className="px-4 pt-4">
             <Notice tone="warn">
-              {silent} enabled {silent === 1 ? 'rule is' : 'rules are'} not being enforced, because
-              the pattern no longer compiles. Check the server log and re-save the rule - until then
-              it reads as armed and stops nothing.
+              {silent} enabled {silent === 1 ? 'rule is' : 'rules are'} not enforced: the pattern no
+              longer compiles. Re-save the rule.
             </Notice>
           </div>
         ) : null}
@@ -217,8 +215,7 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
 
         {!loading && policies.length === 0 ? (
           <p className="px-4 py-6 text-body text-muted">
-            No guardrails yet. Start from a preset - the rules worth having on day one are written
-            there already.
+            No guardrails yet.
           </p>
         ) : null}
 
@@ -286,10 +283,6 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
           <Notice tone="info">
             <span className="inline-flex items-center gap-1">
               Guardrails catch mistakes; they are not a sandbox.
-              <InfoTip
-                label="Why guardrails are not a sandbox"
-                tip="Guardrails stop the right command typed against the wrong cluster. Anyone who can open a shell can work around a pattern, and the controls for that are the grant that let them in and the recording of what they did."
-              />
             </span>
           </Notice>
         </div>
@@ -454,7 +447,6 @@ function GuardrailSheet({
         <Field
           label="Scope"
           htmlFor="guardrail-scope"
-          hint="A fleet-wide rule also covers clusters registered later, which is what no per-cluster rule can keep up with."
         >
           <Select
             id="guardrail-scope"
@@ -500,7 +492,7 @@ function GuardrailSheet({
         <Field
           label="Pattern"
           htmlFor="guardrail-pattern"
-          hint="A regular expression, matched anywhere in the subject unless anchored with ^ and $."
+          hint="Regular expression. Anchor with ^ and $."
         >
           <TextInput
             id="guardrail-pattern"
@@ -515,7 +507,7 @@ function GuardrailSheet({
         <Field
           label="Try it"
           htmlFor="guardrail-sample"
-          hint="A preview in your browser. The server compiles the pattern itself and is the authority."
+          hint="Browser preview only."
         >
           <TextInput
             id="guardrail-sample"
@@ -547,7 +539,6 @@ function GuardrailSheet({
         <Field
           label="Why this rule exists"
           htmlFor="guardrail-description"
-          hint="Shown to whoever meets the rule. They are being told “no” by a colleague who is not in the room."
         >
           <TextArea
             id="guardrail-description"
@@ -594,11 +585,6 @@ function PresetSheet({
       }
     >
       <div className="flex flex-col gap-3">
-        <Notice tone="info">
-          Each preset opens the editor rather than saving straight away - the scope is the one thing
-          a catalogue cannot decide for you.
-        </Notice>
-
         {templates.map((template) => (
           <div key={template.key} className="rounded-card border border-line-soft p-3">
             <div className="flex flex-wrap items-center gap-2">

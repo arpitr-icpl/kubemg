@@ -63,6 +63,9 @@ export function NetworkPolicyCoveragePanel({
 
   return (
     <Panel title="Network policy coverage">
+      {coverage.policy_count === 0 ? (
+        <p className="px-5 pt-4 text-body text-muted">No NetworkPolicy</p>
+      ) : null}
       <div className="grid gap-4 p-5 md:grid-cols-2">
         <CoverageReading
           icon={ArrowDownToLine}

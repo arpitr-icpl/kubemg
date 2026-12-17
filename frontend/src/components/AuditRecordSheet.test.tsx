@@ -69,7 +69,7 @@ describe('an audit record, opened', () => {
   it('says a missing source was not recorded, and why it cannot be filled in', () => {
     render(<AuditRecordSheet event={record()} onClose={() => {}} />)
     expect(screen.getAllByText('not recorded').length).toBeGreaterThan(0)
-    expect(screen.getByText(/Neither can be filled in afterwards/)).toBeTruthy()
+    expect(screen.getByText(/Not recorded: a server task/)).toBeTruthy()
   })
 
   it('names the object a create made, and says a refused one made nothing', () => {

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { BarChart3, ExternalLink, GitBranch, Pencil, Plus, ShieldAlert, Trash2 } from 'lucide-react'
 import {
   deleteClusterConsole,
@@ -8,10 +8,9 @@ import {
   saveClusterConsole,
 } from '../api/client'
 import type { Cluster, ClusterConsole, ClusterConsolesResponse, ConsoleKind } from '../api/types'
-import { CONSOLES, CONSOLE_KINDS, datasourceUILabel } from '../lib/consoles'
-import { KIND_LABEL } from '../lib/datasources'
+import { CONSOLES, CONSOLE_KINDS } from '../lib/consoles'
 import { INTEGRATION_GRID, IntegrationGroup, IntegrationTile } from './IntegrationTile'
-import { Button, Field, IconButton, Notice, Panel, Pill, Sheet, TextInput } from './primitives'
+import { Button, Field, IconButton, Notice, Sheet, TextInput } from './primitives'
 
 /**
  * The other consoles this cluster is operated from.
@@ -32,13 +31,11 @@ import { Button, Field, IconButton, Notice, Panel, Pill, Sheet, TextInput } from
  */
 export function ConsolesPanel({
   cluster,
-  className,
-  bare = false,
+  children,
 }: {
   cluster: Cluster
-  className?: string
-  /** Drawn as a group inside somebody else's panel rather than as its own. */
-  bare?: boolean
+  /** Tiles of the same set that another component owns: the scanner's. */
+  children?: ReactNode
 }) {
   const [state, setState] = useState<ClusterConsolesResponse | null>(null)
   const [loading, setLoading] = useState(true)
@@ -77,11 +74,9 @@ export function ConsolesPanel({
 
   const editable = state?.editable ?? false
   const registered = new Map((state?.consoles ?? []).map((console) => [console.kind, console]))
-  const datasourceUIs = state?.datasource_uis ?? []
-
   // Nothing registered and nothing to register it with is not worth a panel:
   // a reader would be looking at two empty rows they cannot act on.
-  if (!loading && !editable && registered.size === 0 && datasourceUIs.length === 0) return null
+  if (!loading && !editable && registered.size === 0) return null
 
   // A reader with nothing to open and no way to register one has no tile.
   const shown = CONSOLE_KINDS.filter((kind) => registered.has(kind) || editable)
@@ -105,38 +100,10 @@ export function ConsolesPanel({
               onRemove={() => remove(kind)}
             />
           ))}
+          {children}
         </div>
       ) : null}
 
-      {/* Beside the datasource tiles these links are already on each tile, so
-          the group form leaves them out rather than drawing them twice. */}
-      {!bare && datasourceUIs.length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <p className="label">The datasource’s own UI</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {datasourceUIs.map((ui) => (
-              <a
-                key={ui.kind}
-                href={ui.url}
-                target="_blank"
-                rel="noreferrer noopener"
-                className="inline-flex items-center gap-1.5 rounded-chip border border-line bg-raised px-2 py-1 font-data text-meta text-muted transition-colors hover:text-fg"
-                title={ui.url}
-              >
-                <ExternalLink aria-hidden="true" className="size-3.5" />
-                {KIND_LABEL[ui.kind]} · {datasourceUILabel(ui.provider)}
-              </a>
-            ))}
-          </div>
-          {/* Derived, never stored: it is the address the cluster already
-              declared with the provider's UI path on the end. */}
-          <p className="text-meta text-muted">
-            Built from the cluster’s registered datasource address. A datasource reached through
-            the agent tunnel has no such address - it is proxied by the cluster’s API server, not
-            opened by a browser.
-          </p>
-        </div>
-      ) : null}
     </>
   )
 
@@ -153,29 +120,13 @@ export function ConsolesPanel({
     />
   ) : null
 
-  if (bare) {
-    return (
-      <IntegrationGroup
-        title="Other consoles"
-      >
-        {body}
-        {sheet}
-      </IntegrationGroup>
-    )
-  }
-
   return (
-    <Panel
-      title="Other consoles"
-      className={className}
-      bodyClassName="flex flex-col gap-3 p-4"
-    >
+    <IntegrationGroup title="Consoles & scanners">
       {body}
       {sheet}
-    </Panel>
+    </IntegrationGroup>
   )
 }
-
 
 const CONSOLE_ICON = { grafana: BarChart3, argocd: GitBranch, registry: ShieldAlert } as const
 
@@ -203,22 +154,15 @@ function ConsoleTile({
         icon={CONSOLE_ICON[kind]}
         title={info.label}
         wired={false}
-        state={
-          <Pill tone="idle" dot={false}>
-            Not registered
-          </Pill>
-        }
-        actions={
+        connect={
           editable ? (
-            <Button size="sm" onClick={onEdit}>
+            <Button size="sm" onClick={onEdit} aria-label={`Connect ${info.label}`}>
+              Connect
               <Plus aria-hidden="true" className="size-3.5" />
-              Add
             </Button>
-          ) : null
+          ) : undefined
         }
-      >
-        <p className="text-muted">{info.purpose}</p>
-      </IntegrationTile>
+      />
     )
   }
 
@@ -228,11 +172,6 @@ function ConsoleTile({
       title={info.label}
       wired
       meta={link.ref ? <span className="font-data">{link.ref}</span> : undefined}
-      state={
-        // Only an address is stored and nothing is probed, so the state is
-        // neutral: "linked" says where it is, never that it is up.
-        <Pill tone="idle">Linked</Pill>
-      }
       link={
         <a
           href={link.url}
@@ -262,11 +201,7 @@ function ConsoleTile({
           </>
         ) : null
       }
-    >
-      <p className="truncate font-data text-fg" title={link.url}>
-        {link.url}
-      </p>
-    </IntegrationTile>
+    />
   )
 }
 
@@ -328,7 +263,6 @@ function ConsoleSheet({
       <div className="flex flex-col gap-4 p-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
 
-        <p className="text-body text-muted">{info.purpose}</p>
 
         <Field
           label="Address"
@@ -356,11 +290,7 @@ function ConsoleSheet({
           </Field>
         ) : null}
 
-        <Notice tone="info">
-          kubemg stores this address and nothing else - no session, no credential, and no proxy to
-          it. Anyone this cluster is granted to can see the link; they still sign in to{' '}
-          {info.label} as themselves. Leave any username and password out of the address.
-        </Notice>
+        <Notice tone="info">Everyone granted this cluster sees the link. Leave credentials out of it.</Notice>
       </div>
     </Sheet>
   )

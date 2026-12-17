@@ -105,16 +105,8 @@ export function ReachabilityTab({
                     </li>
                   ))}
               </ul>
-              {/* A Deployment's pods can drift from its template after the
-                  fact — a hand-applied patch, a mutating webhook — and a
-                  policy matches whatever labels the running pod actually
-                  carries. Saying which source this came from is what keeps
-                  that gap honest rather than silently assumed away. */}
               {result.label_source === 'pod template' ? (
-                <p className="text-meta text-muted">
-                  Read off the pod template. A running pod can carry additional labels a webhook or a
-                  manual change added afterwards - this does not see those.
-                </p>
+                <p className="text-meta text-muted">Labels read from the pod template.</p>
               ) : null}
             </div>
           ) : null}

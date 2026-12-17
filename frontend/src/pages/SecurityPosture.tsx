@@ -10,14 +10,14 @@ import {
   unacknowledgePostureFinding,
 } from '../api/client'
 import type { PostureFinding } from '../api/types'
+import { DOCS } from '../lib/docs'
 import { AppShell } from '../components/AppShell'
+import { ClusterUnavailable } from '../components/ClusterUnavailable'
 import { SEVERITY_STYLE, SeverityStrip, SeverityTag } from '../components/SeverityStrip'
 import {
   Age,
   Button,
   Dialog,
-  Disclosure,
-  EmptyState,
   Field,
   Notice,
   Pill,
@@ -28,9 +28,9 @@ import {
 } from '../components/primitives'
 import { TableSkeleton } from '../components/SkeletonLoader'
 import { useUrlFlag, useUrlText } from '../lib/urlState'
-import { useDisclosureState } from '../lib/disclosures'
 import type { PostureFilter, PostureGrouping, PostureSeverity } from '../lib/posture'
 import {
+  RULE_LINE,
   filterFindings,
   groupFindings,
   postureCsv,
@@ -40,7 +40,6 @@ import {
 } from '../lib/posture'
 import { ALL_NAMESPACES } from '../lib/resources'
 import { queryKey, useCachedQuery } from '../lib/query'
-import { useAuth } from '../state/auth-context'
 import { useClusters } from '../state/clusters-context'
 
 /**
@@ -89,7 +88,6 @@ const KIND_TO_RESOURCE: Record<string, string> = {
 const SEVERITIES: PostureSeverity[] = ['critical', 'high', 'medium', 'low']
 
 export function SecurityPosture() {
-  const { user } = useAuth()
   const { clusters, loading: clustersLoading } = useClusters()
   const params = useParams<{ id: string }>()
   const clusterId = Number(params.id)
@@ -138,7 +136,7 @@ export function SecurityPosture() {
     if (next.showAcknowledged !== filter.showAcknowledged) setShowAcknowledged(next.showAcknowledged)
     if (next.search !== filter.search) setSearchParam(next.search)
   }
-  const [groupingParam, setGroupingParam] = useUrlText('group', 'none')
+  const [groupingParam, setGroupingParam] = useUrlText('group', 'rule')
   const grouping = groupingParam as PostureGrouping
   const setGrouping = (next: PostureGrouping) => setGroupingParam(next)
 
@@ -165,26 +163,7 @@ export function SecurityPosture() {
   if (!clustersLoading && !cluster) {
     return (
       <AppShell title="Security posture">
-        <div className="card">
-          <EmptyState
-            title={
-              unreachable ? `${unreachable.name} has no live connection` : 'That cluster is not registered'
-            }
-          >
-            {unreachable ? (
-              <>
-                Posture is derived on demand through the agent tunnel, so a cluster without one has
-                nothing to show.{' '}
-                <Link to={`/clusters/${unreachable.id}/summary`} className="text-accent hover:underline">
-                  Open the cluster
-                </Link>{' '}
-                to check its connection.
-              </>
-            ) : (
-              <>Pick a cluster from the fleet list to read its posture.</>
-            )}
-          </EmptyState>
-        </div>
+        <ClusterUnavailable cluster={unreachable} />
       </AppShell>
     )
   }
@@ -215,6 +194,8 @@ export function SecurityPosture() {
   return (
     <AppShell
       title="Security posture"
+      docs={DOCS.pages.security}
+      info="Read from workload manifests. Images are not scanned."
       fullWidth
       scope={
         cluster ? (
@@ -250,29 +231,16 @@ export function SecurityPosture() {
           <Notice tone="error">{errorMessage(scan.error, 'Could not read this cluster’s posture.')}</Notice>
         ) : null}
 
-        {/* Folded, not cut. Both notices used to open the page: two grey
-            paragraphs, the second of them six lines of semicolon-separated PSS
-            control names with a bare URL in it, before a single finding — so a
-            security team was shown the limits of the scan before the scan.
-            Every word is still here and one click away, because both are real
-            claims about what is and is not being checked; what changed is that
-            the findings now come first. See ScopeDisclosure. */}
-        {loaded ? <ScopeDisclosure view={loaded} userId={user?.id ?? null} /> : null}
-
         {loaded?.unavailable?.length ? (
           <Notice tone="warn">
-            Some of what this scan reads from could not be read:{' '}
-            {loaded.unavailable.map((gap) => `${gap.resource} (${gap.reason})`).join('; ')}. The findings
-            below are narrowed to what could be read, not a complete answer for this scope.
+            This list is partial. Could not read:{' '}
+            {loaded.unavailable.map((gap) => `${gap.resource} (${gap.reason})`).join('; ')}
           </Notice>
         ) : null}
 
         {loaded?.truncated || loaded?.findings_capped ? (
           <Notice tone="warn">
-            This scan hit its bound -{' '}
-            {loaded.scanned_workloads + loaded.scanned_pods} objects were evaluated
-            {loaded.findings_capped ? ' and the finding list itself was capped' : ''}. Narrow to one
-            namespace for a complete answer over a smaller scope.
+            This list is partial. Pick one namespace for a complete scan.
           </Notice>
         ) : null}
 
@@ -305,7 +273,7 @@ export function SecurityPosture() {
             ) : findings.length > 0 ? (
               <Pill tone="ok">all acknowledged</Pill>
             ) : null}
-            {loading ? <span className="text-meta text-muted">Reading the cluster…</span> : null}
+            {loading ? <span className="text-meta text-muted">Loading…</span> : null}
 
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <SearchInput
@@ -319,10 +287,9 @@ export function SecurityPosture() {
                 value={grouping}
                 onChange={setGrouping}
                 options={[
-                  { value: 'none', label: 'Ranked' },
+                  { value: 'rule', label: 'Rule' },
                   { value: 'severity', label: 'Severity' },
                   { value: 'namespace', label: 'Namespace' },
-                  { value: 'rule', label: 'Rule' },
                 ]}
               />
               {/* A filter rather than a deletion: an acknowledged finding is a
@@ -351,14 +318,13 @@ export function SecurityPosture() {
 
           {!loading && loaded && findings.length === 0 ? (
             <p className="px-4 py-10 text-center text-body text-muted">
-              Nothing here trips one of the seven rules. That is the answer you want.
+              No findings
             </p>
           ) : null}
 
           {findings.length > 0 && visible.length === 0 ? (
             <p className="px-4 py-10 text-center text-body text-muted">
-              Nothing matches this filter. {findings.length} finding
-              {findings.length === 1 ? '' : 's'} {findings.length === 1 ? 'is' : 'are'} hidden by it.
+              Nothing matches this filter
             </p>
           ) : null}
 
@@ -374,6 +340,16 @@ export function SecurityPosture() {
                     </span>
                   )}
                   <span className="font-data text-meta text-faint">{group.findings.length}</span>
+                  {grouping === 'rule' ? (
+                    <>
+                      <span className="min-w-0 truncate text-meta text-muted">
+                        {RULE_LINE[group.findings[0].rule]}
+                      </span>
+                      <span className="ml-auto shrink-0">
+                        <PSSBadge finding={group.findings[0]} />
+                      </span>
+                    </>
+                  ) : null}
                 </h3>
               ) : null}
               <ul className="divide-y divide-line-soft">
@@ -382,6 +358,7 @@ export function SecurityPosture() {
                     key={`${finding.kind}/${finding.namespace ?? ''}/${finding.name}/${finding.rule}/${finding.container ?? ''}/${i}`}
                     clusterId={cluster!.id}
                     finding={finding}
+                    titled={grouping !== 'rule'}
                     onAcknowledge={() => setAcking(finding)}
                     onUnacknowledge={async () => {
                       await unacknowledgePostureFinding(cluster!.id, finding)
@@ -407,47 +384,6 @@ export function SecurityPosture() {
         />
       ) : null}
     </AppShell>
-  )
-}
-
-/**
- * What this scan checks, and what it does not — folded.
- *
- * Every word that used to open the page is still here: the non-goal notice, the
- * PSS coverage statement with its full list of unchecked controls, and the
- * derivation disclaimer. None of it was cut, because all three are claims about
- * what is *not* being asserted, and dropping any of them would leave the page
- * quietly overstating itself.
- *
- * What changed is the order. A security team is here to read findings; being
- * shown the limits of the scan before the scan is what made the page feel like
- * a disclaimer with a list attached. Closed by default, one line, one click —
- * and remembered per person from here on, through the shared `Disclosure`.
- */
-function ScopeDisclosure({
-  view,
-  userId,
-}: {
-  view: { non_goal_notice: string; pss_notice: string; pss_unchecked: string[]; disclaimer: string }
-  userId: number | null
-}) {
-  const [open, setOpen] = useDisclosureState('security-posture.scope', userId)
-
-  return (
-    <Disclosure open={open} onOpenChange={setOpen} summary="What this checks, and what it does not">
-      <div className="flex flex-col gap-3 text-meta text-muted">
-        <p>{view.non_goal_notice}</p>
-        <p>{view.pss_notice}</p>
-        {view.pss_unchecked.length > 0 ? (
-          <p>
-            <span className="label text-faint">Not checked</span>
-            <br />
-            {view.pss_unchecked.join("; ")}.
-          </p>
-        ) : null}
-        <p>{view.disclaimer}</p>
-      </div>
-    </Disclosure>
   )
 }
 
@@ -480,11 +416,14 @@ function PSSBadge({ finding }: { finding: PostureFinding }) {
 function FindingRow({
   clusterId,
   finding,
+  titled,
   onAcknowledge,
   onUnacknowledge,
 }: {
   clusterId: number
   finding: PostureFinding
+  /** Whether the row names its rule, or the group heading already has. */
+  titled: boolean
   onAcknowledge: () => void
   onUnacknowledge: () => Promise<void>
 }) {
@@ -492,7 +431,7 @@ function FindingRow({
   const [busy, setBusy] = useState(false)
 
   return (
-    <li className="defer-row flex flex-wrap items-start gap-3 px-5 py-3 [contain-intrinsic-size:auto_96px]">
+    <li className="defer-row flex flex-wrap items-center gap-3 px-5 py-2.5 [contain-intrinsic-size:auto_52px]">
       {/* The stripe carries the severity, where the old dot carried only
           "acknowledged or not" — every unacknowledged finding was the same red,
           which is what made 36 rows read as one undifferentiated wall. An
@@ -502,45 +441,39 @@ function FindingRow({
       <span
         aria-hidden="true"
         title={SEVERITY_STYLE[severityOf(finding)].label}
-        className={`mt-1 h-8 w-1 shrink-0 rounded-full ${SEVERITY_STYLE[severityOf(finding)].bar} ${
+        className={`h-6 w-1 shrink-0 rounded-full ${SEVERITY_STYLE[severityOf(finding)].bar} ${
           finding.acknowledged ? 'opacity-30' : ''
         }`}
       />
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1" title={finding.message}>
         <div className="flex flex-wrap items-baseline gap-x-2">
-          <span className="text-body font-medium text-fg">{finding.title}</span>
+          {resource ? (
+            <Link
+              to={`/clusters/${clusterId}/explore/${resource}${
+                finding.namespace ? `?ns=${encodeURIComponent(finding.namespace)}` : ''
+              }`}
+              className="truncate font-data text-body font-medium text-fg hover:text-accent"
+            >
+              {finding.namespace ? <span className="text-faint">{finding.namespace}/</span> : null}
+              {finding.name}
+            </Link>
+          ) : (
+            <span className="truncate font-data text-body font-medium text-fg">{finding.name}</span>
+          )}
           <span className="text-meta text-faint">{finding.kind}</span>
-          <span className="truncate font-data text-body text-fg">
-            {finding.namespace ? <span className="text-faint">{finding.namespace}/</span> : null}
-            {finding.name}
-          </span>
           {finding.container ? (
             <span className="font-data text-meta text-faint">{finding.container}</span>
           ) : null}
-          <PSSBadge finding={finding} />
+          {titled ? <span className="text-meta text-muted">{finding.title}</span> : null}
           {finding.acknowledged ? <Pill tone="idle">Acknowledged</Pill> : null}
         </div>
 
-        <p className="mt-1 max-w-3xl text-meta text-muted">{finding.message}</p>
-        <p className="mt-1 font-data text-meta text-faint">{finding.field}</p>
-
         {finding.acknowledged ? (
-          <p className="mt-1 text-meta text-muted">
+          <p className="mt-0.5 text-meta text-muted">
             {finding.ack_by} - {finding.ack_reason}
             {finding.ack_at ? <> · <Age iso={finding.ack_at} /></> : null}
           </p>
-        ) : null}
-
-        {resource ? (
-          <Link
-            to={`/clusters/${clusterId}/explore/${resource}${
-              finding.namespace ? `?ns=${encodeURIComponent(finding.namespace)}` : ''
-            }`}
-            className="mt-1 inline-block text-meta text-accent hover:underline"
-          >
-            Open {finding.namespace || 'this'} in Explore
-          </Link>
         ) : null}
       </div>
 

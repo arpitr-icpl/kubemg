@@ -29,6 +29,6 @@ describe('headersHint', () => {
   })
 
   it('falls back to the general hint when nothing is stored', () => {
-    expect(headersHint(undefined, false)).toMatch(/Optional JSON object/)
+    expect(headersHint(undefined, false)).toMatch(/JSON object/)
   })
 })

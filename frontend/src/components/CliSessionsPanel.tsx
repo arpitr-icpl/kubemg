@@ -136,11 +136,7 @@ export function CliSessionsPanel({
           </tbody>
         </Table>
       ) : !loading && !error ? (
-        <EmptyState title="No CLI sessions">
-          {activeOnly
-            ? 'Nothing is signed in with kubemg login right now.'
-            : 'No command line has signed in with kubemg login within the audit window.'}
-        </EmptyState>
+        <EmptyState title="No CLI sessions" />
       ) : null}
     </Panel>
   )

@@ -26,7 +26,7 @@ export function hasTunnel(cluster: Cluster): boolean {
 
 /**
  * A page a cluster carries that is not one of its resource lists. Everything
- * else under `/clusters/:id/` is a resource key, which is why these nine names
+ * else under `/clusters/:id/` is a resource key, which is why these names
  * are reserved: the resource route is a splat, so a kind called `capacity`
  * would otherwise be unreachable.
  *
@@ -39,6 +39,7 @@ export type ClusterPage =
   | 'dashboard'
   | 'events'
   | 'alerts'
+  | 'integrations'
   | 'capacity'
   | 'waste'
   | 'gitops'
@@ -50,6 +51,7 @@ export const CLUSTER_PAGES: readonly ClusterPage[] = [
   'dashboard',
   'events',
   'alerts',
+  'integrations',
   'capacity',
   'waste',
   'gitops',
@@ -99,6 +101,14 @@ export const DEFAULT_RESOURCE = 'pods'
 
 export function clusterPageHref(clusterId: number, page: ClusterPage): string {
   return `/clusters/${clusterId}/${page}`
+}
+
+/** What the dashboard opens on arrival: its agent install sheet. */
+export const INSTALL_PARAM = 'install'
+
+/** The install command for one cluster's agent, one click from anywhere. */
+export function agentInstallHref(clusterId: number): string {
+  return `${clusterPageHref(clusterId, 'dashboard')}?${INSTALL_PARAM}=1`
 }
 
 /**

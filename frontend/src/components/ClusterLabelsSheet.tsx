@@ -78,16 +78,12 @@ export function ClusterLabelsSheet({
       <div className="flex flex-col gap-4 p-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
 
-        <Notice tone="info">
-          The name and the connection are fixed. Every kubeconfig, grant and audit record already
-          points at this cluster by them - changing one here would re-aim all of them silently.
-          Register a new cluster instead, and remove this one when nothing needs it.
-        </Notice>
+        <Notice tone="info">Name and connection cannot change. Register a new cluster instead.</Notice>
 
         <Field
           label="Rail chip"
           htmlFor="cluster-short-name"
-          hint={`Up to ${MAX_SHORT_NAME} characters. Empty falls back to ${deriveChip(cluster.name)}, derived from the name.`}
+          hint={`Up to ${MAX_SHORT_NAME} characters. Empty uses ${deriveChip(cluster.name)}.`}
         >
           <div className="flex items-center gap-3">
             <TextInput
@@ -111,7 +107,6 @@ export function ClusterLabelsSheet({
         <Field
           label="Environment"
           htmlFor="cluster-environment"
-          hint="Drives how loudly the fleet flags it, and the tint on the rail's edge."
         >
           <div className="flex flex-wrap gap-2" id="cluster-environment">
             {ENVIRONMENTS.map((option) => (

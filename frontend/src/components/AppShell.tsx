@@ -720,10 +720,14 @@ export function AppShell({
                     view is named after it. */}
                 {openCluster && !inAdmin ? (
                   <>
-                    <ClusterSwitcher cluster={openCluster} />
-                    <span aria-hidden="true" className="text-faint">
-                      /
-                    </span>
+                    {/* The panel beside this already names the cluster and
+                        switches it; here only where there is no panel. */}
+                    <div className={`flex min-w-0 items-center gap-2 ${mode === 'full' ? 'lg:hidden' : ''}`}>
+                      <ClusterSwitcher cluster={openCluster} />
+                      <span aria-hidden="true" className="text-faint">
+                        /
+                      </span>
+                    </div>
                   </>
                 ) : parent ? (
                   <>
@@ -871,14 +875,12 @@ function PanelContext({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
+        title="Switch cluster"
         onClick={() => setOpen((current) => !current)}
         className="flex min-h-14 w-full items-center gap-2.5 rounded-control border border-rail-line bg-rail-raised px-3 py-2 text-left transition-colors duration-300 hover:border-accent-line"
       >
         {cluster ? (
           <>
-            {/* The link leads the card, at the size of an avatar: the
-                environment already has its tag on the line below. */}
-            <LinkStatus state={linkState(cluster)} variant="glyph" surface="rail" size="lg" />
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block truncate font-data text-body font-semibold text-rail-fg">
                 {cluster.name}
@@ -906,7 +908,12 @@ function PanelContext({
             </span>
           </>
         )}
-        <ChevronsUpDown aria-hidden="true" className="size-3.5 shrink-0 text-rail-faint" />
+        <span
+          aria-hidden="true"
+          className="grid size-7 shrink-0 place-items-center rounded-control border border-rail-line bg-rail text-rail-muted"
+        >
+          <ChevronsUpDown className="size-3.5" />
+        </span>
       </button>
 
       {open ? (

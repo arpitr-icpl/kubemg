@@ -51,6 +51,6 @@ describe('what a ConfigMap or Secret holds', () => {
     expect(screen.queryByRole('button', { name: /Reveal/ })).toBeNull()
     expect(container.textContent).toContain('password')
     expect(container.textContent).toContain('7 bytes')
-    expect(container.textContent).toMatch(/super admin grants/)
+    expect(container.textContent).toMatch(/reveal-secrets capability/)
   })
 })

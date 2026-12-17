@@ -151,7 +151,7 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
     const confirmed = await confirm({
       eyebrow: 'Issued credentials',
       title: `Revoke ${whose} live kubeconfigs?`,
-      body: 'Anything using one starts failing at its next call, and signed-in kubemg command lines are ended with them. Credentials for clusters registered for direct API access cannot be withdrawn from here and will be named in the result.',
+      body: 'Anything using one fails at its next call, and kubemg command lines are signed out. Direct-mode credentials cannot be withdrawn here.',
       confirmLabel: 'Revoke all',
     })
     if (!confirmed) return
@@ -384,11 +384,7 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
           {!loading && visible.length === 0 ? (
             <EmptyState
               title={rows.length === 0 ? 'No credentials on record' : 'Nothing matches that filter'}
-            >
-              {rows.length === 0
-                ? 'A row appears here the moment somebody generates a kubeconfig. Credentials issued before this register existed are not listed - nothing recorded them.'
-                : null}
-            </EmptyState>
+            />
           ) : null}
         </div>
 

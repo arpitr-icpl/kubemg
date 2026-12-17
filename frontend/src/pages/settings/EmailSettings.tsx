@@ -200,7 +200,7 @@ export function EmailSettings() {
             <SettingsAside
               label="Relay in force"
               value={stored ? `${stored.host}:${stored.port}` : 'None - no mail is sent'}
-              reach="Reminders go 14, 7, 3 and 1 days before a password expires, and once when it has, to the account's own email address. An account with no address gets none."
+              reach="Password reminders go 14, 7, 3 and 1 days before expiry."
             />
             {stored ? (
               <SettingsAside
@@ -293,7 +293,7 @@ export function EmailSettings() {
             <Field
               label="Sender address"
               htmlFor="smtp-from"
-              hint="The From of every message, for example KubeMG <kubemg@example.com>."
+              hint="The From of every message, for example kubemg <kubemg@example.com>."
             >
               <TextInput
                 id="smtp-from"

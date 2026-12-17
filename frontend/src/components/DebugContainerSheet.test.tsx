@@ -98,8 +98,8 @@ describe('DebugContainerSheet', () => {
   it('states both irreversible facts before the button is usable', () => {
     render(<DebugContainerSheet cluster={cluster} pod={pod} onClose={() => {}} onStarted={() => {}} />)
 
-    expect(screen.getByText(/cannot be removed/)).toBeTruthy()
-    expect(screen.getByText(/shares the target container.s process namespace/)).toBeTruthy()
+    expect(screen.getByText(/Cannot be removed/)).toBeTruthy()
+    expect(screen.getByText(/shares the target.s process namespace/)).toBeTruthy()
     expect(calls).toHaveLength(0)
     expect(podCalls).toHaveLength(0)
   })

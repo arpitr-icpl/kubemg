@@ -1,18 +1,17 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   AlertTriangle,
   ArrowUpRight,
   Boxes,
   CalendarClock,
   ChevronRight,
+  CircleCheck,
   KeyRound,
-  Layers,
   PackageOpen,
   RefreshCw,
   RotateCcwKey,
-  ScrollText,
   Server,
   Timer,
   Waypoints,
@@ -28,11 +27,6 @@ import type { AgentInstall, Cluster, Environment, NodeMetrics } from '../api/typ
 import { AgentInstallSheet } from '../components/AgentInstallSheet'
 import { AppShell } from '../components/AppShell'
 import { ClusterWorkloadSummary } from '../components/ClusterWorkloadSummary'
-import { ConnectionChain } from '../components/ConnectionChain'
-import { ConsolesPanel } from '../components/ConsolesPanel'
-import { CrdVisibilityPanel } from '../components/CrdVisibilityPanel'
-import { DatasourcePanel } from '../components/DatasourcePanel'
-import { VulnScanningPanel } from '../components/VulnScanningPanel'
 import { MetricComparison } from '../components/MetricComparison'
 import type { ComparisonKind } from '../components/MetricComparison'
 import { MetricsChart } from '../components/MetricsChart'
@@ -43,18 +37,21 @@ import {
   ArcGauge,
   Button,
   ClusterState,
-  Disclosure,
+  DetailList,
+  EmptyState,
   LinkButton,
   Notice,
   Panel,
+  RowMenu,
+  RowMenuItem,
   StatTile,
+  Tabs,
   TickMeter,
 } from '../components/primitives'
 import { CardSkeleton, SkeletonBlock } from '../components/SkeletonLoader'
-import { useDisclosureState } from '../lib/disclosures'
 import { isBehind, newestAgentVersion } from '../lib/fleet'
 import { useLiveTick, useRefusalHold } from '../lib/live'
-import { DEFAULT_RESOURCE, resourceHref } from '../lib/navigation'
+import { INSTALL_PARAM, clusterPageHref } from '../lib/navigation'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { formatInstant } from '../lib/time'
 import { LINK_LABEL, linkState } from '../lib/status'
@@ -86,7 +83,7 @@ const CLUSTER_READINGS: ComparisonKind[] = [
 export function ClusterSummary() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
-  const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
   // A health check answers with the cluster as it now is, and that answer is
   // newer than anything cached — so it wins until the page moves to another
   // cluster.
@@ -96,7 +93,7 @@ export function ClusterSummary() {
   const [drawerOpen, setDrawerOpen] = useState(false)
   // Re-reading the install package is not registering anything, so it is an
   // action on this cluster rather than a walk back into the wizard.
-  const [installOpen, setInstallOpen] = useState(false)
+  const [installAsked, setInstallOpen] = useState(false)
   // A rotation answers with the package the agent now needs; the sheet shows
   // that one rather than fetching another.
   const [rotated, setRotated] = useState<AgentInstall | null>(null)
@@ -158,10 +155,8 @@ export function ClusterSummary() {
       title: 'Rotate agent token',
       body: (
         <>
-          A new registration token replaces the current one. The agent attached to {cluster.name}{' '}
-          is disconnected now and the old token is refused from then on - every console session,
-          kubectl call and shell on this cluster stops until the new install package is applied.
-          Any install URL already handed out stops working too.
+          The agent on {cluster.name} disconnects now and stays out until the new install package
+          is applied.
         </>
       ),
       confirmLabel: 'Rotate',
@@ -199,38 +194,18 @@ export function ClusterSummary() {
    * surface in the console takes.
    */
   const admin = user?.role === 'admin'
+  // The fleet's queue links straight to the command, as `?install=1`.
+  const installOpen = installAsked || (admin && viaAgent && params.has(INSTALL_PARAM))
 
   /*
-   * What can be done to this cluster, drawn on the cluster's own slab rather
-   * than in the header.
-   *
-   * The header is the console's chrome — where you are, the ⌘K jump, the shell,
-   * the time window — and it is shared by every page. Four page-specific buttons
-   * in it turned this one into a toolbar with a breadcrumb in it, and pushed the
-   * time range and the shell out to the edge of a crowded row. These are all acts
-   * *on this cluster*, and the slab is where its name, its state and "last probe
-   * 2h ago" already are, so that is where they belong: beside the thing they act
-   * on rather than above the page that happens to show it.
+   * What can be done to this cluster, on its own slab: the two acts anybody
+   * comes for, and the administrator's behind one menu. Agent install is offered
+   * whether or not the agent is attached, because a tunnel that is down is
+   * exactly when somebody needs the command again.
    */
   const actions = cluster ? (
     <>
-      {/* The tree beside this page reaches every kind; this is the one the
-          dashboard is a preamble to, named after what it opens. */}
-      {viaAgent && cluster.agent_attached ? (
-        <Button
-          variant="primary"
-          onClick={() => navigate(resourceHref(cluster.id, DEFAULT_RESOURCE))}
-          className={SLAB_BUTTON}
-        >
-          <Layers aria-hidden="true" className="size-4" />
-          Pods
-        </Button>
-      ) : null}
-      <Button
-        variant={viaAgent && cluster.agent_attached ? 'slab' : 'primary'}
-        onClick={() => setDrawerOpen(true)}
-        className={SLAB_BUTTON}
-      >
+      <Button variant="primary" onClick={() => setDrawerOpen(true)} className={SLAB_BUTTON}>
         <KeyRound aria-hidden="true" className="size-4" />
         Generate kubeconfig
       </Button>
@@ -238,27 +213,28 @@ export function ClusterSummary() {
         <Timer aria-hidden="true" className="size-4" />
         Request access
       </Button>
-      {admin && viaAgent ? (
-        /* An agent is upgraded by applying its manifests again, and the wizard
-           that first showed them cannot be walked back into. Offered whether or
-           not the agent is attached: a tunnel that is down is exactly when
-           somebody needs the command again. */
-        <Button variant="slab" onClick={() => setInstallOpen(true)} className={SLAB_BUTTON}>
-          <PackageOpen aria-hidden="true" className="size-4" />
-          Agent install
-        </Button>
-      ) : null}
-      {admin && viaAgent ? (
-        <Button variant="slab" onClick={rotate} disabled={rotating} className={SLAB_BUTTON}>
-          <RotateCcwKey aria-hidden="true" className="size-4" />
-          {rotating ? 'Rotating…' : 'Rotate agent token'}
-        </Button>
-      ) : null}
       {admin ? (
-        <Button variant="slab" onClick={check} disabled={checking} className={SLAB_BUTTON}>
-          <RefreshCw aria-hidden="true" className={`size-4 ${checking ? 'animate-spin' : ''}`} />
-          {checking ? 'Checking…' : 'Run check'}
-        </Button>
+        <RowMenu
+          label="More"
+          className="size-10 rounded-full border border-slab-text/20 text-slab-text hover:bg-slab-text/10"
+        >
+          <RowMenuItem onClick={() => void check()}>
+            <RefreshCw aria-hidden="true" className="size-4 text-muted" />
+            Run check
+          </RowMenuItem>
+          {viaAgent ? (
+            <>
+              <RowMenuItem onClick={() => setInstallOpen(true)}>
+                <PackageOpen aria-hidden="true" className="size-4 text-muted" />
+                Agent install
+              </RowMenuItem>
+              <RowMenuItem danger onClick={() => void rotate()}>
+                <RotateCcwKey aria-hidden="true" className="size-4" />
+                Rotate agent token
+              </RowMenuItem>
+            </>
+          ) : null}
+        </RowMenu>
       ) : null}
     </>
   ) : null
@@ -268,7 +244,8 @@ export function ClusterSummary() {
     // view instead — the way every other cluster page's does.
     <AppShell
       title="Dashboard"
-      timeRange
+      // The connection is facts, not a series: nothing there reads a window.
+      timeRange={cluster?.connection_mode === 'agent' && params.get('tab') !== 'connection'}
     >
       <div className="flex flex-col gap-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
@@ -276,11 +253,10 @@ export function ClusterSummary() {
             the form closes and nothing visibly happened. */}
         {requested ? (
           <Notice tone="ok">
-            Request submitted. It is waiting for an approver - follow it on{' '}
+            Request sent.{' '}
             <Link to="/me/access" className="text-accent hover:underline">
-              access requests
+              Follow it
             </Link>
-            , where an approved elevation shows its countdown.
           </Notice>
         ) : null}
         {/* The card that is coming, at the size it will be: this page opens with
@@ -290,17 +266,9 @@ export function ClusterSummary() {
 
         {cluster ? (
           <>
-            {/* The path a call actually takes, said once at the top of the page
-                it belongs to — the same drawing the fleet page opens on, so the
-                two read as one product rather than two. Everything below this
-                is quiet on purpose: a cluster's name, its environment and its
-                last probe are still worth knowing, but none of them competes
-                with this row for the eye. */}
-            <ClusterSlab cluster={cluster} admin={admin} actions={actions} />
-            <ConnectionChain cluster={cluster} username={username} />
-
+            <ClusterSlab cluster={cluster} busy={checking || rotating} actions={actions} />
             {admin ? (
-              <AdminDashboard cluster={cluster} username={username} />
+              <AdminDashboard cluster={cluster} username={username} onInstall={() => setInstallOpen(true)} />
             ) : (
               <WorkloadDashboard cluster={cluster} username={username} />
             )}
@@ -319,6 +287,14 @@ export function ClusterSummary() {
           onClose={() => {
             setInstallOpen(false)
             setRotated(null)
+            setParams(
+              (current) => {
+                const next = new URLSearchParams(current)
+                next.delete(INSTALL_PARAM)
+                return next
+              },
+              { replace: true },
+            )
           }}
         />
       ) : null}
@@ -350,96 +326,182 @@ const SLAB_ENVIRONMENT: Record<Environment, string> = {
 }
 
 /**
- * The cluster's masthead: its name, its environment, whether it can be reached
- * and how old that reading is, what it is for, and what can be done to it.
- * Everything below it is a reading of the cluster; this is the cluster.
+ * The cluster's masthead: its name, its environment, whether it can be reached,
+ * and what can be done to it. Reachable is a tick; anything else is a word,
+ * because anything else is the reason somebody is on this page.
  */
-function ClusterSlab({
+export function ClusterSlab({
   cluster,
-  admin,
+  busy,
   actions,
 }: {
   cluster: Cluster
-  admin: boolean
+  busy: boolean
   actions: ReactNode
 }) {
+  const reachable = cluster.connection_mode === 'agent' ? linkState(cluster) === 'live' : cluster.status === 'healthy'
   return (
-    <section aria-labelledby="cluster-slab-name" className="slab rounded-card px-5 py-6 sm:px-7">
-      <p className="text-meta font-semibold text-slab-muted">
-        {cluster.connection_mode === 'agent' ? 'Cluster · agent tunnel' : 'Cluster · direct'}
-      </p>
-      <h2
-        id="cluster-slab-name"
-        className="mt-1 truncate font-data text-figure text-slab-text sm:text-display"
-        translate="no"
-      >
-        {cluster.name}
-      </h2>
-      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-body text-slab-muted">
+    <section
+      aria-labelledby="cluster-slab-name"
+      aria-busy={busy}
+      className="slab flex flex-wrap items-center justify-between gap-x-6 gap-y-4 rounded-card px-5 py-5 sm:px-7 sm:py-6"
+    >
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
+        <h2
+          id="cluster-slab-name"
+          className="min-w-0 truncate font-data text-figure text-slab-text sm:text-display"
+          translate="no"
+        >
+          {cluster.name}
+        </h2>
         <span
           className={`inline-flex items-center rounded-chip border px-1.5 py-px font-data text-meta uppercase ${SLAB_ENVIRONMENT[cluster.environment]}`}
         >
           {cluster.environment}
         </span>
-        <ClusterState cluster={cluster} />
-        <span title={formatInstant(cluster.last_checked_at, { seconds: true })}>
-          last probe <Age iso={cluster.last_checked_at} />
-        </span>
-        {admin && cluster.api_url ? (
-          <span className="min-w-0 truncate font-data text-body" translate="no">
-            · {cluster.api_url}
+        {reachable ? (
+          <span
+            role="img"
+            aria-label="Reachable"
+            title={cluster.last_checked_at ? `Reachable, checked ${formatInstant(cluster.last_checked_at)}` : 'Reachable'}
+            className="text-slab-ok"
+          >
+            <CircleCheck aria-hidden="true" className="size-5" />
           </span>
-        ) : null}
+        ) : (
+          <span className="text-body text-slab-muted">
+            <ClusterState cluster={cluster} />
+          </span>
+        )}
       </div>
-      {cluster.description ? (
-        <p className="mt-3 max-w-2xl text-body text-slab-muted">
-          {cluster.description}
-        </p>
-      ) : null}
-      {actions ? <div className="mt-5 flex flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </section>
   )
 }
 
+type DashboardTab = 'overview' | 'namespaces' | 'connection'
+
+/** The dashboard's open tab, kept in the address so a tab can be linked to. */
+function useDashboardTab(offered: readonly DashboardTab[]): [DashboardTab, (next: DashboardTab) => void] {
+  const [params, setParams] = useSearchParams()
+  const asked = params.get('tab') as DashboardTab | null
+  const tab = asked && offered.includes(asked) ? asked : 'overview'
+  const open = (next: DashboardTab) =>
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current)
+        if (next === 'overview') copy.delete('tab')
+        else copy.set('tab', next)
+        return copy
+      },
+      { replace: true },
+    )
+  return [tab, open]
+}
+
 /**
- * The administrator's dashboard: this cluster as an installation.
- *
- * Everything here is a fact about the *connection* — the path traffic takes,
- * which API server it is, what its agent runs, what its nodes are consuming,
- * where its history is stored — and every one of them is something an
- * administrator can act on. That is exactly why it is not what a developer is
- * shown: see WorkloadDashboard below.
+ * The administrator's dashboard: this cluster as an installation. How loaded it
+ * is, which namespaces that is, and the facts of the connection, one tab each.
  */
-function AdminDashboard({ cluster, username }: { cluster: Cluster; username: string }) {
+function AdminDashboard({
+  cluster,
+  username,
+  onInstall,
+}: {
+  cluster: Cluster
+  username: string
+  onInstall: () => void
+}) {
+  const navigate = useNavigate()
+  const viaAgent = cluster.connection_mode === 'agent'
+  // Usage exists only for a cluster kubemg can read through, which is the agent
+  // path. A direct-mode cluster has its connection and nothing else to show.
+  const [tab, setTab] = useDashboardTab(viaAgent ? ['overview', 'namespaces', 'connection'] : [])
+  const connect = () => navigate(clusterPageHref(cluster.id, 'integrations'))
+
+  const failed =
+    cluster.status === 'unhealthy' && cluster.status_message ? (
+      <Notice tone="error">{cluster.status_message}</Notice>
+    ) : null
+
+  if (!viaAgent) {
+    return (
+      <>
+        {failed}
+        <Connection cluster={cluster} username={username} />
+      </>
+    )
+  }
+
+  return (
+    <>
+      {failed}
+      <Tabs
+        ariaLabel="Cluster dashboard"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'overview', label: 'Overview' },
+          { value: 'namespaces', label: 'Namespaces' },
+          { value: 'connection', label: 'Connection' },
+        ]}
+      />
+      {tab === 'overview' ? (
+        // Node usage and the cluster charts are cluster-wide readings, which a
+        // namespace-scoped grant is refused. The answer is known before asking,
+        // so it is said: a refused read is a row in the audit trail.
+        !cluster.agent_attached ? (
+          <div className="card">
+            <EmptyState title="Agent not connected" action={<Button onClick={onInstall}>Install agent</Button>} />
+          </div>
+        ) : cluster.namespaces.length > 0 ? (
+          <UsageOutsideGrant cluster={cluster} />
+        ) : (
+          <>
+            <Capacity cluster={cluster} />
+            <div className="grid gap-4 xl:grid-cols-2">
+              <MetricsChart cluster={cluster} title="CPU" metric="cluster_cpu" onConfigure={connect} />
+              {/* suppressMissing: the CPU chart already says "Not connected". */}
+              <MetricsChart cluster={cluster} title="Memory" metric="cluster_memory" suppressMissing />
+            </div>
+          </>
+        )
+      ) : null}
+      {tab === 'namespaces' ? (
+        <MetricComparison cluster={cluster} kinds={CLUSTER_READINGS} onConfigure={connect} />
+      ) : null}
+      {tab === 'connection' ? <Connection cluster={cluster} username={username} /> : null}
+    </>
+  )
+}
+
+/**
+ * The facts of the connection: the link, the two versions, how old it is, and
+ * what the signed-in account may do through it.
+ */
+function Connection({ cluster, username }: { cluster: Cluster; username: string }) {
   const { user } = useAuth()
   const { clusters } = useClusters()
   const viaAgent = cluster.connection_mode === 'agent'
   const link = linkState(cluster)
   // Drift is measured against the newest agent the fleet runs, never a
-  // hard-coded release — the same reading the fleet's own "agents behind" takes.
+  // hard-coded release: the same reading the fleet's own "agents behind" takes.
   const newest = newestAgentVersion(clusters)
   const behind =
     viaAgent && cluster.agent_version && newest ? isBehind(cluster.agent_version, newest) : false
-  const [adminExplainerOpen, setAdminExplainerOpen] = useDisclosureState(
-    'cluster-summary.admin.connection',
-    user?.id ?? null,
-  )
-  // Stable id for the integrations section so the CPU chart's "configure"
-  // action can scroll to it without a fixed string that could collide.
-  const integrationsId = useId()
+  const details = [
+    cluster.description ? { term: 'Description', value: cluster.description } : null,
+    user?.role === 'admin' && cluster.api_url ? { term: 'API server', value: cluster.api_url } : null,
+  ].filter((row) => row !== null)
 
   return (
     <>
-      {/* The installation's facts, one tile each. Only the two that are a
-          state — the link and the agent's version against the fleet — take a
-          colour, and only when they are asking for something. */}
-      <section aria-label="This installation" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="Connection" className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatTile
           icon={Waypoints}
           label="Link"
           data={false}
           value={LINK_LABEL[link]}
-          sub={viaAgent ? 'outbound agent tunnel' : 'kubemg dials the API server'}
           tone={link === 'live' ? 'ok' : link === 'down' ? 'danger' : 'neutral'}
         />
         <StatTile
@@ -458,7 +520,7 @@ function AdminDashboard({ cluster, username }: { cluster: Cluster; username: str
             tone={behind ? 'warn' : 'neutral'}
           />
         ) : (
-          <StatTile icon={Server} label="Connection" data={false} value="Direct API access" />
+          <StatTile icon={Server} label="Connection" data={false} value="Direct" />
         )}
         <StatTile
           icon={CalendarClock}
@@ -467,224 +529,46 @@ function AdminDashboard({ cluster, username }: { cluster: Cluster; username: str
           title={formatInstant(cluster.created_at)}
         />
       </section>
-
-      {cluster.status === 'unhealthy' && cluster.status_message ? (
-        <Notice tone="error">{cluster.status_message}</Notice>
-      ) : null}
-
-      {/* Usage only exists for a cluster KubeMG can actually read through,
-          which is the agent path. The live sample leads, and the history
-          behind it sits directly under it — one question, "how loaded is
-          this cluster", answered now and then over time. */}
-      {viaAgent ? (
-        <section className="flex flex-col gap-3">
-          {/* Node usage and the two cluster charts are cluster-wide readings,
-              which a namespace-scoped grant is refused. The answer is known
-              before asking, so it is said rather than requested — a refused
-              read is a row in the audit trail, and this page is opened often. */}
-          {cluster.namespaces.length > 0 ? (
-            <UsageOutsideGrant cluster={cluster} />
-          ) : (
-            <>
-              <Capacity cluster={cluster} />
-              {/* CPU and memory are read together — a spike in one is only worth
-                  anything beside the other at the same instant — so where there is
-                  room they sit side by side rather than a screen apart. Below xl
-                  they stack: half of a narrow column is not a chart. */}
-              <div className="grid gap-3 xl:grid-cols-2">
-                <MetricsChart
-                  cluster={cluster}
-                  title="Cluster CPU"
-                  metric="cluster_cpu"
-                  onConfigure={() =>
-                    document
-                      .getElementById(integrationsId)
-                      ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-                  }
-                />
-                {/* suppressMissing: the CPU chart above already carries the
-                    "no datasource" empty state; a second identical card beside
-                    it is noise, not information. */}
-                <MetricsChart
-                  cluster={cluster}
-                  title="Cluster memory"
-                  metric="cluster_memory"
-                  suppressMissing
-                />
-              </div>
-            </>
-          )}
-          {/* The charts say what shape the cluster is in. This says what
-              is worst inside it and whether that is new, which is the
-              question somebody opening a cluster page arrived with — and
-              it is a table because reading a rank off a chart with forty
-              lines is not reading. */}
-          {/* suppressMissing: same reason as the memory chart above — when no
-              datasource is configured the CPU chart already says so once. */}
-          <MetricComparison cluster={cluster} kinds={CLUSTER_READINGS} suppressMissing />
-        </section>
-      ) : null}
-
-      {/* Everything this cluster is wired to, in one card: where its history
-          and alerts are read from (the charts above say "no datasource" until
-          this is filled in), the other consoles it is operated from — links,
-          never embeds, since kubemg stores no session for another tool — and
-          what its Explore sidebar offers. The last only exists for a cluster
-          KubeMG can read the CRDs of, which is the agent path, and it curates
-          the navigation, never the access. The id is the scroll target for the
-          CPU chart's "configure" action when no datasource is registered. */}
-      <div id={integrationsId}>
-        <Panel
-          title="Integrations"
-          bodyClassName="flex flex-col gap-7 p-5"
-        >
-          <DatasourcePanel cluster={cluster} bare />
-          <ConsolesPanel cluster={cluster} bare />
-          {/* The scanner's reports are read through the agent, as KubeMG — a
-              direct-mode cluster has no path to them. */}
-          {viaAgent ? <VulnScanningPanel cluster={cluster} bare /> : null}
-          {viaAgent ? <CrdVisibilityPanel cluster={cluster} bare /> : null}
-        </Panel>
-      </div>
-
-      <AccessPath cluster={cluster} username={username} />
-
-      {/* Why the connection works the way it does — folded behind one line
-          rather than left open ahead of the charts, and remembered per
-          person from here on. Every word survives; see Disclosure. */}
-      {viaAgent ? (
-        <Disclosure
-          open={adminExplainerOpen}
-          onOpenChange={setAdminExplainerOpen}
-          summary="How this cluster is reached"
-        >
-          <div className="flex flex-col gap-3">
-            <p className="max-w-3xl text-body text-muted">
-              An agent inside this cluster holds an outbound tunnel to kubemg, and every proxied
-              call is replayed under your own identity using Kubernetes impersonation. The
-              cluster&rsquo;s own RBAC decides what that identity may do - the grant above decides
-              which cluster and namespaces kubemg will carry you to. Every call is written to the
-              audit trail.
-            </p>
-            {/* "The cluster decides" is only honest if the console can show
-                what the cluster decided. This is that view. */}
-            <p className="max-w-3xl text-body text-muted">
-              <Link
-                to={`/clusters/${cluster.id}/explore/clusterroles`}
-                className="text-accent hover:underline"
-              >
-                Read this cluster&rsquo;s own RBAC
-              </Link>{' '}
-              to see the Roles and bindings behind that, and to ask the cluster directly whether
-              an identity may do something.
-            </p>
-            {/* Privileged containers, hostPath mounts and the rest are
-                fields these same reads already carry — this is where
-                they are turned into a ranked list rather than left for
-                someone to notice by eye. */}
-            <p className="max-w-3xl text-body text-muted">
-              <Link to={`/clusters/${cluster.id}/security`} className="text-accent hover:underline">
-                Check this cluster&rsquo;s workload security posture
-              </Link>{' '}
-              for privileged containers, hostPath mounts, missing NetworkPolicies and the rest -
-              read from these same manifests, not a scan of your images.
-            </p>
-          </div>
-        </Disclosure>
-      ) : (
-        <Disclosure
-          open={adminExplainerOpen}
-          onOpenChange={setAdminExplainerOpen}
-          summary="What a kubeconfig for this cluster does"
-        >
-          <p className="max-w-3xl text-body text-muted">
-            kubemg issues a short-lived token for this cluster&rsquo;s kubemg service account
-            through the Kubernetes TokenRequest API. It creates no RoleBinding, so the grant
-            above decides what you see in kubemg - not what the cluster lets you do. Register
-            the cluster in agent mode to have kubemg bind these roles for real.
-          </p>
-        </Disclosure>
+      {viaAgent ? null : (
+        <Notice tone="warn">
+          Direct mode: kubemg does not apply these roles on the cluster, or record calls made with a
+          kubeconfig.
+        </Notice>
       )}
+      <AccessPath cluster={cluster} username={username} />
+      {details.length > 0 ? (
+        <Panel title="Details" bodyClassName="px-5 py-4">
+          <DetailList rows={details} />
+        </Panel>
+      ) : null}
     </>
   )
 }
 
 /**
- * What a developer's dashboard is instead: what is running, what is wrong, and
- * how much of the namespace it is using. The identity card above it keeps only
- * the facts that decide what they can do — the version they are talking to and
- * the grant they hold — and the connection's own mechanics are left to the
- * administrator's view rather than repeated here as prose nobody can act on.
+ * What a developer's dashboard is instead: what is running and what is wrong,
+ * with the connection and where their own access stops one tab away.
  */
 function WorkloadDashboard({ cluster, username }: { cluster: Cluster; username: string }) {
-  const { user } = useAuth()
-  const viaAgent = cluster.connection_mode === 'agent'
-  const [kubeconfigExplainerOpen, setKubeconfigExplainerOpen] = useDisclosureState(
-    'cluster-summary.developer.kubeconfig',
-    user?.id ?? null,
-  )
-
+  const [tab, setTab] = useDashboardTab(['overview', 'connection'])
   return (
     <>
-      {/* The facts that decide what this person can do here, one tile each.
-          A kubeconfig that is not proxied is the one gap, so it is the one
-          tile that takes a colour. */}
-      <section aria-label="Your access" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatTile icon={KeyRound} label="Your role" value={cluster.k8s_role} />
-        <StatTile
-          icon={Layers}
-          label="Namespaces"
-          value={cluster.namespaces.length > 0 ? cluster.namespaces.length : 'All'}
-          sub={cluster.namespaces.length > 0 ? cluster.namespaces.join(', ') : 'every namespace'}
-          title={cluster.namespaces.length > 0 ? cluster.namespaces.join(', ') : undefined}
-        />
-        <StatTile
-          icon={Boxes}
-          label="Kubernetes"
-          value={cluster.kubernetes_version ?? 'unknown'}
-          dim={!cluster.kubernetes_version}
-        />
-        <StatTile
-          icon={ScrollText}
-          label="Every call"
-          data={false}
-          value={viaAgent ? 'Proxied and audited' : 'Not proxied'}
-          sub={viaAgent ? undefined : 'calls made with a kubeconfig'}
-          tone={viaAgent ? 'neutral' : 'warn'}
-        />
-      </section>
-
       {cluster.status === 'unhealthy' && cluster.status_message ? (
         <Notice tone="error">{cluster.status_message}</Notice>
       ) : null}
-
-      <ClusterWorkloadSummary cluster={cluster} />
-
-      {/* The questions this console does not answer, where the cluster says
-          they are answered. A link rather than an embed, as everywhere. */}
-      <ConsolesPanel cluster={cluster} />
-
-      {/* And where their own access stops, which is the one piece of the
-          connection's story a developer does act on — it is what a request for
-          more access is written against. */}
-      <AccessPath cluster={cluster} username={username} />
-
-      {/* The one piece of the administrator's prose that is kept here, because
-          this page offers the kubeconfig and a direct-mode file does not mean
-          what the chain above it appears to say. Folded and remembered per
-          person, the same as everywhere else this shared primitive is used. */}
-      {viaAgent ? null : (
-        <Disclosure
-          open={kubeconfigExplainerOpen}
-          onOpenChange={setKubeconfigExplainerOpen}
-          summary="What a kubeconfig for this cluster does"
-        >
-          <p className="max-w-3xl text-body text-muted">
-            kubemg issues a short-lived token for this cluster&rsquo;s kubemg service account. It
-            creates no RoleBinding, so the grant above decides what you see in kubemg - not what
-            the cluster lets you do, and calls made with that file are not proxied or audited here.
-          </p>
-        </Disclosure>
+      <Tabs
+        ariaLabel="Cluster dashboard"
+        value={tab}
+        onChange={setTab}
+        options={[
+          { value: 'overview', label: 'Overview' },
+          { value: 'connection', label: 'Connection' },
+        ]}
+      />
+      {tab === 'overview' ? (
+        <ClusterWorkloadSummary cluster={cluster} />
+      ) : (
+        <Connection cluster={cluster} username={username} />
       )}
     </>
   )
@@ -710,8 +594,7 @@ function UsageOutsideGrant({ cluster }: { cluster: Cluster }) {
       bodyClassName="p-4"
     >
       <Notice tone="info">
-        Node usage is a cluster-wide reading, and your access to this cluster is limited to{' '}
-        {cluster.namespaces.join(', ')}. What your namespaces use is below.
+        Your access covers {cluster.namespaces.join(', ')}. Node usage needs the whole cluster.
       </Notice>
     </Panel>
   )
@@ -804,7 +687,6 @@ function Capacity({ cluster }: { cluster: Cluster }) {
               value={formatCPU(summary.cpu_millicores)}
               percent={summary.cpu_percent}
               capacity={formatCPU(summary.cpu_capacity_millicores)}
-              free={formatCPU(summary.cpu_capacity_millicores - summary.cpu_millicores)}
             />
           </div>
           <div className={GAUGE_CARD}>
@@ -813,7 +695,6 @@ function Capacity({ cluster }: { cluster: Cluster }) {
               value={formatMemory(summary.memory_bytes)}
               percent={summary.memory_percent}
               capacity={formatMemory(summary.memory_capacity_bytes)}
-              free={formatMemory(summary.memory_capacity_bytes - summary.memory_bytes)}
             />
           </div>
 
@@ -824,9 +705,6 @@ function Capacity({ cluster }: { cluster: Cluster }) {
             <header className="flex items-baseline gap-2 border-b border-line-soft px-4 py-3">
               <span className="text-body font-semibold text-fg">Nodes</span>
               <span className="font-data text-meta text-muted tabular-nums">{summary.nodes}</span>
-              {nodes.length > 1 ? (
-                <span className="ml-auto text-meta text-faint">busiest first</span>
-              ) : null}
             </header>
             <ul className="flex max-h-[212px] flex-col overflow-y-auto">
               {nodes.map((node) => (
@@ -852,18 +730,6 @@ function Capacity({ cluster }: { cluster: Cluster }) {
                 </li>
               ))}
             </ul>
-            {/* The dials mark their thresholds on the rim; this says what the
-                marks are, once, rather than leaving two dots to be guessed. */}
-            <p className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-soft px-4 py-2.5 text-meta text-faint">
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-warn" />
-                75% worth a look
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-danger" />
-                90% near full
-              </span>
-            </p>
           </section>
         </div>
       ) : null}
@@ -878,8 +744,7 @@ const GAUGE_CARD =
 /**
  * AccessPath is the chain that decides what access to this cluster can do: who
  * you are, what KubeMG granted you, and where that grant stops. In direct mode
- * the last hop is amber on purpose — no RoleBinding is created in the cluster,
- * and the UI says so where the decision is made, not in a footnote.
+ * the last hop is amber on purpose: no RoleBinding is created in the cluster.
  */
 function AccessPath({ cluster, username }: { cluster: Cluster; username: string }) {
   // An agent cluster closes the chain: the installed manifests bind the
@@ -888,7 +753,7 @@ function AccessPath({ cluster, username }: { cluster: Cluster; username: string 
 
   const hops = [
     { label: 'Identity', value: username, gap: false },
-    { label: 'Grant in kubemg', value: cluster.k8s_role, gap: false },
+    { label: 'Role', value: cluster.k8s_role, gap: false },
     {
       label: 'Namespaces',
       value: cluster.namespaces.length > 0 ? cluster.namespaces.join(', ') : 'all',
@@ -900,7 +765,7 @@ function AccessPath({ cluster, username }: { cluster: Cluster; username: string 
   ]
 
   return (
-    <Panel title="How your access is derived">
+    <Panel title="Your access">
       <ol className="flex flex-col md:flex-row">
         {hops.map((hop, index) => (
           <li

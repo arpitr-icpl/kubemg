@@ -166,10 +166,7 @@ export function GroupManagement() {
                   Create group
                 </Button>
               }
-            >
-              Grant a cluster to a group once instead of to each member in turn. Every member
-              inherits the grant.
-            </EmptyState>
+            />
           </div>
         ) : null}
 

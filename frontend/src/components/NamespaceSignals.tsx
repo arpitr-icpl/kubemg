@@ -157,7 +157,7 @@ export function NamespaceSignals({
   if (!source) {
     return (
       <p role="status" className="px-5 py-6 text-center text-meta text-muted">
-        {own.error ? 'Could not read this namespace’s pods.' : 'Reading this namespace’s pods…'}
+        {own.error ? 'Could not read pods' : 'Loading…'}
       </p>
     )
   }
@@ -181,7 +181,6 @@ export function NamespaceSignals({
           usage={source.usage}
           reason={source.usageReason}
           history={history}
-          range={queryRangeLabel(range)}
         />
       </div>
 
@@ -190,11 +189,6 @@ export function NamespaceSignals({
         title="Restarts"
         signal={restarts}
         lead={restarts.restarts}
-        caption={
-          restarts.count > 0
-            ? `across ${restarts.count} of ${pods.length} pod${pods.length === 1 ? '' : 's'}`
-            : 'No container has restarted'
-        }
         open={open}
         onLead={onRestarting}
         leadActive={restartingActive}
@@ -206,25 +200,21 @@ export function NamespaceSignals({
         title="Image pull"
         signal={images}
         lead={images.count}
-        caption={images.count > 0 ? 'pods waiting on an image' : 'Every image arrived'}
         open={open}
       />
 
       <SignalCell
         icon={<Gauge aria-hidden="true" className="size-3.5" />}
         title="Throttled"
+        hint={`Past ${Math.round(THROTTLE_PRESSURE * 100)}% of CPU periods, ${queryRangeLabel(range)}`}
         signal={throttled}
         lead={throttled?.count ?? null}
         caption={
           throttleMissing
-            ? 'No datasource - throttling is read from history'
+            ? 'No datasource'
             : throttling.error
               ? queryError(throttling.error, 'Could not read throttling.')
-              : !throttled
-                ? 'Reading…'
-                : throttled.count > 0
-                  ? `pods past ${Math.round(THROTTLE_PRESSURE * 100)}% of CPU periods · ${queryRangeLabel(range)}`
-                  : `None past ${Math.round(THROTTLE_PRESSURE * 100)}% of CPU periods · ${queryRangeLabel(range)}`
+              : undefined
         }
         open={open}
       />
@@ -234,13 +224,7 @@ export function NamespaceSignals({
         title="At limit"
         signal={limits}
         lead={limits.limited > 0 || limits.count > 0 ? limits.count : null}
-        caption={
-          limits.limited === 0 && limits.count === 0
-            ? 'No pod here declares a limit'
-            : limits.count > 0
-              ? `of ${limits.limited} pod${limits.limited === 1 ? '' : 's'} with limits${limits.measured ? '' : ' · OOM kills only'}`
-              : `None near a limit${limits.measured ? '' : ' - no live sample, OOM kills only'}`
-        }
+        caption={limits.limited === 0 && limits.count === 0 ? 'No limits set' : undefined}
         open={open}
       />
     </div>
@@ -260,13 +244,11 @@ function Composition({
   usage,
   reason,
   history,
-  range,
 }: {
   pods: Pod[]
   usage: PodUsageIndex | null
   reason?: string
   history?: { open: boolean; onToggle: () => void }
-  range: string
 }) {
   const [axis, setAxis] = useState<ConsumptionAxis>('cpu')
   const [hover, setHover] = useState<string | null>(null)
@@ -278,8 +260,7 @@ function Composition({
     <div className="flex h-full min-w-0 flex-col gap-3 px-5 py-4">
       <div className="flex items-center gap-2">
         <ChartPie aria-hidden="true" className="size-3.5 text-faint" />
-        <p className="truncate text-body font-semibold text-fg">Consumption by workload</p>
-        <span className="shrink-0 text-meta text-faint">live</span>
+        <p className="truncate text-body font-semibold text-fg">Usage by workload</p>
         <div className="ml-auto">
           <Segmented<ConsumptionAxis>
             ariaLabel="Which reading to divide"
@@ -297,14 +278,14 @@ function Composition({
         <div className="flex flex-1 items-center gap-4">
           <Ring />
           <p className="min-w-0 text-meta text-muted">
-            No live sample for this namespace.
+            No usage
             {reason ? <span className="mt-1 block text-meta text-faint">{reason}</span> : null}
           </p>
         </div>
       ) : reading.slices.length === 0 ? (
         <div className="flex flex-1 items-center gap-4">
           <Ring />
-          <p className="text-meta text-muted">Nothing here is spending {axis === 'cpu' ? 'CPU' : 'memory'}.</p>
+          <p className="text-meta text-muted">No usage</p>
         </div>
       ) : (
         <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-3">
@@ -345,12 +326,11 @@ function Composition({
           <Button
             type="button"
             size="sm"
-            variant={history.open ? 'secondary' : 'primary'}
-            onClick={history.onToggle}
+                        onClick={history.onToggle}
             aria-expanded={history.open}
           >
             <LineChart aria-hidden="true" className="size-3.5" />
-            {history.open ? 'Hide usage history' : 'Show usage history'}
+            Usage history
             <ChevronDown
               aria-hidden="true"
               className={`size-3.5 transition-transform duration-300 motion-reduce:transition-none ${
@@ -358,7 +338,6 @@ function Composition({
               }`}
             />
           </Button>
-          <span className="text-meta text-faint">{range} · CPU and memory per pod</span>
         </div>
       ) : null}
     </div>
@@ -504,6 +483,7 @@ function LegendRow({
 function SignalCell({
   icon,
   title,
+  hint,
   signal,
   lead,
   caption,
@@ -514,9 +494,12 @@ function SignalCell({
 }: {
   icon: ReactNode
   title: string
+  /** The threshold behind the count, on hover. */
+  hint?: string
   signal: Signal | null
   lead: number | null
-  caption: string
+  /** Why there is no figure. Never a line restating the figure. */
+  caption?: string
   open: (name: string) => (() => void) | undefined
   onLead?: () => void
   leadActive?: boolean
@@ -535,7 +518,7 @@ function SignalCell({
 
   return (
     <div className="flex min-w-0 flex-col gap-2 bg-surface px-5 py-4">
-      <p className="flex items-center gap-1.5 text-faint">
+      <p title={hint} className="flex items-center gap-1.5 text-faint">
         {icon}
         <span className="label">{title}</span>
       </p>
@@ -556,7 +539,7 @@ function SignalCell({
         ) : (
           figure
         )}
-        <span className="text-meta text-muted">{caption}</span>
+        {caption ? <span className="text-meta text-muted">{caption}</span> : null}
       </div>
 
       {named.length > 0 ? (
@@ -597,7 +580,7 @@ function SignalCell({
               </li>
             )
           })}
-          {rest > 0 ? <li className="pt-0.5 text-meta text-faint">and {rest} more</li> : null}
+          {rest > 0 ? <li className="pt-0.5 text-meta text-faint">+{rest}</li> : null}
         </ul>
       ) : null}
     </div>

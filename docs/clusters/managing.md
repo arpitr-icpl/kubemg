@@ -36,25 +36,21 @@ The result is saved and shown everywhere the cluster's status appears.
 
 ## The cluster dashboard
 
-`/clusters/:id/dashboard` shows one of two bodies depending on the caller's role: administrators (super admins included) get the installation view, everyone else the developer view. The header actions (Pods, Request access, Generate kubeconfig, and Run check for admins only) are the same for both.
+`/clusters/:id/dashboard` opens on the cluster's name, its environment and a tick when it can be reached. **Generate kubeconfig** and **Request access** are beside them. For an administrator the ⋯ menu holds the rest: Run check, and on an agent-mode cluster Agent install and Rotate agent token.
 
-### The administrator's body
+The page has tabs, and the address keeps the one you are on (`?tab=`).
 
-The cluster as an installation:
+| Tab | Administrator | Everyone else |
+|---|---|---|
+| **Overview** | Cluster CPU and memory as two dials with each node beside them, and the history charts. The dials change tone at 75% and 90% | Deployments, StatefulSets, DaemonSets and Pods, what needs attention, and CPU and memory history |
+| **Namespaces** | A ranked comparison by namespace: CPU, memory, restarts, not-ready containers, CPU throttling | - |
+| **Connection** | How the cluster is reached, its API server, versions, registration and last check, and your own access | The same |
 
-- Name, environment, status, last check, and the path traffic takes (cluster → kubemg → you).
-- API server, Kubernetes version, agent version (or "direct API access") and registration date.
-- **Usage** (agent mode only): cluster CPU and memory as two dials, with each node's reading beside them, busiest first. It is a live sample, not a series, and the dials change tone at 75% and 90%.
-- History charts and a ranked comparison table (CPU and memory by namespace, restarts, not-ready containers, CPU throttling) once a datasource is wired up.
-- An **Integrations** card with one tile each for [observability datasources](../observability/datasources.md), [other consoles](#linking-other-consoles) and **Explore sidebar** curation (agent mode only). A dashed tile is not connected yet.
-- A closing panel on how the cluster is reached. In agent mode it links to the cluster's RBAC and workload security posture; in direct mode it reminds you that a grant decides what kubemg shows, not what the cluster allows.
+The history charts and the comparison need a [metrics datasource](../observability/datasources.md). Until one is connected they read *Not connected*. The developer's numbers come from the same logic as Explore's pilot header ([Browsing resources](explore.md#the-pilot-header)), so a count here matches the one a click away.
 
-### The developer's body
+## Integrations
 
-An identity card (Kubernetes version, your role, your namespaces, whether calls are proxied), four summary cards (Deployments, StatefulSets, DaemonSets, Pods), a **needs attention** list, and CPU and memory history. The numbers come from the same logic as Explore's pilot header ([Browsing resources](explore.md#the-pilot-header)), so a count here matches the one a click away, and each card links to the list it summarises.
-
-!!! info "Screenshot pending - `cluster-dashboard.png`"
-    A cluster dashboard: the connection chain as the page's masthead, with capacity below it read live from the cluster's Metrics API.
+`/clusters/:id/integrations` (**Cluster → Integrations** in the sidebar) has one tile for everything a cluster can be connected to: [observability datasources](../observability/datasources.md), [other consoles](#linking-other-consoles), [vulnerability alerts](vulnerability-alerts.md) and **Explore sidebar** curation (agent mode only). A tile that is not set up reads *Not connected* with a **Connect** button for an administrator.
 
 ## Node capacity
 
@@ -62,7 +58,7 @@ An identity card (Kubernetes version, your role, your namespaces, whether calls 
 
 ## Curating which CRDs the Explore sidebar offers
 
-A cluster with a few operators can declare a hundred CRDs, most of them internal bookkeeping. Administrators choose which are worth showing from the **Explore sidebar** tile in the dashboard's Integrations card (agent mode only). The tile lists the cluster's API groups with how many kinds of each are shown; **Choose** opens the editor, with a switch per kind, a switch per API group, a filter, and *All* / *Shown* / *Hidden* views. Past 24 kinds the groups start folded.
+A cluster with a few operators can declare a hundred CRDs, most of them internal bookkeeping. Administrators choose which are worth showing from the **Explore sidebar** tile on the cluster's [Integrations](#integrations) page (agent mode only). The tile lists the cluster's API groups with how many kinds of each are shown; **Choose** opens the editor, with a switch per kind, a switch per API group, a filter, and *All* / *Shown* / *Hidden* views. Past 24 kinds the groups start folded.
 
 - **Only the hidden set is stored.** A cluster nobody curated behaves as before, and a newly installed operator appears in the sidebar rather than being hidden.
 - **Anyone granted the cluster can read the curation**, so a developer can tell "this cluster doesn't run Istio" from "someone hid it". Only admins can change it. A save replaces the whole set (at most 500 hidden entries, each written `plural.group`).

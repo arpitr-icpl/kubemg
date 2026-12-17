@@ -150,11 +150,33 @@ tone's soft fill only when the reading is asking for something.
 A `StatTile` can also be a link onto what it counts, or a toggle that filters
 the list under it, and can carry a bar or a breakdown below its reading.
 
-A list page (the Administration pages are the pattern) says what it is for in
-`AppShell`'s `description`, under the title, rather than in an info `Notice` at
-the top of its body; opens on a row of `StatTile`s counted from the rows it
-holds; and draws a person as an `Avatar`. A `Notice` is for something the
-reader should act on or know right now, and leads with its tone's glyph.
+The console is **quiet by default**. A title is not explained under itself, a
+hint does not repeat its label, and no page ends in an essay. The first rule
+that matches decides what happens to a sentence:
+
+1. **Visible, at most 20 words**: a refusal or an error with its way out, a
+   consequence that cannot be undone, a secret shown once, a required next step,
+   a security warning, a partial result, and direct mode's "roles are not
+   applied".
+2. **Deleted**: the title already says it, or it explains kubemg's internals.
+3. **An `InfoTip`, at most 25 words**, with no link and no command, where it
+   changes what somebody types or picks.
+4. **The manual**, through `AppShell`'s `docs`, which draws a book beside the
+   title.
+
+`src/copyBudget.test.ts` counts the words in each of those places and fails on
+one over its budget. An exception is a row in `copyBudget.allow.ts` with its
+reason, and that list may only shrink. `Panel` and `AppShell` take no
+`description`.
+
+Something empty is an `EmptyState`: a few grey words in the centre ("Not
+connected") and at most one button. A page whose address names a cluster it
+cannot read draws `ClusterUnavailable`. Secondary facts go in tabs on the page.
+
+A list page (the Administration pages are the pattern) opens on a row of
+`StatTile`s counted from the rows it holds, and draws a person as an `Avatar`. A
+`Notice` is for something the reader should act on or know right now, and leads
+with its tone's glyph.
 
 Every overlay is one family. A `Sheet` is the editing surface; a `Dialog` is a
 centred question with two answers, which is what a confirmation is. Both join

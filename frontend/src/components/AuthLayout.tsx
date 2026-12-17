@@ -17,7 +17,6 @@ import { useTheme } from '../lib/theme'
  */
 export function AuthLayout({
   headline,
-  lede,
   footnote,
   cardTestId,
   wide = false,
@@ -25,9 +24,8 @@ export function AuthLayout({
 }: {
   /** The rail's statement — short, two lines at most. */
   headline: ReactNode
-  lede: ReactNode
-  /** The line under the card. */
-  footnote: ReactNode
+  /** The line under the card, when there is a warning to give. */
+  footnote?: ReactNode
   cardTestId?: string
   /** A card with more to show than a form: 480px rather than 400. */
   wide?: boolean
@@ -80,10 +78,9 @@ export function AuthLayout({
 
           <div className="relative max-w-md">
             <h1 className="text-display text-rail-fg">{headline}</h1>
-            <p className="mt-4 text-body text-rail-muted">{lede}</p>
           </div>
 
-          <p className="relative text-meta text-rail-faint">kubemg · centralized Kubernetes access</p>
+          <div aria-hidden="true" />
         </section>
 
         {/* The right half keeps the left half's three rails — a top row, the
@@ -124,7 +121,7 @@ export function AuthLayout({
               </div>
             </div>
 
-            <p className="text-meta text-faint">{footnote}</p>
+            {footnote ? <p className="text-meta text-faint">{footnote}</p> : null}
           </div>
         </section>
       </main>

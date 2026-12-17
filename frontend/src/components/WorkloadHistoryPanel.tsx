@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { History, RefreshCw, Undo2, X } from 'lucide-react'
+import { RefreshCw, Undo2, X } from 'lucide-react'
 import { errorMessage, fetchWorkloadHistory, rollbackWorkload } from '../api/client'
 import type { Cluster, ManagedBy, WorkloadRevision } from '../api/types'
 import type { ResourceKey } from '../lib/resources'
@@ -119,7 +119,7 @@ export function WorkloadHistoryPanel({
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? <Notice tone="ok">{done}</Notice> : null}
       {truncated && !done ? (
-        <Notice tone="info">Only the most recent revisions the cluster kept are listed here.</Notice>
+        <Notice tone="info">Showing the most recent revisions. This list is partial.</Notice>
       ) : null}
 
       {pending ? (
@@ -139,14 +139,8 @@ export function WorkloadHistoryPanel({
           </div>
 
           <p className="text-body text-muted">
-            Revision {pending.revision}’s pod template will be written back onto this{' '}
-            {label.toLowerCase()}, through the agent tunnel under your own identity. The cluster’s RBAC
-            decides whether you may, and the write is in the audit trail.
+            Revision {pending.revision}’s pod template is written back. The controller does the rollout.
           </p>
-          <Notice tone="warn">
-            kubemg writes the pod template and stops there - the controller performs the rollout from
-            it, exactly as <span className="font-mono">kubectl rollout undo</span> leaves it to.
-          </Notice>
           <ManagedByNotice managed={managedBy} label={label} act="change" />
 
           <div className="flex items-center justify-end gap-2">
@@ -222,11 +216,6 @@ export function WorkloadHistoryPanel({
         </Table>
       )}
 
-      <p className="flex items-center gap-1.5 text-meta text-muted">
-        <History aria-hidden="true" className="size-3.5" />
-        Every revision is already in the cluster - a ReplicaSet or a ControllerRevision - and nothing
-        here is stored by kubemg.
-      </p>
     </>
   )
 }

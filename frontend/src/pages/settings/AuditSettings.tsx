@@ -161,13 +161,13 @@ export function AuditSettings() {
                 settings.overrides.audit_retention_days,
                 settings.defaults.audit_retention_days,
               )}
-              reach="The pruner reads this window every pass, so shortening it starts deleting on the next one. Records already pruned do not come back if it is lengthened again."
+              reach="Shortening deletes older records on the next pass."
             />
             <SettingsAside
               label="Recordings kept for"
               value={`${settings.effective.session_recording_retention_days} days`}
               source={settingSource(settings.overrides.session_recording_retention_days, 0)}
-              reach="Capped by the trail's own window above, and clamped down with it: a replay must not outlive the record saying the shell was opened."
+              reach="Capped by the trail's window."
             />
             <SettingsAside
               label="Verbs recorded"
@@ -176,15 +176,15 @@ export function AuditSettings() {
                   ? settings.effective.audit_verbs.join(', ')
                   : 'every verb'
               }
-              reach="A refusal, a streaming call and kubemg's own reads of a recording are recorded whatever is selected here - a trail that could be switched off would not be one."
+              reach="Refusals and streaming calls are always recorded."
             />
             <SettingsAside
               label="Session recording"
               value={settings.effective.record_exec_sessions ? 'on' : 'off'}
               reach={
                 settings.effective.recording_available
-                  ? 'Every exec and attach from now on. A session already running is not re-decided mid-command.'
-                  : 'This server was started with no recording directory, so the switch can only ever be off.'
+                  ? 'Every exec and attach from now on.'
+                  : 'No recording directory is set, so it stays off.'
               }
             />
           </>

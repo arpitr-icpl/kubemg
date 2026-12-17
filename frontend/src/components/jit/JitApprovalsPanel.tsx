@@ -196,8 +196,7 @@ export function JitApprovalsPanel({
         // list otherwise means either "nothing is happening" or "you cannot see
         // it", and those call for different actions.
         <Notice tone="info">
-          You are seeing your own access requests. Approving is administrative - ask an
-          administrator, or the channel your fleet routes approvals to.
+          You see your own requests. Ask an administrator to approve.
         </Notice>
       ) : null}
 
@@ -220,9 +219,7 @@ export function JitApprovalsPanel({
                 Request access
               </Button>
             }
-          >
-            Elevated access is asked for here and ends by itself. Nothing is pending right now.
-          </EmptyState>
+          />
         ) : null}
 
         {waiting.length > 0 ? (
@@ -296,7 +293,7 @@ export function JitApprovalsPanel({
 
                 {canApprove && request.requester_id === user?.id ? (
                   <p className="text-meta text-muted">
-                    This is your own request - an approval needs somebody else.
+                    Somebody else has to approve your own request.
                   </p>
                 ) : null}
               </li>
@@ -311,10 +308,7 @@ export function JitApprovalsPanel({
         {live.length === 0 ? (
           <EmptyState
             title="No elevated access in force"
-          >
-            When a request is approved it appears here with its countdown, and disappears when the
-            window ends.
-          </EmptyState>
+          />
         ) : (
           <Table>
             <thead>
@@ -437,8 +431,7 @@ export function JitApprovalsPanel({
           view, and the row is above. */}
       {focusRequest && !requests.some((request) => request.id === focusRequest) ? (
         <Notice tone="warn">
-          The request this link names is not in your list any more - it may have been decided, or it
-          may belong to somebody else.
+          That request is no longer in your list.
         </Notice>
       ) : null}
     </div>

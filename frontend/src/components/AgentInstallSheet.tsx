@@ -37,11 +37,8 @@ export function AgentInstallBody({
         <>
           <CodeBlock label="First, the pull secret" value={install.pull_secret_command} />
           <p className="text-meta text-muted">
-            The agent image comes from a registry that needs credentials. The package names the
-            Secret <code>{install.image_pull_secret}</code> and KubeMG never holds what is in it:
-            create it once on this cluster, from <code>REGISTRY_USERNAME</code> and{' '}
-            <code>REGISTRY_PASSWORD</code> in your shell, before the install command. The browser
-            shell pulls with it too.
+            Create <code>{install.image_pull_secret}</code> from <code>REGISTRY_USERNAME</code> and{' '}
+            <code>REGISTRY_PASSWORD</code> before the install command.
           </p>
         </>
       ) : null}
@@ -88,8 +85,7 @@ export function AgentInstallBody({
       <CodeBlock label="Registration token" value={install.agent_token} secret />
       <p className="flex items-start gap-1.5 text-meta text-warn">
         <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-        This token authenticates the tunnel for this cluster. It is not in the URL above; it is inside
-        the package that URL downloads - treat the package like a credential.
+        The package contains this cluster's token. Keep it secret.
       </p>
 
       <div>
@@ -184,16 +180,11 @@ export function AgentInstallSheet({
     >
       {rotated ? (
         <Notice tone="warn">
-          The registration token was rotated. The old one is refused and the agent stays disconnected
-          until this package is applied to {cluster.name}.
+          Token rotated. The agent stays disconnected until you apply this package.
         </Notice>
       ) : null}
       <p className="text-body text-muted">
-        Run this against {cluster.name} with a kubeconfig that can create resources in{' '}
-        {install?.namespace ?? 'the agent namespace'}. Applying it again is also how the agent is
-        upgraded - the manifests are rendered from this cluster's current registration token, so
-        re-applying them replaces the workload without re-registering the cluster or invalidating
-        anything already issued.
+        Run with write access to {install?.namespace ?? 'the agent namespace'}. Run again to upgrade.
       </p>
 
       {error ? <Notice tone="error">{error}</Notice> : null}

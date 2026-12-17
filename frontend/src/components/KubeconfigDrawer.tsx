@@ -92,9 +92,7 @@ export function KubeconfigDrawer({
         }
       >
         <Notice tone="info">
-          This server gives kubectl access to agent-mode clusters through the kubemg command line
-          only, so no long-lived kubeconfig file leaves it. Sign in once with your second factor and
-          the CLI keeps kubectl supplied for {policy.cli_session_max_hours ?? 12} hours.
+          Agent-mode clusters use the kubemg CLI only. One sign-in lasts {policy.cli_session_max_hours ?? 12} hours.
         </Notice>
         <CliCommands
           serverURL={policy.server_url ?? ''}
@@ -140,17 +138,6 @@ export function KubeconfigDrawer({
         </>
       }
     >
-      {/* The two connection modes issue two different credentials, and the
-          difference matters to whoever uses the file: one authenticates
-          straight at the API server, the other only ever reaches KubeMG. */}
-      <Notice tone="info">
-        {cluster.connection_mode === 'agent'
-          ? 'kubectl will talk to kubemg, which replays each call down this cluster’s agent ' +
-            'tunnel as you. The cluster’s own RBAC decides what you may do, and every call is audited.'
-          : 'kubectl will talk to this cluster’s API server directly, using a short-lived token ' +
-            'minted on the cluster.'}
-      </Notice>
-
       <div className="flex flex-col gap-1.5">
         <span className="label">Valid for</span>
         <Segmented
@@ -162,16 +149,8 @@ export function KubeconfigDrawer({
             label: formatTTL(seconds),
           }))}
         />
-        {/* A window past a day is worth a word: the file outlives the session
-            that generated it, and in direct mode it outlives the grant too —
-            the token is the cluster's, and revoking access here does not reach
-            it. */}
-        {Number(ttl) > 86400 ? (
-          <p className="text-meta text-muted">
-            {cluster.connection_mode === 'agent'
-              ? 'A long-lived file, but not long-lived access: every call re-reads your grant, so revoking it stops this kubeconfig at once.'
-              : 'This token is minted on the cluster and cannot be withdrawn before it expires - revoking access in kubemg does not reach it. Keep the file somewhere a laptop backup will not.'}
-          </p>
+        {Number(ttl) > 86400 && cluster.connection_mode !== 'agent' ? (
+          <p className="text-meta text-muted">Cannot be revoked before it expires.</p>
         ) : null}
       </div>
 

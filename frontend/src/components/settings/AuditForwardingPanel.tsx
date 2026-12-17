@@ -54,9 +54,9 @@ const PROTOCOL_LABEL: Record<AuditForwarderProtocol, string> = {
     The failure mode being warned about is real: a UDP forwarder that has been
     delivering to nothing looks exactly like one that works. */
 const PROTOCOL_HINT: Record<AuditForwarderProtocol, string> = {
-  tcp: 'A stream, so a record either arrives whole or the connection fails and you are told. Logsign listens for syslog on TCP 515.',
-  udp: 'Fire-and-forget: nothing comes back, oversized records are truncated, and a collector that stopped listening is indistinguishable from one that is working. Logsign listens on UDP 514. Prefer TCP for a trail.',
-  tls: 'TCP inside TLS. This is what shipping a trail across anything but a datacentre link has to be - the records name people, clusters and the namespaces they touched.',
+  tcp: 'Delivery failures are reported. Logsign listens on TCP 515.',
+  udp: 'No delivery check, and oversized records are truncated. Logsign listens on UDP 514.',
+  tls: 'TCP inside TLS.',
 }
 
 const EMPTY_FORWARDER: AuditForwarderInput = {
@@ -124,7 +124,7 @@ export function AuditForwardingPanel() {
     const confirmed = await confirm({
       eyebrow: 'Audit forwarding',
       title: `Delete “${forwarder.name}”?`,
-      body: 'Records stop being sent there from the moment it goes. Nothing already delivered is affected, and the trail itself - the table and this server’s own log - is untouched.',
+      body: 'Records stop being sent there. Nothing already delivered is affected.',
       confirmLabel: 'Delete',
     })
     if (!confirmed) return
@@ -143,8 +143,7 @@ export function AuditForwardingPanel() {
   return (
     <>
       <Panel
-        title="Where the trail is shipped"
-        info="Every audit record is pushed here as RFC 5424 syslog with a JSON message - the same fields this server writes to its own log, so one parser reads both copies. This is not an alarm: nothing is deduplicated and no verb selection narrows it."
+        title="Destinations"
         bodyClassName="flex flex-col"
         actions={
           <Button size="sm" onClick={() => setEditing('new')}>
@@ -162,10 +161,7 @@ export function AuditForwardingPanel() {
         {loading ? <p className="px-4 py-6 text-body text-muted">Loading…</p> : null}
 
         {!loading && forwarders.length === 0 ? (
-          <p className="px-4 py-6 text-body text-muted">
-            Nothing is being pushed. The trail is still complete in the table above and in this
-            server’s own log stream - add a destination when a SIEM cannot come and collect it.
-          </p>
+          <p className="px-4 py-6 text-center text-body text-muted">No destinations</p>
         ) : null}
 
         <ul className="divide-y divide-line-soft">
@@ -343,9 +339,7 @@ function ForwarderSheet({
         {error ? <Notice tone="error">{error}</Notice> : null}
 
         <Notice tone="info">
-          Every audit record is sent here, including reads - the verb selection that narrows the
-          audit table does not narrow this. Records name users, clusters and namespaces, so a
-          destination is a data-egress decision.
+          Every audit record is sent, including reads. Records name users and clusters.
         </Notice>
 
         <Field label="Name" htmlFor="forwarder_name" hint="What you recognise this destination by.">
@@ -391,7 +385,6 @@ function ForwarderSheet({
             label="Host"
             htmlFor="forwarder_host"
             hint="Hostname or IP, no scheme or port."
-            info="A hostname or IP on its own - no scheme, and the port is the next field. Dialled from kubemg, so it has to be reachable from here."
           >
             <TextInput
               id="forwarder_host"
@@ -423,7 +416,7 @@ function ForwarderSheet({
           <Field
             label="App name"
             htmlFor="forwarder_app"
-            hint="The RFC 5424 APP-NAME field, which is what a SIEM rule filters this stream on."
+            hint="RFC 5424 APP-NAME."
           >
             <TextInput
               id="forwarder_app"

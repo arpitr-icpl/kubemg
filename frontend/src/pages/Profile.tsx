@@ -265,13 +265,13 @@ export function ProfileBody({
           to={ACCESS_HOME}
           icon={<Timer aria-hidden="true" className="size-4" />}
           title="My access"
-          body="The clusters you can reach, and elevated access you have asked for."
+          body="Clusters you can reach."
         />
         <Door
           to={CREDENTIALS_HOME}
           icon={<FileKey aria-hidden="true" className="size-4" />}
           title="My credentials"
-          body="The kubeconfigs issued to you, and revoking one you have lost."
+          body="Kubeconfigs issued to you."
         />
       </div>
     </div>
@@ -310,9 +310,10 @@ function SecondFactorPanel({
       {!status ? (
         <p>Loading…</p>
       ) : !status.enrolled ? (
-        <p>Sign-in asks for your password only.</p>
+        <p>{status.required ? 'Your organisation requires a second factor.' : 'Sign-in asks for your password only.'}</p>
       ) : (
         <>
+          {status.required ? <p>Your organisation requires a second factor.</p> : null}
           <ul className="flex flex-col divide-y divide-line-soft">
             {status.factors.map((factor) => (
               <li key={factor.id} className="flex min-w-0 items-center gap-3 py-2 first:pt-0">
@@ -324,8 +325,8 @@ function SecondFactorPanel({
                   </span>
                   {keyIsStale(factor, status) ? (
                     <span className="block text-meta text-warn">
-                      Registered at <span className="font-data">{factor.rp_id}</span> - this console
-                      moved, and the key answers only there. Add it again and remove this one.
+                      Registered at <span className="font-data">{factor.rp_id}</span>, which this
+                      console has left. Add it again and remove this one.
                     </span>
                   ) : null}
                 </span>

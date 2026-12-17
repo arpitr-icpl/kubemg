@@ -99,7 +99,7 @@ describe('SecretRevealSheet', () => {
     // "Is this the right certificate" cannot be answered from a decode that
     // replaced half the bytes, so the console says it is binary and shows what
     // the cluster actually stores.
-    await waitFor(() => expect(screen.getByText(/not text/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/Not text/)).toBeTruthy())
     expect(screen.getByText('MIIB//4=')).toBeTruthy()
   })
 

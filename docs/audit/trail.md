@@ -177,7 +177,7 @@ The JSON field names are the structured log's, so one parser reads both. **The m
 
 ### Configuring one
 
-**Settings → Audit → Where the trail is shipped**, or the API. Everything is **admin-only, including reading**, because a forwarder sends every username, cluster and namespace to an address someone types in.
+**Settings → Audit → Destinations**, or the API. Everything is **admin-only, including reading**, because a forwarder sends every username, cluster and namespace to an address someone types in.
 
 | Route | |
 |---|---|

@@ -16,8 +16,8 @@ export function headersPayload(typed: string, clear: boolean): string | undefine
 /** The hint under the field, naming what is stored without its values. */
 export function headersHint(storedNames: readonly string[] | undefined, clear: boolean): string {
   const base =
-    'Optional JSON object, for a SIEM\'s tenant id or an API version. Authorization and Content-Type are set by kubemg and cannot be overridden here.'
+    'Optional JSON object. Authorization and Content-Type cannot be overridden.'
   if (!storedNames?.length) return base
   if (clear) return `The stored headers (${storedNames.join(', ')}) will be removed on save.`
-  return `Sent now: ${storedNames.join(', ')}. Values are stored encrypted and never read back - leave this empty to keep them, or enter a JSON object to replace them all.`
+  return `Stored: ${storedNames.join(', ')}. Values are never read back. Empty keeps them.`
 }

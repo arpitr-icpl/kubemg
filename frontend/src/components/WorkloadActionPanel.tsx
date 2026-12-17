@@ -190,9 +190,7 @@ export function WorkloadActionPanel({
           <ManagedByNotice managed={target.managedBy} label={target.label} act="change" />
           {count === 0 && valid ? (
             <Notice tone="warn">
-              Scaling to zero stops this workload: every pod is removed, and nothing takes their
-              place until you scale it back up. The object itself stays, so its configuration is
-              not lost.
+              Scaling to zero removes every pod until you scale back up.
             </Notice>
           ) : null}
         </>
@@ -200,16 +198,8 @@ export function WorkloadActionPanel({
 
       {!done && !scaling ? (
         <>
-          <p className="text-body text-muted">
-            Every pod of this {target.label.toLowerCase()} will be replaced, following its own
-            update strategy - the same thing <span className="font-mono">kubectl rollout restart</span>{' '}
-            does. Nothing about its configuration changes: the workload is stamped with the time you
-            asked, which is what makes the controller roll it.
-          </p>
           <Notice tone="warn">
-            This restarts pods that are serving traffic right now. A workload with one replica, or
-            one whose strategy replaces pods before the new ones are ready, will be briefly
-            unavailable.
+            Restarts pods serving traffic. One replica means brief downtime.
           </Notice>
           <ManagedByNotice managed={target.managedBy} label={target.label} act="restart" />
         </>

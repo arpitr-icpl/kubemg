@@ -125,12 +125,6 @@ export function SaveAsTemplateSheet({
         <p className="text-body text-muted">Drafting a template from this object…</p>
       ) : (
         <>
-          <Notice tone="info">
-            The object's own identity - name, namespace, status and every field the API server owns
-            rather than the author - is stripped: it belongs to this cluster's record of the object,
-            not to a bundle meant to be created anywhere.
-          </Notice>
-
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label="Name"

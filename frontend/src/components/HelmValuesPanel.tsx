@@ -316,11 +316,6 @@ export function HelmValuesPanel({
         />
       )}
 
-      <p className="text-meta text-muted">
-        {editing || upgrading
-          ? 'Rendered and written through the agent tunnel under your own identity, exactly as helm upgrade would. The cluster’s RBAC decides whether you may, and every object it writes is its own row in the audit trail.'
-          : 'These are the values supplied at install or upgrade - what helm get values shows - not the chart’s defaults merged into them.'}
-      </p>
     </>
   )
 }
