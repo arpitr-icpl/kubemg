@@ -33,7 +33,7 @@ export function VulnIntelSheet({ onClose }: { onClose: () => void }) {
   const data = current ?? state.data ?? null
 
   return (
-    <Sheet title="Exploit intelligence" eyebrow="Vulnerability alerts" width="lg" onClose={onClose}>
+    <Sheet title="Exploit intelligence" width="lg" onClose={onClose}>
       <div className="flex flex-col gap-5">
         <p className="text-body text-muted">
           Two public lists decide which findings come first. They apply to every cluster with vulnerability alerts.

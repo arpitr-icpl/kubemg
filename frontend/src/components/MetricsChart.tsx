@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ExternalLink, LineChart, RefreshCw } from 'lucide-react'
+import { ExternalLink, RefreshCw } from 'lucide-react'
 import type { Cluster, MetricKind, MetricResult, MetricSeries } from '../api/types'
 import { formatCPU, formatMemory } from '../lib/units'
 import { PLOT_FULL, useMetricsQuery } from '../lib/metrics'
@@ -95,7 +95,6 @@ export function MetricsChart({
     return (
       <div className="card p-4">
         <EmptyState
-          icon={<LineChart aria-hidden="true" className="size-5" />}
           title="No metrics datasource"
           action={
             onConfigure ? (

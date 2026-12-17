@@ -127,7 +127,6 @@ export function ClusterManagement() {
   return (
     <AppShell
       title="Clusters"
-      description="Every registered cluster and its link."
       docs={DOCS.pages.clusters}
       actions={
         <LinkButton to="/admin/clusters/new" variant="primary">
@@ -291,7 +290,6 @@ export function ClusterManagement() {
 
           {!loading && clusters.length === 0 ? (
             <EmptyState
-              icon={<Server aria-hidden="true" className="size-5" />}
               title="No clusters registered"
               action={
                 <LinkButton to="/admin/clusters/new" variant="primary">

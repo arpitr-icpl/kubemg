@@ -106,7 +106,6 @@ export function JitRequestModal({
 
   return (
     <Sheet
-      eyebrow="Just-in-time access"
       title="Request elevated access"
       onClose={onClose}
       onSubmit={submit}

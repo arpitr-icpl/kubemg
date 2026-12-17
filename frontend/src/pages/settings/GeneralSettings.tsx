@@ -179,8 +179,6 @@ export function GeneralSettings() {
   return (
     <SettingsLayout
       title="General settings"
-      description="Server address, kubeconfig limits, rate limits and sign-in."
-      info="Where clusters reach this server, how long a kubeconfig may live, how fast one account may call a cluster, who needs a second factor to sign in, and how long a password lasts. A value set here overrides what the server read from its environment at boot; clearing it falls back to that."
       aside={
         settings ? (
           <>
@@ -274,9 +272,7 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Server"
             title="Where clusters reach kubemg"
-            description="The address agents and kubectl dial."
             info="Baked into every agent install command and into the agent's tunnel address, so it must be routable from inside a target cluster - not the address your browser uses."
             bodyClassName="flex flex-col gap-4 p-4"
           >
@@ -301,9 +297,7 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Cluster access"
             title="How long a kubeconfig may live"
-            description="The longest window a kubeconfig may have."
             info="The ceiling anyone generating a kubeconfig is measured against. They still choose their own window inside it - this is the longest one the choice offers."
             bodyClassName="flex flex-col gap-4 p-4"
           >
@@ -335,9 +329,7 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Cluster access"
             title="The kubemg command line"
-            description="How long a kubemg login session lasts."
             info="kubemg login signs a command line in through this console - your second factor included - and it then hands kubectl a fifteen-minute credential at a time."
             bodyClassName="flex flex-col gap-4 p-4"
           >
@@ -398,9 +390,7 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Cluster access"
             title="How fast one account may call a cluster"
-            description="Over budget, a call waits, then gets a 429."
             info="Every call kubemg makes into a cluster on somebody's behalf spends from that person's budget for that cluster - a kubectl command, each read behind a console page, a CLI or machine token. A call over budget waits up to two seconds for its turn, then is refused with 429 and recorded in the audit trail; kubectl waits and retries on its own."
             bodyClassName="flex flex-col gap-4 p-4"
           >
@@ -455,9 +445,7 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Sign-in"
             title="Second factor"
-            description="Who must also use an authenticator app."
             info="Whose password sign-in also asks for a code from an authenticator app. It covers local and LDAP accounts; an OIDC or SAML account's second factor is its identity provider's."
             bodyClassName="flex flex-col gap-4 p-4"
           >
@@ -487,9 +475,7 @@ export function GeneralSettings() {
 
         {settings ? (
           <Panel
-            eyebrow="Sign-in"
             title="Password expiry"
-            description="How long a local password lasts."
             info="How long a password held here lasts before its owner has to choose a new one. It covers local accounts only; an LDAP, OIDC or SAML account's password is its directory's."
             bodyClassName="flex flex-col gap-4 p-4"
           >

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Activity, FileKey, KeyRound, Timer, UsersRound } from 'lucide-react'
+import { Timer, UsersRound } from 'lucide-react'
 import {
   errorMessage,
   fetchIssuedKubeconfigs,
@@ -122,7 +122,6 @@ export function UserDetail() {
   return (
     <AppShell
       title={title}
-      description="What this account reaches, holds and opened."
       parent={{ label: 'Users', to: '/admin/users' }}
     >
       <div className="flex min-w-0 flex-col gap-4">
@@ -229,7 +228,6 @@ function Identity({
   return (
     <Panel
       title="Identity"
-      description="Where this account's credentials live, and when it was last used."
       bodyClassName="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-4"
       actions={
         <>
@@ -387,7 +385,6 @@ function Reach({ review }: { review: UserAccessReview }) {
           ? 'Reaches no cluster'
           : `Reaches ${review.clusters.length} ${review.clusters.length === 1 ? 'cluster' : 'clusters'}`
       }
-      description="The effective grant per cluster, as the gateway resolves it, with every grant that contributed to it."
       actions={
         <Link
           to="/admin/permissions"
@@ -398,7 +395,7 @@ function Reach({ review }: { review: UserAccessReview }) {
       }
     >
       {review.clusters.length === 0 ? (
-        <EmptyState icon={<KeyRound aria-hidden="true" className="size-5" />} title="No access">
+        <EmptyState title="No access">
           This account holds no grant on any registered cluster, directly or through a group.
         </EmptyState>
       ) : (
@@ -487,7 +484,6 @@ function Credentials({ rows, live }: { rows: IssuedKubeconfig[]; live: number })
   return (
     <Panel
       title={live === 0 ? 'No live kubeconfig' : `${live} live kubeconfig${live === 1 ? '' : 's'}`}
-      description="A kubeconfig is a file somebody already has. Removing a grant does not take one back - revoking it does."
       actions={
         <Link
           to="/admin/credentials"
@@ -498,7 +494,7 @@ function Credentials({ rows, live }: { rows: IssuedKubeconfig[]; live: number })
       }
     >
       {rows.length === 0 ? (
-        <EmptyState icon={<FileKey aria-hidden="true" className="size-5" />} title="None issued">
+        <EmptyState title="None issued">
           This account has never generated a kubeconfig through kubemg.
         </EmptyState>
       ) : (
@@ -546,7 +542,6 @@ function Sessions({ rows }: { rows: TerminalSession[] }) {
   return (
     <Panel
       title="Recent sessions"
-      description="The last ten interactive sessions this account opened. The full trail, and any recording, is in Activity."
       actions={
         <Link
           to="/admin/recordings"
@@ -557,7 +552,7 @@ function Sessions({ rows }: { rows: TerminalSession[] }) {
       }
     >
       {rows.length === 0 ? (
-        <EmptyState icon={<Activity aria-hidden="true" className="size-5" />} title="No sessions">
+        <EmptyState title="No sessions">
           This account has not opened a terminal through kubemg.
         </EmptyState>
       ) : (

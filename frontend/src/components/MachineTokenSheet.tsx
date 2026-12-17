@@ -79,7 +79,6 @@ export function IssueMachineTokenSheet({
 
   return (
     <Sheet
-      eyebrow="Programmatic access"
       width="lg"
       title={
         <>

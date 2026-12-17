@@ -192,7 +192,6 @@ export function UserManagement() {
   return (
     <AppShell
       title="Users"
-      description="People who sign in to kubemg."
       docs={DOCS.pages.users}
       actions={
         <Button variant="primary" onClick={() => setSheetOpen(true)}>
@@ -530,7 +529,6 @@ function AddUserSheet({
 
   return (
     <Sheet
-      eyebrow="Access"
       title="Add user"
       onClose={onClose}
       onSubmit={handleSubmit}

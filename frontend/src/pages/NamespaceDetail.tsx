@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Activity, Boxes, CalendarClock, ChevronRight, KeyRound, Siren } from 'lucide-react'
+import { Activity, CalendarClock, ChevronRight, KeyRound } from 'lucide-react'
 import { errorMessage, fetchClusterEvents, fetchLimitRanges, fetchNamespaces, fetchResourceQuotas } from '../api/client'
 import type { EventGroup, Namespace } from '../api/types'
 import { AppShell } from '../components/AppShell'
@@ -104,8 +104,6 @@ export function NamespaceDetail() {
       <AppShell title={name || 'Namespace'}>
         <div className="card">
           <EmptyState
-            detail="visible"
-            icon={<Boxes aria-hidden="true" className="size-5" />}
             title={clustersLoading ? 'Looking for that cluster' : 'That cluster is not registered'}
           >
             {clustersLoading
@@ -122,8 +120,6 @@ export function NamespaceDetail() {
       <AppShell title={name} parent={{ label: 'Namespaces', to: resourceHref(cluster.id, 'namespaces') }}>
         <div className="card">
           <EmptyState
-            detail="visible"
-            icon={<Boxes aria-hidden="true" className="size-5" />}
             title={`${cluster.name} has no live connection`}
           >
             Everything on this page is read on demand through the cluster&rsquo;s own agent tunnel,
@@ -142,8 +138,6 @@ export function NamespaceDetail() {
       <AppShell title={name} parent={{ label: 'Namespaces', to: resourceHref(cluster.id, 'namespaces') }}>
         <div className="card">
           <EmptyState
-            detail="visible"
-            icon={<Boxes aria-hidden="true" className="size-5" />}
             title={`${name} is outside your access`}
           >
             Your access to {cluster.name} is limited to {cluster.namespaces.join(', ')}, so nothing
@@ -180,8 +174,6 @@ export function NamespaceDetail() {
             hops and everything they reach or are reached by. */}
         <Panel
           title="Traffic"
-          eyebrow="Every route here"
-          description="Each Ingress, HTTPRoute and VirtualService in this namespace, followed to its pods."
           bodyClassName="p-4"
         >
           <TrafficMapPanel
@@ -198,8 +190,6 @@ export function NamespaceDetail() {
             away from the list that does not show it. */}
         <Panel
           title="Quotas & limits"
-          eyebrow="Declared"
-          description="What bounds this namespace. A quota the controller has not counted yet reports no usage rather than zero."
         >
           {limits.error ? (
             <Notice tone="error">
@@ -238,8 +228,6 @@ export function NamespaceDetail() {
 
         <Panel
           title="Recent events"
-          eyebrow="From the cluster"
-          description="What Kubernetes itself recorded here, grouped by the object it happened to."
           actions={
             <Link
               to={`${clusterPageHref(cluster.id, 'events')}?ns=${encodeURIComponent(name)}`}
@@ -344,7 +332,6 @@ function NamespaceEvents({
   if (groups.length === 0) {
     return (
       <EmptyState
-        icon={<Siren aria-hidden="true" className="size-5" />}
         title="Nothing recorded in this window"
       >
         Kubernetes discards events after about an hour by default, so a quiet namespace and one

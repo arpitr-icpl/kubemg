@@ -237,7 +237,6 @@ export function DatasourcePanel({
     return (
       <IntegrationGroup
         title="Metrics, logs & alerts"
-        description="History and alerts past the two minutes the cluster’s own Metrics API keeps."
         actions={scanButton}
       >
         {body}
@@ -250,7 +249,6 @@ export function DatasourcePanel({
     <Panel
       eyebrow={eyebrow}
       title="Metrics, logs & alerts"
-      description={DESCRIPTION}
       className={className}
       actions={scanButton}
       bodyClassName="flex flex-col gap-3 p-4"
@@ -261,8 +259,6 @@ export function DatasourcePanel({
   )
 }
 
-const DESCRIPTION =
-  "Where this cluster's history, alerts and GitOps desired state live. kubemg's live meters read the cluster's own Metrics API, which keeps about two minutes - anything over time comes from here."
 
 const KIND_ICON = {
   metrics: Activity,

@@ -57,7 +57,6 @@ export function FeedbackSheet({ version, onClose }: { version?: string; onClose:
 
   return (
     <Sheet
-      eyebrow="kubemg project"
       title="Send feedback"
       onClose={onClose}
       onSubmit={submit}

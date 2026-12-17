@@ -19,7 +19,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, RefreshCw, Server } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { checkCluster, errorMessage, fetchJitRequests } from '../api/client'
 import type { JitRequest } from '../api/types'
 import { AppShell } from '../components/AppShell'
@@ -98,7 +98,6 @@ export function Overview() {
         {!loading && clusters.length === 0 ? (
           <div className="card">
             <EmptyState
-              icon={<Server aria-hidden="true" className="size-5" />}
               title={isAdmin ? 'No clusters yet' : 'No clusters granted to you'}
               action={
                 isAdmin ? (

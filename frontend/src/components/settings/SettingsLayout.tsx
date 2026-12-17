@@ -6,7 +6,6 @@ import { fetchDeploymentPosture } from '../../api/client'
 import type { SettingSource } from '../../lib/settings'
 import type { DocTarget } from '../../lib/docs'
 import { AppShell } from '../AppShell'
-import { DocsLink } from '../DocsLink'
 import { InfoTip } from '../primitives'
 
 /**
@@ -34,7 +33,6 @@ import { InfoTip } from '../primitives'
  */
 export function SettingsLayout({
   title,
-  description,
   info,
   actions,
   aside,
@@ -42,12 +40,9 @@ export function SettingsLayout({
   children,
 }: {
   title: string
-  /** What this group of settings governs, in one line under the title. The
-      reasoning lives in the manual, behind `docs`. */
-  description?: ReactNode
-  /** The longer account of what the page governs, behind an ⓘ after the line. */
+  /** Only what changes what somebody types here, in a sentence. */
   info?: ReactNode
-  /** The manual's page for this group, linked at the end of the description. */
+  /** The manual's page for this group, linked beside the title. */
   docs?: DocTarget
   actions?: ReactNode
   /** The right column: what is in force, where it came from, what it reaches.
@@ -59,21 +54,8 @@ export function SettingsLayout({
   return (
     <AppShell
       title={title}
-      description={
-        description || docs ? (
-          <>
-            {description}
-            {info ? (
-              <>
-                {' '}
-                <InfoTip tip={info} label={`About ${title}`} />
-              </>
-            ) : null}
-            {description && docs ? ' ' : null}
-            {docs ? <DocsLink to={docs}>Documentation</DocsLink> : null}
-          </>
-        ) : undefined
-      }
+      info={info}
+      docs={docs}
       parent={{ label: 'Settings', to: '/admin/settings/general' }}
       actions={actions}
     >

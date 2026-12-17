@@ -78,7 +78,6 @@ export function CliSessionsPanel({
   return (
     <Panel
       title="CLI sessions"
-      description="Command lines signed in with kubemg login. Each hands kubectl fifteen-minute credentials until it expires or is ended here."
       actions={<Terminal aria-hidden="true" className="size-4 text-muted" />}
     >
       {error ? (
@@ -137,7 +136,7 @@ export function CliSessionsPanel({
           </tbody>
         </Table>
       ) : !loading && !error ? (
-        <EmptyState icon={<Terminal aria-hidden="true" className="size-5" />} title="No CLI sessions">
+        <EmptyState title="No CLI sessions">
           {activeOnly
             ? 'Nothing is signed in with kubemg login right now.'
             : 'No command line has signed in with kubemg login within the audit window.'}

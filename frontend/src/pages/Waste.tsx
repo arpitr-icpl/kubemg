@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Coins, Cpu, HardDrive, MemoryStick, Network, Recycle, RefreshCw } from 'lucide-react'
+import { Coins, Cpu, HardDrive, MemoryStick, Network, RefreshCw } from 'lucide-react'
 import { errorMessage, fetchClusterWaste } from '../api/client'
 import {
   WASTE_SPANS,
@@ -433,7 +433,7 @@ export function ReservedSheet({
   onClose: () => void
 }) {
   return (
-    <Sheet title={namespace.namespace} eyebrow="Namespace · reserved" onClose={onClose} width="lg">
+    <Sheet title={namespace.namespace} onClose={onClose} width="lg">
       <div className="flex flex-col gap-4">
         <p className="text-body text-muted">
           {namespace.pods} {namespace.pods === 1 ? 'pod' : 'pods'} placed, reserving{' '}
@@ -647,8 +647,6 @@ export function Waste() {
       <AppShell title="Cost & waste">
         <div className="card">
           <EmptyState
-            detail="visible"
-            icon={<Recycle aria-hidden="true" className="size-5" />}
             title={
               unreachable
                 ? `${unreachable.name} has no live connection`

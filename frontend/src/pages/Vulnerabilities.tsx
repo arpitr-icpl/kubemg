@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Bug, Globe, RefreshCw, ShieldAlert } from 'lucide-react'
+import { Globe, RefreshCw, ShieldAlert } from 'lucide-react'
 import { errorMessage, fetchVulnFindings } from '../api/client'
 import type { VulnWorkloadSummary } from '../api/types'
 import { AppShell } from '../components/AppShell'
@@ -82,7 +82,7 @@ export function Vulnerabilities() {
     return (
       <AppShell title="Vulnerabilities">
         <div className="card">
-          <EmptyState detail="visible" icon={<Bug aria-hidden="true" className="size-5" />} title="Nothing to show here">
+          <EmptyState title="Nothing to show here">
             Vulnerability findings are shown to administrators and to people granted cluster-admin on
             the whole cluster.
           </EmptyState>
@@ -120,7 +120,7 @@ export function Vulnerabilities() {
 
         {data && !data.connected ? (
           <div className="card">
-            <EmptyState detail="visible" icon={<Bug aria-hidden="true" className="size-5" />} title="Vulnerability alerts are not connected">
+            <EmptyState title="Vulnerability alerts are not connected">
               KubeMG reads what a scanner already running in the cluster found; it scans nothing itself.
               An administrator connects one from the{' '}
               <Link to={`/clusters/${clusterId}/dashboard`} className="text-accent hover:underline">
@@ -223,7 +223,7 @@ export function Vulnerabilities() {
         />
       ) : null}
       {components && cluster ? (
-        <Sheet title="Kubernetes components" eyebrow="Vulnerabilities" width="xl" onClose={() => setComponents(null)}>
+        <Sheet title="Kubernetes components" width="xl" onClose={() => setComponents(null)}>
           <VulnerabilityPanel cluster={cluster} kind="kubernetes" name={components} namespace="" title="Kubernetes components" />
         </Sheet>
       ) : null}

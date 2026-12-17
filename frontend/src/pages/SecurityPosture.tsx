@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { CheckCircle2, Download, RefreshCw, ShieldAlert, Undo2 } from 'lucide-react'
+import { CheckCircle2, Download, RefreshCw, Undo2 } from 'lucide-react'
 import {
   acknowledgePostureFinding,
   errorMessage,
@@ -167,8 +167,6 @@ export function SecurityPosture() {
       <AppShell title="Security posture">
         <div className="card">
           <EmptyState
-            detail="visible"
-            icon={<ShieldAlert aria-hidden="true" className="size-5" />}
             title={
               unreachable ? `${unreachable.name} has no live connection` : 'That cluster is not registered'
             }

@@ -182,7 +182,6 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
     <>
       <Panel
         title="Command guardrails"
-        description="Rules that refuse a call whatever RBAC allows."
         info="Rules that refuse a call whatever the cluster’s RBAC allows - because the person who deletes the wrong namespace is usually the person entitled to delete it. They cover proxied API calls and what is typed into a container."
         bodyClassName="flex flex-col"
         actions={
@@ -422,7 +421,6 @@ function GuardrailSheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Safety"
       title={stored ? `Edit ${stored.name}` : 'New guardrail'}
       onClose={onClose}
       footer={
@@ -587,7 +585,6 @@ function PresetSheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Safety"
       title="Preset guardrails"
       onClose={onClose}
       footer={

@@ -54,7 +54,6 @@ export function Profile() {
   return (
     <AppShell
       title="My profile"
-      description="Your account, details and password."
     >
       {editing ? (
         <ProfileSheet
@@ -175,11 +174,6 @@ export function ProfileBody({
     <div className="flex min-w-0 flex-col gap-4">
       <Panel
         title="Account"
-        description={
-          federated
-            ? 'Your identity provider vouches for this account, so its details are the directory’s and are refreshed at every sign-in.'
-            : 'Who you are signed in as. Your role and capabilities are granted by an administrator.'
-        }
         actions={
           can.editDetails ? (
             <Button size="sm" onClick={onEdit}>
@@ -303,11 +297,6 @@ function SecondFactorPanel({
   return (
     <Panel
       title="Two-factor authentication"
-      description={
-        status?.required
-          ? 'Your organisation requires a second factor for this account.'
-          : 'A security key or a code from an authenticator app after your password, so a password alone does not open your account.'
-      }
       actions={
         status ? (
           <Button size="sm" onClick={onAdd}>

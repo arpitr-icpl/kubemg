@@ -108,7 +108,6 @@ export function AddFactorSheet({
   return (
     <Sheet
       title={status.enrolled ? 'Add another factor' : 'Set up a second factor'}
-      eyebrow="Your account"
       onClose={onClose}
       onSubmit={
         proof || kind === null
@@ -214,7 +213,6 @@ export function RemoveFactorSheet({
   return (
     <Sheet
       title={`Remove ${factor.name}`}
-      eyebrow="Your account"
       onClose={onClose}
       onSubmit={(event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
@@ -283,7 +281,6 @@ export function RecoveryCodesSheet({
   return (
     <Sheet
       title="New recovery codes"
-      eyebrow="Your account"
       onClose={codes ? onReplaced : onClose}
       onSubmit={
         codes

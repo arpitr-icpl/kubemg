@@ -122,7 +122,6 @@ export function GroupManagement() {
   return (
     <AppShell
       title="Groups"
-      description="Grant clusters to many people at once."
       docs={DOCS.pages.groups}
       actions={
         <Button variant="primary" onClick={() => setSheetOpen(true)}>
@@ -160,7 +159,6 @@ export function GroupManagement() {
         {!loading && groups.length === 0 ? (
           <div className="card">
             <EmptyState
-              icon={<UsersRound aria-hidden="true" className="size-5" />}
               title="No groups yet"
               action={
                 <Button variant="primary" onClick={() => setSheetOpen(true)}>
@@ -255,7 +253,6 @@ function GroupCard({
     <Panel
       eyebrow={`${members.length} ${members.length === 1 ? 'member' : 'members'} · created ${relativeAge(group.created_at)}`}
       title={group.name}
-      description={group.description || undefined}
       actions={
         <IconButton label={`Delete ${group.name}`} tone="danger" onClick={onDelete} disabled={busy}>
           <Trash2 aria-hidden="true" className="size-3.5" />
@@ -345,7 +342,6 @@ function CreateGroupSheet({
 
   return (
     <Sheet
-      eyebrow="Access"
       title="Create group"
       onClose={onClose}
       onSubmit={handleSubmit}

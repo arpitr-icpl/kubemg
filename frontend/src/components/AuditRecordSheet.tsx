@@ -78,7 +78,6 @@ export function AuditRecordSheet({
 
   return (
     <Sheet
-      eyebrow="Audit record"
       title={
         <span className="flex items-center gap-2">
           <span className="font-data">{event.verb}</span>

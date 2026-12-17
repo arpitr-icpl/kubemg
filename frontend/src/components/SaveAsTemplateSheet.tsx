@@ -99,7 +99,6 @@ export function SaveAsTemplateSheet({
   return (
     <Sheet
       width="xl"
-      eyebrow="Application catalogue"
       title="Save as template"
       onClose={onClose}
       footer={

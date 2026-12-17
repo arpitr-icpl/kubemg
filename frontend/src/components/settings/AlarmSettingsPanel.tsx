@@ -214,7 +214,6 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
     <>
       <Panel
         title="Where alarms are delivered"
-        description="A channel is one destination and holds its own credential. Alertmanager composes with a fleet that already routes alerts; a webhook receives the raw signal, which is what a SIEM wants."
         bodyClassName="flex flex-col"
         actions={
           <Button size="sm" onClick={() => setEditingChannel('new')}>
@@ -322,7 +321,6 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
 
       <Panel
         title="What is worth sending"
-        description="Cluster events are read down the agent tunnel - nothing is polled until a cluster-event rule exists. Audit rules cover the half no cluster-side alerting can see: a request kubemg refused never reached the API server, so no cluster has an event for it."
         bodyClassName="flex flex-col"
         actions={
           <Button
@@ -511,7 +509,6 @@ function ChannelSheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Alarms"
       title={channel ? `Edit ${channel.name}` : 'New alarm channel'}
       onClose={onClose}
       footer={
@@ -778,7 +775,6 @@ function RuleSheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Alarms"
       title={rule ? `Edit ${rule.name}` : 'New alarm rule'}
       onClose={onClose}
       footer={

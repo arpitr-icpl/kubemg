@@ -117,10 +117,8 @@ export function ClusterWorkloadSummary({
 
   if (!live) {
     return (
-      <Panel title="Workloads" eyebrow="Live">
+      <Panel title="Workloads">
         <EmptyState
-          detail="visible"
-          icon={<Layers aria-hidden="true" className="size-5" />}
           title="Nothing to read from this cluster yet"
         >
           What is running here is read through the cluster&rsquo;s own agent tunnel, and this
@@ -249,9 +247,8 @@ function SummaryCard({
 function AttentionPanel({ cluster, rows }: { cluster: Cluster; rows: Attention[] }) {
   if (rows.length === 0) {
     return (
-      <Panel title="Needs attention" eyebrow="Now">
+      <Panel title="Needs attention">
         <EmptyState
-          icon={<Boxes aria-hidden="true" className="size-5" />}
           title="Everything you can see is running"
         >
           Every workload has the replicas it asked for and no pod is failing, pending or
@@ -264,8 +261,6 @@ function AttentionPanel({ cluster, rows }: { cluster: Cluster; rows: Attention[]
   return (
     <Panel
       title="Needs attention"
-      eyebrow="Now"
-      description="What the cluster says is wrong, worst first. Each line opens the events the cluster recorded against that object."
     >
       <ul className="flex flex-col">
         {rows.map((row) => (

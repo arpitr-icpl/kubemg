@@ -126,8 +126,6 @@ export function AgentSettings() {
   return (
     <SettingsLayout
       title="Agent settings"
-      description="What kubemg installs into a cluster."
-      info="What gets installed into a cluster: the agent, the browser shell and the debug container. A change reaches install packages rendered from now on; an agent already running keeps what it was installed with until its manifests are re-applied."
       aside={
         settings ? (
           <>
@@ -205,7 +203,6 @@ export function AgentSettings() {
         {settings ? (
           <>
             <Panel
-              eyebrow="Agent"
               title="What gets installed into a cluster"
               bodyClassName="flex flex-col gap-4 p-4"
             >
@@ -260,7 +257,6 @@ export function AgentSettings() {
                 else's cluster, and the questions it raises — which image, how
                 long it lives — are the agent's questions. */}
             <Panel
-              eyebrow="Browser shell"
               title="A terminal KubeMG runs on a cluster"
               bodyClassName="flex flex-col gap-4 p-4"
             >
@@ -347,9 +343,7 @@ export function AgentSettings() {
                 own, and applies to a cluster's pods rather than to a session
                 KubeMG runs on its behalf. */}
             <Panel
-              eyebrow="Debug containers"
               title="The pod that has no shell"
-              description="An extra container for a pod with no shell."
               info={
                 <>
                   An ephemeral container an operator can add to a running pod, sharing an existing

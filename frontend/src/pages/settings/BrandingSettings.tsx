@@ -114,7 +114,6 @@ export function BrandingSettings() {
   return (
     <SettingsLayout
       title="Branding"
-      description="Whose installation this is: your organisation’s name and mark beside the kubemg lockup, a banner across every page, and a caveat line under it."
       aside={
         <>
           <SettingsAside
@@ -155,9 +154,7 @@ export function BrandingSettings() {
         {saved && !dirty ? <Notice tone="ok">Saved.</Notice> : null}
 
         <Panel
-          eyebrow="Identity"
           title="Whose installation this is"
-          description="Your organisation's name and mark, beside the kubemg lockup rather than in place of it - a console that presents itself as somebody else's product is one nobody can get support for."
           bodyClassName="flex flex-col gap-4 p-4"
         >
           <Field
@@ -218,9 +215,7 @@ export function BrandingSettings() {
         </Panel>
 
         <Panel
-          eyebrow="Environment"
           title="A banner across every page"
-          description="One line saying which installation this is. It is drawn before sign-in, because the keystrokes worth protecting are the ones going into the password field."
           bodyClassName="flex flex-col gap-4 p-4"
         >
           <Field
@@ -269,9 +264,7 @@ export function BrandingSettings() {
         </Panel>
 
         <Panel
-          eyebrow="Handling"
           title="A line under every page"
-          description="The classification or handling caveat a site is obliged to state. It sits beside the release number in the footer."
           bodyClassName="flex flex-col gap-4 p-4"
         >
           <Field

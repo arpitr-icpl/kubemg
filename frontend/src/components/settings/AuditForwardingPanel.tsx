@@ -144,7 +144,6 @@ export function AuditForwardingPanel() {
     <>
       <Panel
         title="Where the trail is shipped"
-        description="Push every audit record to a syslog server."
         info="Every audit record is pushed here as RFC 5424 syslog with a JSON message - the same fields this server writes to its own log, so one parser reads both copies. This is not an alarm: nothing is deduplicated and no verb selection narrows it."
         bodyClassName="flex flex-col"
         actions={
@@ -327,7 +326,6 @@ function ForwarderSheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Audit forwarding"
       title={forwarder ? `Edit ${forwarder.name}` : 'New audit destination'}
       onClose={onClose}
       footer={

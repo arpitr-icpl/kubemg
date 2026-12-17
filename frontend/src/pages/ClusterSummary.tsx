@@ -536,7 +536,6 @@ function AdminDashboard({ cluster, username }: { cluster: Cluster; username: str
       <div id={integrationsId}>
         <Panel
           title="Integrations"
-          description="What this cluster is wired to: where its history and alerts come from, the other tools it is operated from, the scanner its vulnerability alerts read, and what its Explore sidebar offers."
           bodyClassName="flex flex-col gap-7 p-5"
         >
           <DatasourcePanel cluster={cluster} bare />
@@ -708,7 +707,6 @@ function UsageOutsideGrant({ cluster }: { cluster: Cluster }) {
   return (
     <Panel
       title="Usage"
-      description="What the cluster is consuming right now against allocatable, read from its Metrics API."
       bodyClassName="p-4"
     >
       <Notice tone="info">
@@ -775,8 +773,6 @@ function Capacity({ cluster }: { cluster: Cluster }) {
   return (
     <Panel
       title="Usage"
-      eyebrow="Live"
-      description="What the cluster is consuming right now against allocatable, read from its Metrics API. What has been reserved - which decides whether anything more will schedule - is on Capacity."
       actions={
         <LinkButton to={`/clusters/${cluster.id}/capacity`} size="sm">
           Capacity
@@ -904,7 +900,7 @@ function AccessPath({ cluster, username }: { cluster: Cluster; username: string 
   ]
 
   return (
-    <Panel title="How your access is derived" eyebrow="Chain">
+    <Panel title="How your access is derived">
       <ol className="flex flex-col md:flex-row">
         {hops.map((hop, index) => (
           <li

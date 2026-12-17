@@ -751,14 +751,14 @@ export function SearchInput({
 /* --------------------------------------------------------------- surfaces --- */
 
 /**
- * Panel is the standard surface: a 16px title (with a quiet pill beside it
- * where the panel is one of a set), an optional 13px description, actions on
- * the right, content below.
+ * Panel is the standard surface: a title, actions on the right, content below.
+ * It has no description, on purpose: a sentence under every title is what the
+ * console was criticised for, and what has to be said goes in the body as a
+ * `Notice`.
  */
 export function Panel({
   title,
   eyebrow,
-  description,
   info,
   actions,
   children,
@@ -766,9 +766,9 @@ export function Panel({
   bodyClassName,
 }: {
   title: string
+  /** A count, or the step of a sequence. Never a second name for the panel. */
   eyebrow?: string
-  description?: string
-  /** The longer explanation, one hover or focus away beside the title. */
+  /** Only what changes what somebody types or picks, in a sentence. */
   info?: ReactNode
   actions?: ReactNode
   children?: ReactNode
@@ -780,8 +780,6 @@ export function Panel({
     <section className={`card overflow-hidden ${className ?? ''}`}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
         <div className="min-w-0">
-          {/* Where the panel is one of a set — a step, a section — the set is
-              named in a quiet pill beside the title rather than above it. */}
           <div className="flex min-w-0 items-center gap-2">
             <h2 className="truncate text-heading text-fg">{title}</h2>
             {info ? <InfoTip tip={info} label={`About ${title}`} /> : null}
@@ -791,9 +789,6 @@ export function Panel({
               </span>
             ) : null}
           </div>
-          {description ? (
-            <p className="mt-0.5 max-w-2xl text-body text-muted">{description}</p>
-          ) : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </header>
@@ -1057,44 +1052,25 @@ export function Notice({
   )
 }
 
-/** EmptyState says what is missing and what to do about it. */
+/**
+ * EmptyState is the one way the console says nothing is here: what is missing,
+ * in grey, and at most one button under it. `children` is for what a reader
+ * needs in order to go on (why something cannot be read, a refusal), never for
+ * what the thing would be if it were there.
+ */
 export function EmptyState({
-  icon,
   title,
   children,
   action,
-  detail = 'tip',
 }: {
-  icon?: ReactNode
   title: string
   children?: ReactNode
   action?: ReactNode
-  /**
-   * How the sentence under the title is shown. An empty state is read in a
-   * glance, so by default its explanation is one hover or focus away, beside
-   * the title, rather than a paragraph under it. `visible` keeps it on the page
-   * for the ones a reader needs in order to go on: why something cannot be read,
-   * a refusal, an instruction.
-   */
-  detail?: 'tip' | 'visible'
 }) {
   return (
-    <div className="flex flex-col items-center px-6 py-14 text-center">
-      {icon ? (
-        <span className="mb-4 grid size-12 place-items-center rounded-full border border-line-soft bg-surface text-muted shadow-deck">
-          {icon}
-        </span>
-      ) : null}
-      {children && detail === 'tip' ? (
-        <InfoTip tip={children} label={`About ${title}`}>
-          <h3 className="text-heading text-fg">{title}</h3>
-        </InfoTip>
-      ) : (
-        <h3 className="text-heading text-fg">{title}</h3>
-      )}
-      {children && detail === 'visible' ? (
-        <p className="mt-1.5 max-w-md text-body text-muted">{children}</p>
-      ) : null}
+    <div className="flex flex-col items-center px-6 py-12 text-center">
+      <p className="text-body text-muted">{title}</p>
+      {children ? <p className="mt-1 max-w-md text-meta text-muted">{children}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   )

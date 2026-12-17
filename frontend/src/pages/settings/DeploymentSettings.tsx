@@ -43,7 +43,7 @@ export function DeploymentSettings() {
   return (
     <SettingsLayout
       title="Deployment"
-      description="Read from the server's environment at boot. Change it there and restart."
+      info="Read from the server's environment at boot. Change it there and restart."
       docs={DOCS.deployment.page}
       actions={
         <Button type="button" variant="ghost" onClick={() => void load()} disabled={loading}>
@@ -58,7 +58,6 @@ export function DeploymentSettings() {
 
         {posture ? (
           <Panel
-            eyebrow="This install"
             title="Set at boot"
             bodyClassName="flex flex-col gap-3 p-4"
           >

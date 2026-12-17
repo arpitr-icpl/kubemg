@@ -39,7 +39,6 @@ export function ProfileSheet({ user, onClose, onSaved }: {
   return (
     <Sheet
       title="Edit your profile"
-      eyebrow="Your account"
       onClose={onClose}
       onSubmit={submit}
       footer={

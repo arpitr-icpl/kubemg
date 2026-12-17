@@ -38,7 +38,6 @@ export function GitopsDiffSheet({
   return (
     <Sheet
       width="xl"
-      eyebrow="Live against desired"
       title={
         <>
           Diff for <span className="font-data text-accent">{name}</span>

@@ -212,7 +212,6 @@ export function SessionRecordings() {
   return (
     <AppShell
       title="Session recordings"
-      description="Every exec and attach, replayable. Viewing is audited."
       docs={DOCS.pages.recordings}
       actions={
         <Button onClick={() => void load()} disabled={loading}>
@@ -416,7 +415,6 @@ export function SessionRecordings() {
 
           {!loading && sessions.length === 0 ? (
             <EmptyState
-              icon={<MonitorPlay aria-hidden="true" className="size-5" />}
               title={enabled ? 'No sessions recorded yet' : 'Recording is switched off'}
             >
               {enabled

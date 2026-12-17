@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ExternalLink, ScrollText, Search } from 'lucide-react'
+import { ExternalLink, Search } from 'lucide-react'
 import { queryError, queryLogs, unconfigured } from '../api/client'
 import type { Cluster, LogEntry, LogQueryResult } from '../api/types'
 import { queryRangeLabel } from '../lib/timerange'
@@ -93,7 +93,6 @@ export function LogExplorer({
     return (
       <div className="card p-4">
         <EmptyState
-          icon={<ScrollText aria-hidden="true" className="size-5" />}
           title="No logs datasource"
           action={
             onConfigure ? (

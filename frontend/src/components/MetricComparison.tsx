@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Minus, RefreshCw, TrendingUp } from 'lucide-react'
+import { ArrowDown, ArrowUp, Minus, RefreshCw } from 'lucide-react'
 import { compareMetrics, queryError, unconfigured } from '../api/client'
 import type { Cluster, CompareResult, CompareRow, MetricKind, MetricUnit } from '../api/types'
 import { queryRangeLabel } from '../lib/timerange'
@@ -85,7 +85,6 @@ export function MetricComparison({
     return (
       <div className="card p-4">
         <EmptyState
-          icon={<TrendingUp aria-hidden="true" className="size-5" />}
           title="No metrics datasource"
           action={
             onConfigure ? (

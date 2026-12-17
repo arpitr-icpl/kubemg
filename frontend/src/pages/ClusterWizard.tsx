@@ -168,7 +168,6 @@ export function ClusterWizard() {
   return (
     <AppShell
       title="Register cluster"
-      description="Five steps. Created when you leave step two."
       docs={DOCS.pages.registerCluster}
       parent={{ label: 'Clusters', to: '/admin/clusters' }}
       actions={
@@ -586,9 +585,7 @@ function ModeCard({
 function AgentInstaller({ install, onRenew }: { install: AgentInstall; onRenew: () => void }) {
   return (
     <Panel
-      eyebrow="Handoff"
       title="Install the agent"
-      description={`Run this against ${install.cluster} with a kubeconfig that can create resources in ${install.namespace}. The agent dials back out to kubemg - nothing needs to be opened inbound.`}
       actions={
         /* From the manifest in hand, never from the install URL: a browser
            download would spend the single-use ticket the command still needs. */

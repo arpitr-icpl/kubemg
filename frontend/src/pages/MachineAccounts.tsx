@@ -154,7 +154,6 @@ export function MachineAccounts() {
   return (
     <AppShell
       title="Machine accounts"
-      description="Automation that acts under its own name."
       docs={DOCS.pages.machineAccounts}
       actions={
         <Button variant="primary" onClick={() => setCreateOpen(true)}>
@@ -406,7 +405,7 @@ export function SetupPath({ accounts }: { accounts: MachineAccount[] }) {
   ]
 
   return (
-    <Panel title="What a machine account needs, in order" eyebrow="Path">
+    <Panel title="What a machine account needs, in order">
       <ol className="grid gap-3 p-5 md:grid-cols-3">
         {steps.map((step, index) => (
           <li
@@ -466,7 +465,6 @@ function CreateMachineAccountSheet({
 
   return (
     <Sheet
-      eyebrow="Programmatic access"
       title="Add a machine account"
       onClose={onClose}
       onSubmit={submit}
@@ -632,7 +630,6 @@ function MachineAccountSheet({
 
   return (
     <Sheet
-      eyebrow="Machine account"
       width="lg"
       title={<span className="font-data text-accent">{account.username}</span>}
       onClose={onClose}

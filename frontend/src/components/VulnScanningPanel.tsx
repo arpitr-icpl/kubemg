@@ -143,7 +143,6 @@ export function VulnScanningPanel({ cluster, bare = false }: { cluster: Cluster;
     return (
       <IntegrationGroup
         title="Security"
-        description="Vulnerability alerts read from the scanner in this cluster - kubemg connects to it rather than scanning."
       >
         {tile}
         {sheet}

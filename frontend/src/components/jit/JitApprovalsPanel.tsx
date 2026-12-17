@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, Clock, History, Inbox, Plus, ShieldOff, Timer, X } from 'lucide-react'
+import { Check, History, Inbox, Plus, ShieldOff, Timer, X } from 'lucide-react'
 import {
   approveJitRequest,
   errorMessage,
@@ -202,13 +202,7 @@ export function JitApprovalsPanel({
       ) : null}
 
       <Panel
-        eyebrow="Waiting"
         title={waiting.length === 1 ? '1 request waiting' : `${waiting.length} requests waiting`}
-        description={
-          canApprove
-            ? 'Somebody is blocked on each of these. Read the reason, then decide - you cannot approve your own request, whatever your role.'
-            : 'Requests you have submitted that nobody has decided yet.'
-        }
         actions={
           <Button variant="primary" onClick={() => setRequesting(true)}>
             <Plus aria-hidden="true" className="size-4" />
@@ -219,7 +213,6 @@ export function JitApprovalsPanel({
         {loading && !list ? <p className="px-4 py-6 text-body text-muted">Loading…</p> : null}
         {!loading && waiting.length === 0 ? (
           <EmptyState
-            icon={<Inbox aria-hidden="true" className="size-4" />}
             title="Nothing waiting"
             action={
               <Button onClick={() => setRequesting(true)}>
@@ -313,13 +306,10 @@ export function JitApprovalsPanel({
       </Panel>
 
       <Panel
-        eyebrow="Live now"
         title="Elevations in force"
-        description="Access somebody is holding beyond their standing grant, and how much of the window is left. Each ends by itself; handing one back early is one click."
       >
         {live.length === 0 ? (
           <EmptyState
-            icon={<Clock aria-hidden="true" className="size-4" />}
             title="No elevated access in force"
           >
             When a request is approved it appears here with its countdown, and disappears when the
@@ -394,9 +384,7 @@ export function JitApprovalsPanel({
       </Panel>
 
       <Panel
-        eyebrow="History"
         title="Decided requests"
-        description="Kept for as long as the audit trail is. The trail itself carries who decided what, and when."
       >
         {history.length === 0 ? (
           <EmptyState title="Nothing decided yet" />

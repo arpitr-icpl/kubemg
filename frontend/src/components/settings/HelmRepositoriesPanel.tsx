@@ -91,7 +91,6 @@ export function HelmRepositoriesPanel() {
     <>
       <Panel
         title="Chart repositories"
-        description="Where an install or a chart upgrade may pull a chart from. Reading the catalogue is open to anyone signed in; adding a repository is an outbound-egress decision, so only an admin may."
         bodyClassName="flex flex-col"
         actions={
           <Button size="sm" onClick={() => setEditing('new')}>
@@ -260,7 +259,6 @@ function RepositorySheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Helm"
       title={repository ? `Edit ${repository.name}` : 'New chart repository'}
       onClose={onClose}
       footer={

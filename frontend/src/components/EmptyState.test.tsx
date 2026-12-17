@@ -6,51 +6,25 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { EmptyState } from './primitives'
 
-/*
- * An empty state is read in a glance: its title stays on the page and its
- * explanation moves one hover or focus away, unless the explanation is what the
- * reader needs in order to go on.
- */
+/* One shape everywhere: what is missing, in grey, and at most one button. */
 
 afterEach(cleanup)
 
 describe('EmptyState', () => {
-  it('puts the explanation behind an ⓘ beside the title', () => {
-    render(
-      <EmptyState title="No activity yet">
-        Proxied kubectl traffic against agent-based clusters lands here, refusals included.
-      </EmptyState>,
-    )
-
-    expect(screen.getByRole('heading', { name: 'No activity yet' })).not.toBeNull()
-    // Closed until hovered or focused, but still what the ⓘ describes itself by.
-    const tip = screen.getByRole('tooltip', { hidden: true })
-    expect(tip.textContent).toBe(
-      'Proxied kubectl traffic against agent-based clusters lands here, refusals included.',
-    )
-    // The ⓘ is a real control a keyboard reaches, and it points a screen reader
-    // at the sentence it stands for.
-    const button = screen.getByRole('button', { name: 'About No activity yet' })
-    expect(button.getAttribute('aria-describedby')).toBe(tip.id)
-    expect(document.querySelector('p')).toBeNull()
-  })
-
-  it('keeps the explanation on the page when the reader needs it', () => {
-    render(
-      <EmptyState title="That cluster is not registered" detail="visible">
-        Pick a cluster from the fleet list to read its alerts.
-      </EmptyState>,
-    )
-
-    expect(screen.getByText('Pick a cluster from the fleet list to read its alerts.').tagName).toBe('P')
-    expect(screen.queryByRole('tooltip')).toBeNull()
-    expect(screen.queryByRole('button')).toBeNull()
-  })
-
-  it('draws no ⓘ when there is nothing to explain', () => {
-    render(<EmptyState title="Nothing decided yet" />)
-
+  it('says what is missing and nothing else', () => {
+    render(<EmptyState title="Not connected" />)
+    expect(screen.getByText('Not connected').className).toContain('text-muted')
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('tooltip')).toBeNull()
+  })
+
+  it('keeps what the reader needs to go on in sight, and one way out', () => {
+    render(
+      <EmptyState title="That cluster is not registered" action={<button type="button">Open the fleet</button>}>
+        Pick another one.
+      </EmptyState>,
+    )
+    expect(screen.getByText('Pick another one.').tagName).toBe('P')
+    expect(screen.getAllByRole('button')).toHaveLength(1)
   })
 })

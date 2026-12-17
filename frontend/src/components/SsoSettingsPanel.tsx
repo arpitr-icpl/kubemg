@@ -277,9 +277,7 @@ export function SsoSettingsPanel() {
   return (
     <>
       <Panel
-        eyebrow="Identity"
         title="Single sign-on"
-        description="Federate kubemg accounts to your own directory. An account signs in through exactly one of these or with a local password - never both - and what an external group is worth here is decided by the mapping rules, not by the directory."
         actions={
           <Button type="button" variant="primary" onClick={() => setEditing('new')}>
             <Plus aria-hidden="true" className="size-4" />
@@ -292,7 +290,7 @@ export function SsoSettingsPanel() {
         {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {!loading && providers.length === 0 ? (
-          <EmptyState icon={<KeyRound className="size-4" />} title="No identity providers">
+          <EmptyState title="No identity providers">
             kubemg is using local accounts only. Add Okta, or any OIDC, SAML or LDAP provider, to let
             people sign in with the credentials they already have.
           </EmptyState>
@@ -454,7 +452,6 @@ function ProviderSheet({
 
   return (
     <Sheet
-      eyebrow="Identity provider"
       title={provider ? `Configure ${provider.name}` : 'Add identity provider'}
       onClose={onClose}
       onSubmit={submit}

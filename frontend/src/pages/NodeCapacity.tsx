@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { ChevronDown, Cpu, Server } from 'lucide-react'
+import { ChevronDown, Server } from 'lucide-react'
 import { errorMessage, fetchClusterCapacity } from '../api/client'
 import type {
   CapacityDimension,
@@ -448,8 +448,6 @@ export function NodeCapacity() {
       <AppShell title="Capacity">
         <div className="card">
           <EmptyState
-            detail="visible"
-            icon={<Cpu aria-hidden="true" className="size-5" />}
             title={
               unreachable
                 ? `${unreachable.name} has no live connection`
@@ -482,8 +480,6 @@ export function NodeCapacity() {
       <AppShell title="Capacity">
         <div className="card">
           <EmptyState
-            detail="visible"
-            icon={<Cpu aria-hidden="true" className="size-5" />}
             title="Capacity is a cluster-wide reading"
           >
             Your access to {cluster.name} is limited to {cluster.namespaces.join(', ')}, and node

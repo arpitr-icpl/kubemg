@@ -9,7 +9,6 @@ import {
   PlayCircle,
   Radio,
   RefreshCw,
-  ScrollText,
   ShieldX,
   SquareTerminal,
 } from 'lucide-react'
@@ -316,7 +315,6 @@ export function AuditTrail() {
   return (
     <AppShell
       title="Audit trail"
-      description="Every call through kubemg, allowed or refused."
       docs={DOCS.pages.audit}
       timeRange
       actions={
@@ -639,7 +637,6 @@ export function AuditTrail() {
 
           {!loading && events.length === 0 ? (
             <EmptyState
-              icon={<ScrollText aria-hidden="true" className="size-5" />}
               title="No activity yet"
             >
               Proxied kubectl traffic against agent-based clusters lands here, refusals included.

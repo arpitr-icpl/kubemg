@@ -185,7 +185,6 @@ export function CrdVisibilityPanel({
     return (
       <IntegrationGroup
         title="Explore sidebar"
-        description="Which of this cluster’s CRDs everybody browsing it is offered."
       >
         {tile}
         {sheet}
@@ -196,9 +195,7 @@ export function CrdVisibilityPanel({
   return (
     <>
       <Panel
-        eyebrow="Explore"
         title="Custom resources in the sidebar"
-        description={DESCRIPTION}
         className={className}
         bodyClassName="p-4"
       >
@@ -209,8 +206,6 @@ export function CrdVisibilityPanel({
   )
 }
 
-const DESCRIPTION =
-  'Which of this cluster’s CRDs everybody browsing it is offered. This is what the navigation shows - it is not a permission.'
 
 /** How many API groups the summary names before it says how many more. */
 const GROUP_PREVIEW = 8

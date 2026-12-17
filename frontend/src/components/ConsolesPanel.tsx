@@ -157,7 +157,6 @@ export function ConsolesPanel({
     return (
       <IntegrationGroup
         title="Other consoles"
-        description="Links only - kubemg stores no session for them, and you sign in as yourself."
       >
         {body}
         {sheet}
@@ -167,9 +166,7 @@ export function ConsolesPanel({
 
   return (
     <Panel
-      eyebrow="Elsewhere"
       title="Other consoles"
-      description={DESCRIPTION}
       className={className}
       bodyClassName="flex flex-col gap-3 p-4"
     >
@@ -179,8 +176,6 @@ export function ConsolesPanel({
   )
 }
 
-const DESCRIPTION =
-  'Where this cluster is operated from outside kubemg. These are links - kubemg stores no session for them and you sign in as yourself.'
 
 const CONSOLE_ICON = { grafana: BarChart3, argocd: GitBranch, registry: ShieldAlert } as const
 
@@ -317,7 +312,6 @@ function ConsoleSheet({
   return (
     <Sheet
       title={`${info.label} for ${cluster.name}`}
-      eyebrow="Other consoles"
       onClose={onClose}
       onSubmit={submit}
       footer={

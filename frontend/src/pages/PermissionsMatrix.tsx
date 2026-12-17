@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
-import { KeyRound, Plus, Timer, UsersRound } from 'lucide-react'
+import { Plus, Timer, UsersRound } from 'lucide-react'
 import {
   assignPermission,
   errorMessage,
@@ -147,7 +147,6 @@ export function PermissionsMatrix() {
   return (
     <AppShell
       title="Permissions"
-      description="Who reaches which cluster, and with what role."
       docs={DOCS.pages.permissions}
     >
       <div className="flex min-w-0 flex-col gap-4">
@@ -212,8 +211,6 @@ export function PermissionsMatrix() {
         {clusters.length === 0 || subjects.length === 0 ? (
           <div className="card">
             <EmptyState
-              detail="visible"
-              icon={<KeyRound aria-hidden="true" className="size-5" />}
               title="Nothing to map yet"
             >
               {clusters.length === 0

@@ -160,7 +160,6 @@ export function AgentInstallSheet({
 
   return (
     <Sheet
-      eyebrow="Agent"
       title={`Install or upgrade the agent on ${cluster.name}`}
       onClose={onClose}
       width="lg"

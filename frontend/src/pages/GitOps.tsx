@@ -82,8 +82,6 @@ export function GitOps() {
       <AppShell title="GitOps">
         <div className="card">
           <EmptyState
-            detail="visible"
-            icon={<GitCompareArrows aria-hidden="true" className="size-5" />}
             title={
               unreachable
                 ? `${unreachable.name} has no live connection`
@@ -154,7 +152,6 @@ export function GitOps() {
         {loaded && installed.length === 0 ? (
           <div className="card">
             <EmptyState
-              icon={<GitCompareArrows aria-hidden="true" className="size-5" />}
               title="Neither Argo CD nor Flux is installed in this cluster"
             >
               This page reads the sync state Argo CD and Flux record about the objects they manage.

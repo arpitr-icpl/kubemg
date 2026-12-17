@@ -200,9 +200,6 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
   return (
     <AppShell
       title={mine ? 'My credentials' : 'Issued credentials'}
-      // Revoking a direct-mode credential is the one thing here that does not
-      // do what it says, and each such row says so where the action is.
-      description="Issued kubeconfigs, and who holds them."
       docs={DOCS.pages.credentials}
       actions={
         <>
@@ -386,7 +383,6 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
 
           {!loading && visible.length === 0 ? (
             <EmptyState
-              icon={<FileKey aria-hidden="true" className="size-5" />}
               title={rows.length === 0 ? 'No credentials on record' : 'Nothing matches that filter'}
             >
               {rows.length === 0
@@ -448,7 +444,6 @@ function CommandLinePanel() {
   return (
     <Panel
       title="Use the command line"
-      description="kubectl access to agent-mode clusters without a kubeconfig file: sign in once, with your second factor, and the CLI does the rest."
       bodyClassName="p-4"
     >
       <CliCommands serverURL={policy?.server_url ?? ''} fingerprints={policy?.tls_fingerprints} showInstall />

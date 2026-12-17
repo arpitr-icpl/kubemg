@@ -142,7 +142,6 @@ export function GroupMappingEditor({
   return (
     <>
       <Sheet
-        eyebrow="Group federation"
         title={
           <>
             What <span className="font-data text-accent">{provider.name}</span> groups are worth
@@ -298,7 +297,6 @@ function MappingSheet({
 
   return (
     <Sheet
-      eyebrow="Mapping rule"
       title={mapping ? 'Edit rule' : 'Add rule'}
       onClose={onClose}
       onSubmit={submit}

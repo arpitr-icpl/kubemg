@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { VulnIndexContext } from '../components/VulnBadge'
 import { indexVulnSummaries, mayAskForVulns } from '../lib/vulnFindings'
-import { Boxes, CheckSquare, LayoutTemplate, Plus, X } from 'lucide-react'
+import { CheckSquare, LayoutTemplate, Plus, X } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   errorMessage,
@@ -905,8 +905,6 @@ export function Explore() {
       <AppShell title={item.label}>
         <div className="card">
           <EmptyState
-            detail="visible"
-            icon={<Boxes aria-hidden="true" className="size-5" />}
             title="No cluster is reachable right now"
           >
             Live resources are read on demand through an agent tunnel. Register a cluster in agent
@@ -925,8 +923,6 @@ export function Explore() {
       <AppShell title={item.label}>
         <div className="card">
           <EmptyState
-            detail="visible"
-            icon={<Boxes aria-hidden="true" className="size-5" />}
             title={
               unreadable
                 ? `${unreadable.name} has no live connection`

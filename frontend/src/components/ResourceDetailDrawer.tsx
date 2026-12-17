@@ -944,7 +944,6 @@ function OverviewTab({
       {!pod && workloadPods && namespace ? (
         <Panel
           title="Pods"
-          eyebrow="Owned now"
           bodyClassName="px-5 py-4"
         >
           <WorkloadPodsView
@@ -964,7 +963,6 @@ function OverviewTab({
       {namespace && DEPENDENCY_KINDS.has(kind) ? (
         <Panel
           title="Dependencies"
-          eyebrow="To start"
           bodyClassName="px-5 py-4"
         >
           <TrafficMapPanel
@@ -1383,11 +1381,6 @@ function Fields({
     <Panel
       title={title}
       eyebrow={String(fields.length)}
-      description={
-        truncated
-          ? 'Only the first fields are summarised here - the YAML tab has the whole object.'
-          : undefined
-      }
     >
       <dl className="grid sm:grid-cols-2">
         {fields.map((field) => (
@@ -1404,6 +1397,11 @@ function Fields({
           </div>
         ))}
       </dl>
+      {truncated ? (
+        <p className="border-t border-line-soft px-5 py-2 text-meta text-muted">
+          Only the first fields. YAML has the rest.
+        </p>
+      ) : null}
     </Panel>
   )
 }

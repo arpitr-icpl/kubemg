@@ -194,7 +194,6 @@ export function EmailSettings() {
   return (
     <SettingsLayout
       title="Email"
-      description="The SMTP relay KubeMG sends its own mail through - today, reminders before a password expires."
       aside={
         relay ? (
           <>
@@ -242,9 +241,7 @@ export function EmailSettings() {
 
         {relay ? (
           <Panel
-            eyebrow="Outgoing mail"
             title="SMTP relay"
-            description="Where KubeMG hands its mail over. The relay delivers it; KubeMG never connects to a recipient's server itself."
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
@@ -355,9 +352,7 @@ export function EmailSettings() {
 
         {stored ? (
           <Panel
-            eyebrow="Check"
             title="Send a test message"
-            description="Sends one message through the saved relay - save changes first. A refusal is shown in the relay's own words."
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <Field

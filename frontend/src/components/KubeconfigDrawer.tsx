@@ -79,7 +79,6 @@ export function KubeconfigDrawer({
   if (cluster.connection_mode === 'agent' && policy?.issuance === 'cli_only') {
     return (
       <Sheet
-        eyebrow="Cluster access"
         title={
           <>
             kubectl access to <span className="font-data text-accent">{cluster.name}</span>
@@ -123,7 +122,6 @@ export function KubeconfigDrawer({
 
   return (
     <Sheet
-      eyebrow="Cluster access"
       title={
         <>
           Kubeconfig for <span className="font-data text-accent">{cluster.name}</span>

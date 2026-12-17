@@ -97,7 +97,6 @@ export function AuditSettingsPanel({
     <>
       <Panel
         title="What reaches the trail"
-        description="Which calls the audit table keeps."
         info="Every proxied call is recorded. On a busy fleet most of those rows are reads nobody queries, so the table can be narrowed to the actions worth keeping - the structured log a SIEM tails stays complete either way."
         bodyClassName="flex flex-col gap-4 p-4"
         actions={
@@ -151,12 +150,10 @@ export function AuditSettingsPanel({
       </Panel>
 
       <Panel
-        eyebrow="Retention"
         title="How long it is kept"
-        description="Older records are deleted twice a day, for good."
-        info="A background pass twice a day deletes anything past these windows. Deletions are permanent - there is no archive behind them."
         bodyClassName="flex flex-col gap-4 p-4"
       >
+        <p className="text-body text-muted">Older records are deleted for good.</p>
         <Field
           label="Audit trail (days)"
           htmlFor="audit_retention_days"
@@ -247,9 +244,7 @@ export function AuditSettingsPanel({
       </Panel>
 
       <Panel
-        eyebrow="Recording"
         title="Interactive session capture"
-        description="Record exec and attach sessions for replay."
         info="Every exec and attach through the proxy is teed into an asciinema recording, so the trail can say not only that a shell was opened in production but what was done in it."
         bodyClassName="flex flex-col gap-4 p-4"
       >

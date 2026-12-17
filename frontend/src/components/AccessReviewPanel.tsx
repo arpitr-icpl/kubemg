@@ -214,9 +214,7 @@ export function AccessReviewPanel({
 
   return (
     <Panel
-      eyebrow="The cluster's verdict"
       title="Can this identity do that?"
-      description="Asked of the cluster's own authorizer as a SubjectAccessReview, not derived from the bindings below. Creating a review is itself a write in RBAC's eyes, so a grant that may not create one is refused - by the cluster, in its own words."
       bodyClassName="flex flex-col gap-4 p-4"
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

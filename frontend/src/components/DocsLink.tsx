@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { BookOpen, ExternalLink } from 'lucide-react'
 
 import { fetchServerVersion } from '../api/client'
 import { DEFAULT_DOCS_BASE, docsHref } from '../lib/docs'
@@ -51,6 +51,24 @@ export function DocsLink({ to, children = 'Read more' }: { to: DocTarget; childr
       {children}
       <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />
       <span className="sr-only"> (opens the manual in a new tab)</span>
+    </a>
+  )
+}
+
+/** The same door beside a page's title, where a word would be a second title. */
+export function DocsIcon({ to, label }: { to: DocTarget; label: string }) {
+  const docs = useDocsBase()
+  const name = `${label} in the manual (opens in a new tab)`
+  return (
+    <a
+      href={docsHref(docs, to)}
+      target="_blank"
+      rel="noreferrer noopener"
+      title="Manual"
+      aria-label={name}
+      className="grid size-7 shrink-0 place-items-center rounded-control text-faint transition-colors duration-300 hover:bg-raised hover:text-accent motion-reduce:transition-none"
+    >
+      <BookOpen aria-hidden="true" className="size-4" />
     </a>
   )
 }

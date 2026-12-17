@@ -61,7 +61,6 @@ export function ClusterLabelsSheet({
 
   return (
     <Sheet
-      eyebrow="Cluster"
       title={cluster.name}
       onClose={onClose}
       onSubmit={save}

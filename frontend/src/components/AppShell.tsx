@@ -57,7 +57,7 @@ import { railChip } from '../lib/branding'
 import { linkState } from '../lib/status'
 import { useVulnCounts } from '../lib/useVulnCounts'
 import { vulnRailDot } from '../lib/vulnFindings'
-import { DocsLink } from './DocsLink'
+import { DocsIcon } from './DocsLink'
 import { ClusterMenu } from './ClusterMenu'
 import { ClusterSwitcher } from './ClusterSwitcher'
 import { ClusterTree } from './ClusterTree'
@@ -70,7 +70,7 @@ import { LinkStatus } from './LinkStatus'
 import { Lockup, MarkChip } from './Mark'
 import { OrganisationIdentity } from './OrganisationIdentity'
 import { TimeRangeControl } from './TimeRangeControl'
-import { Button, EnvironmentDot, EnvironmentTag, IconButton, KeyHint } from './primitives'
+import { Button, EnvironmentDot, EnvironmentTag, IconButton, InfoTip, KeyHint } from './primitives'
 
 /**
  * The deck has two levels of navigation because the work has two levels: which
@@ -328,7 +328,7 @@ function storedPanelCollapsed(): boolean {
 
 export function AppShell({
   title,
-  description,
+  info,
   docs,
   parent,
   actions,
@@ -339,13 +339,9 @@ export function AppShell({
   children,
 }: {
   title: string
-  /**
-   * A few words under the title: what this page is for, said once. It is read
-   * in a glance, so it stays short and the rest lives in the manual, which
-   * `docs` links as Learn more.
-   */
-  description?: ReactNode
-  /** The manual's page for this one, linked after the description. */
+  /** Only what changes how the page is read, in a sentence, behind an ⓘ. */
+  info?: ReactNode
+  /** The manual's page for this one, as an icon beside the title. */
   docs?: DocTarget
   /** Rendered ahead of the title as a breadcrumb, for pages nested under another. */
   parent?: { label: string; to: string }
@@ -715,9 +711,7 @@ export function AppShell({
                 is scoped by and offers. It scrolls with the page; only the
                 search bar above it stays. */}
             <div
-              className={`mb-5 flex flex-wrap justify-between gap-x-4 gap-y-3 ${
-                description ? 'items-start' : 'items-center'
-              }`}
+              className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3"
             >
               <div className="min-w-0">
               <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-2">
@@ -745,18 +739,9 @@ export function AppShell({
                   </>
                 ) : null}
                 <h1 className="min-w-0 truncate text-title text-fg">{title}</h1>
+                {info ? <InfoTip tip={info} label={`About ${title}`} /> : null}
+                {docs ? <DocsIcon to={docs} label={title} /> : null}
               </nav>
-              {description ? (
-                <p className="mt-1 max-w-3xl text-body text-muted">
-                  {description}
-                  {docs ? (
-                    <>
-                      {' '}
-                      <DocsLink to={docs}>Learn more</DocsLink>
-                    </>
-                  ) : null}
-                </p>
-              ) : null}
               </div>
 
               {scope || scopeAction || timeRange || actions ? (

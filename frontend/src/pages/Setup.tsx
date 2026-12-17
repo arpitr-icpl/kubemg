@@ -239,11 +239,6 @@ function AdministratorStep({
       <Panel
         eyebrow="Step 1"
         title="Choose an administrator password"
-        description={
-          pristine
-            ? 'This account still has the password it was created with - generated at first boot and printed to the server log, or taken from KUBEMG_ADMIN_PASSWORD. Setup will not finish until it is changed.'
-            : 'This password has already been changed. Set a new one here or carry on.'
-        }
       >
         <div className="flex flex-col gap-4 p-4">
           {error ? <Notice tone="error">{error}</Notice> : null}
@@ -348,7 +343,6 @@ function AddressStep({
       <Panel
         eyebrow="Step 2"
         title="Where do clusters reach this bastion?"
-        description="Not the address your browser is using - the one a pod inside a target cluster can dial. It is written into every agent install command and every generated kubeconfig."
       >
         <div className="flex flex-col gap-4 p-4">
           {error ? <Notice tone="error">{error}</Notice> : null}
@@ -361,7 +355,7 @@ function AddressStep({
           <Field
             label="Server URL"
             htmlFor="public_url"
-            hint={`Leave empty to use ${settings.defaults.public_url}.`}
+            hint="An address a pod in your clusters can reach."
           >
             <TextInput
               id="public_url"
@@ -445,7 +439,6 @@ function ImagesStep({
       <Panel
         eyebrow="Step 3"
         title="Where does the agent come from?"
-        description="The image your target clusters pull, and the namespace it installs into. This host never pulls it."
       >
         <div className="flex flex-col gap-4 p-4">
           {error ? <Notice tone="error">{error}</Notice> : null}
@@ -698,7 +691,6 @@ function PreflightStep({
       <Panel
         eyebrow="Step 6"
         title="What setup could not decide for you"
-        description="These were read once when the server started, from an environment it cannot rewrite. Nothing on this page can change them - this is where they are said out loud instead."
         bodyClassName="flex flex-col gap-3 p-4"
       >
         {error ? <Notice tone="error">{error}</Notice> : null}

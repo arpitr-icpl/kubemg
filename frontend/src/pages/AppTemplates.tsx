@@ -94,7 +94,6 @@ export function AppTemplates() {
   return (
     <AppShell
       title="App templates"
-      description="Reusable manifests with parameters."
       actions={
         <Button variant="primary" onClick={() => setEditing('new')}>
           <Plus aria-hidden="true" className="size-4" />
@@ -178,7 +177,7 @@ export function AppTemplates() {
           </Table>
 
           {!loading && templates.length === 0 ? (
-            <EmptyState icon={<LayoutTemplate aria-hidden="true" className="size-5" />} title="No templates yet">
+            <EmptyState title="No templates yet">
               Add one from scratch, or open an object already in a cluster and save its manifest as a
               template - that is the path most templates here come from.
             </EmptyState>
@@ -243,7 +242,6 @@ function TemplateEditorSheet({
   return (
     <Sheet
       width="xl"
-      eyebrow="App templates"
       title={template ? templateDisplayName(template) : 'New template'}
       onClose={onClose}
       footer={

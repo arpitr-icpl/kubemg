@@ -60,7 +60,6 @@ export function PasswordSheet({ onClose, onRevoked }: {
   return (
     <Sheet
       title="Change your password"
-      eyebrow="Your account"
       onClose={onClose}
       onSubmit={submit}
       footer={
