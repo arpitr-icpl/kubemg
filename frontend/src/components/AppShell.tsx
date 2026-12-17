@@ -652,7 +652,7 @@ export function AppShell({
             <IconButton
               label={mode === 'full' ? 'Hide the tree' : 'Show the tree'}
               onClick={togglePanel}
-              className={`${ROUND} hidden lg:inline-grid`}
+              className={`${ROUND} max-lg:hidden`}
             >
               {mode === 'full' ? (
                 <PanelLeftClose aria-hidden="true" className="size-4.5" />
@@ -698,7 +698,7 @@ export function AppShell({
             <IconButton
               label={theme === 'dark' ? 'Switch to the light deck' : 'Switch to the dark deck'}
               onClick={toggle}
-              className={`${ROUND} hidden lg:inline-grid`}
+              className={`${ROUND} max-lg:hidden`}
             >
               {theme === 'dark' ? (
                 <Sun aria-hidden="true" className="size-4.5" />

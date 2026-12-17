@@ -115,7 +115,13 @@ import { podUsageIndex } from '../lib/units'
 import { workloadKeyFor } from '../lib/workloads'
 import type { BulkActionName, SelectedRow } from '../lib/selection'
 import { BULK_ACTION_LABEL, bulkActions } from '../lib/selection'
-import { clusterPageHref, eventsHref, namespaceHref, resourceHref } from '../lib/navigation'
+import {
+  NAMESPACE_PARAM,
+  clusterPageHref,
+  eventsHref,
+  namespaceHref,
+  resourceHref,
+} from '../lib/navigation'
 import { useClusters } from '../state/clusters-context'
 import { useInventory } from '../state/inventory-context'
 
@@ -493,7 +499,7 @@ const NAMESPACE_KEY = 'kubemg_preferred_namespace'
 /** The namespace query parameter — what puts "the Services in `payments`" into
     a link, distinct from the remembered habit in `NAMESPACE_KEY`, which is
     what a bare `/explore` falls back to. */
-const NS_PARAM = 'ns'
+const NS_PARAM = NAMESPACE_PARAM
 
 /** What Explore opens on, and what it falls back to when a selection goes away. */
 const DEFAULT_ITEM = resourceItem('pods')!

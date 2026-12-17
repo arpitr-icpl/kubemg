@@ -106,6 +106,23 @@ describe('the workloads section', () => {
     expect(container.textContent).toMatch(/1 had no usage recorded/)
   })
 
+  it('never calls a cluster well-sized when nothing could be measured', () => {
+    const data = report({
+      summary: {
+        reclaimable_cpu: 0,
+        reclaimable_memory: 0,
+        unused_storage: 0,
+        idle_load_balancers: 0,
+        workloads_checked: 10,
+        workloads_short_history: 10,
+        workloads_unmeasured: 0,
+      },
+    })
+    const { container } = section(data, false)
+    expect(container.textContent).not.toMatch(/Nothing asks for much more/)
+    expect(container.textContent).toMatch(/No workload could be sized yet/)
+  })
+
   it('lists what each workload gives back, with a dash where it gives back nothing', () => {
     section(report({ workloads: [workload], workloads_total: 1 }), false)
     expect(screen.getByRole('button', { name: /web/ })).toBeTruthy()

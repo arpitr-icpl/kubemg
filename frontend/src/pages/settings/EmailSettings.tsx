@@ -277,7 +277,7 @@ export function EmailSettings() {
             >
               <Select
                 id="smtp-security"
-                className="max-w-60"
+                className="w-full max-w-60"
                 value={draft.security}
                 onChange={(event) => {
                   const security = event.target.value as SMTPSecurity

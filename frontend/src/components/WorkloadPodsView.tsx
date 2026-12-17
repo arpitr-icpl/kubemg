@@ -3,10 +3,10 @@ import { RefreshCw } from 'lucide-react'
 import { errorMessage, fetchPodListMetrics, fetchWorkloadPods } from '../api/client'
 import type { Cluster, Pod, PodUsage } from '../api/types'
 import type { InsightBucket, InsightSegment } from '../lib/insights'
-import { matchesPodBucket, podFailureReason, podInsights } from '../lib/insights'
+import { matchesPodBucket, podInsights } from '../lib/insights'
 import { useLiveTick, useRefusalHold } from '../lib/live'
 import type { ResourceKey } from '../lib/resources'
-import { TONE_FILL, TONE_SOFT, podTone } from '../lib/status'
+import { TONE_FILL, TONE_SOFT, podStateWord, podTone } from '../lib/status'
 import type { Tone } from '../lib/status'
 import { formatCPU, formatMemory, podLimit, podUsageIndex, ratio, usageTone } from '../lib/units'
 import type { PodUsageIndex } from '../lib/units'
@@ -224,7 +224,6 @@ export function WorkloadPodsView({
           </thead>
           <tbody>
             {visible.map((pod) => {
-              const failure = podFailureReason(pod)
               return (
                 <Row key={`${pod.namespace}/${pod.name}`}>
                   <Td>
@@ -242,20 +241,12 @@ export function WorkloadPodsView({
                         >
                           {pod.name}
                         </button>
-                        {/* The cluster's own word for what is wrong, under the
-                            name where the eye already is. Without it a red
-                            state is a prompt to go and run `describe`. */}
-                        {failure ? (
-                          <span className="truncate text-[11.5px] text-danger" title={failure}>
-                            {failure}
-                          </span>
-                        ) : null}
                       </span>
                     </span>
                   </Td>
                   <Td className="whitespace-nowrap">
                     <span className="flex items-center gap-1.5">
-                      <Pill tone={podTone(pod)}>{pod.phase}</Pill>
+                      <Pill tone={podTone(pod)}>{podStateWord(pod)}</Pill>
                       <span className="font-data text-[12px] text-muted">
                         {pod.ready}/{pod.total}
                       </span>

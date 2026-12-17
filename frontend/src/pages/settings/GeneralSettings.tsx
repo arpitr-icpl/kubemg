@@ -382,7 +382,7 @@ export function GeneralSettings() {
             >
               <Select
                 id="kubeconfig_issuance"
-                className="max-w-60"
+                className="w-full max-w-60"
                 value={issuance}
                 onChange={(event) => {
                   setIssuance(event.target.value as KubeconfigIssuance)
@@ -468,7 +468,7 @@ export function GeneralSettings() {
             >
               <Select
                 id="mfa_enforcement"
-                className="max-w-60"
+                className="w-full max-w-60"
                 value={mfaPolicy}
                 onChange={(event) => {
                   setMfaPolicy(event.target.value as MFAEnforcement)

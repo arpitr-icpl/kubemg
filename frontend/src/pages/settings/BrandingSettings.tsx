@@ -244,7 +244,7 @@ export function BrandingSettings() {
           >
             <Select
               id="banner_tone"
-              className="max-w-52"
+              className="w-full max-w-52"
               value={draft.banner_tone ?? 'neutral'}
               onChange={(event) => set('banner_tone', event.target.value as BannerTone)}
             >

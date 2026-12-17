@@ -35,7 +35,7 @@ import { ARGO_INSTANCE_LABEL, argoApplicationHref, useClusterConsole } from '../
 import type { ResourceKey } from '../lib/resources'
 import type { SelectedRow } from '../lib/selection'
 import { selectionKey } from '../lib/selection'
-import { podTone, type Tone } from '../lib/status'
+import { podStateWord, podTone, type Tone } from '../lib/status'
 import { NEGATIVE_CONDITIONS, glanceFor } from '../lib/objectGlance'
 import { ConditionTiles, ObjectGlance } from './ObjectGlance'
 import { DebugContainerSheet } from './DebugContainerSheet'
@@ -1053,7 +1053,7 @@ function ObjectSummary({
   // conditions says nothing rather than claiming health it never reported.
   const failingCount = failing(describe.conditions).length
   const state: { tone: Tone; word: string } | null = pod
-    ? { tone: podTone(pod), word: pod.phase || 'Unknown' }
+    ? { tone: podTone(pod), word: podStateWord(pod) }
     : describe.conditions.length > 0
       ? failingCount > 0
         ? { tone: 'bad', word: `${failingCount} failing` }

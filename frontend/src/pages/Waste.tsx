@@ -279,6 +279,13 @@ export function WorkloadsSection({
 }) {
   const sized = report?.workloads_available ?? false
   const currency = report?.cost?.currency
+  // Nothing found and nothing measured are different answers: a workload with
+  // too little history is not one that asks for the right amount.
+  const checked = report?.summary.workloads_checked ?? 0
+  const unsized =
+    checked > 0 &&
+    (report?.summary.workloads_short_history ?? 0) + (report?.summary.workloads_unmeasured ?? 0) >=
+      checked
   return (
     <section className="card min-w-0 overflow-hidden" aria-labelledby="waste-workloads">
       <div className="border-b border-line-soft px-5 pt-4 pb-3.5">
@@ -313,8 +320,8 @@ export function WorkloadsSection({
 
       {report && sized && report.workloads.length === 0 ? (
         <p className="px-5 py-10 text-center text-[13px] text-muted">
-          Nothing asks for much more than it uses. Checked {report.summary.workloads_checked ?? 0}{' '}
-          workloads
+          {unsized ? 'No workload could be sized yet.' : 'Nothing asks for much more than it uses.'}{' '}
+          Checked {report.summary.workloads_checked ?? 0} workloads
           {report.summary.workloads_short_history
             ? `; ${report.summary.workloads_short_history} have less than a day of history and were not sized`
             : ''}

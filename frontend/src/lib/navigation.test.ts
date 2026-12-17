@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 
 import type { Cluster } from '../api/types'
 import {
+  NAMESPACE_PARAM,
   clusterSlotHref,
   currentClusterSlot,
   namespaceHref,
+  namespaceQuery,
   resourceHref,
 } from './navigation'
 
@@ -73,5 +75,14 @@ describe('clusterSlotHref', () => {
     expect(clusterSlotHref(cluster({ id: 9, agent_attached: false }), slot)).toBe(
       '/clusters/9/dashboard',
     )
+  })
+})
+
+describe('namespaceQuery', () => {
+  it('writes the parameter the resource pages read', () => {
+    // The dashboard once linked with `namespace=`, which nothing reads, and
+    // opened whatever namespace came first.
+    const search = resourceHref(2, 'pods', namespaceQuery('team a')).split('?')[1]
+    expect(new URLSearchParams(search).get(NAMESPACE_PARAM)).toBe('team a')
   })
 })

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import type { Cluster } from '../api/types'
-import { clusterStateLabel, clusterTone, linkState, phaseTone } from './status'
+import type { Cluster, Pod, PodContainer } from '../api/types'
+import { clusterStateLabel, clusterTone, linkState, phaseTone, podFailureReason, podStateWord, podTone } from './status'
 import type { Tone } from './status'
 
 describe('phaseTone', () => {
@@ -75,5 +75,50 @@ describe('a cluster’s reachability', () => {
     expect(
       clusterStateLabel({ connection_mode: 'direct', status: 'pending' } as Cluster),
     ).toBe('Never checked')
+  })
+})
+
+const container = (state: string, ready = true) => ({ name: 'app', state, ready }) as PodContainer
+const pod = (over: Partial<Pod> = {}) =>
+  ({ phase: 'Running', ready: 1, total: 1, containers: [container('Running')], ...over }) as Pod
+
+describe('podFailureReason', () => {
+  it('names the failing container state, and only a failing one', () => {
+    expect(podFailureReason(pod({ containers: [container('CrashLoopBackOff')] }))).toBe(
+      'CrashLoopBackOff',
+    )
+    expect(podFailureReason(pod({ containers: [container('ImagePullBackOff')] }))).toBe(
+      'ImagePullBackOff',
+    )
+    expect(podFailureReason(pod())).toBeNull()
+    // Completed is not a failure, however un-Running it reads.
+    expect(podFailureReason(pod({ containers: [container('Completed')] }))).toBeNull()
+  })
+
+  it('finds the failure behind a healthy sidecar', () => {
+    const mixed = pod({ containers: [container('Running'), container('OOMKilled', false)] })
+    expect(podFailureReason(mixed)).toBe('OOMKilled')
+  })
+})
+
+describe('a pod’s state word', () => {
+  it('names the failure before the phase that hides it', () => {
+    const looping = pod({ ready: 0, containers: [container('CrashLoopBackOff', false)] })
+    expect(podStateWord(looping)).toBe('CrashLoopBackOff')
+    expect(podTone(looping)).toBe('bad')
+    const noImage = pod({ phase: 'Pending', ready: 0, containers: [container('ImagePullBackOff', false)] })
+    expect(podStateWord(noImage)).toBe('ImagePullBackOff')
+    expect(podTone(noImage)).toBe('bad')
+  })
+
+  it('does not call a Running pod that is not ready Running', () => {
+    expect(podStateWord(pod({ ready: 0 }))).toBe('Not ready')
+    expect(podTone(pod({ ready: 0 }))).toBe('warn')
+  })
+
+  it('is the phase otherwise', () => {
+    expect(podStateWord(pod())).toBe('Running')
+    expect(podStateWord(pod({ phase: 'Succeeded', ready: 0 }))).toBe('Succeeded')
+    expect(podStateWord(pod({ phase: '' }))).toBe('Unknown')
   })
 })
