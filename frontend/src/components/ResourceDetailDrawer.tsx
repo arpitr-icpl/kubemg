@@ -7,6 +7,7 @@ import {
   ChevronDown,
   CircleCheck,
   ExternalLink,
+  Gauge,
   Layers,
   type LucideIcon,
   Network,
