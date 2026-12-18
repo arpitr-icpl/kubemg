@@ -47,6 +47,8 @@ import { AccessReviewPanel } from '../components/AccessReviewPanel'
 import { AppShell } from '../components/AppShell'
 import { ClusterUnavailable } from '../components/ClusterUnavailable'
 import { BulkActionSheet } from '../components/BulkActionSheet'
+import { WorkloadActionDialog } from '../components/WorkloadActionDialog'
+import type { WorkloadActionTarget } from '../components/WorkloadActionDialog'
 import { CreateResourceSheet } from '../components/CreateResourceSheet'
 import { HelmInstallSheet } from '../components/HelmInstallSheet'
 import { HelmUninstallSheet } from '../components/HelmUninstallSheet'
@@ -111,6 +113,7 @@ import {
 } from '../lib/insights'
 import { canCreateResource } from '../lib/manifests'
 import { recordRecentCluster } from '../lib/recents'
+import { followWrite } from '../lib/live'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { podUsageIndex } from '../lib/units'
 import { workloadKeyFor } from '../lib/workloads'
@@ -654,11 +657,13 @@ export function Explore() {
   // from there it is the same per-object create call Create itself makes.
   const [templating, setTemplating] = useState(false)
 
-  // One drawer for every kind and every action, opened on whichever tab or
-  // panel the row asked for. A pod and a Helm release each carry their row
-  // along, because the list already holds what their panels need without a
-  // second read; a workload carries the write it was asked for, which opens as
-  // a panel inside the drawer rather than as a second surface over it.
+  // A scale or a restart asked for from a row. It is one short question, so it
+  // is asked on its own rather than by opening the object to ask it.
+  const [acting, setActing] = useState<WorkloadActionTarget | null>(null)
+
+  // One drawer for every kind, opened on whichever tab the row asked for. A pod
+  // and a Helm release each carry their row along, because the list already
+  // holds what their panels need without a second read.
   const [detail, setDetail] = useState<DetailTarget | null>(null)
 
   // Listing namespaces is its own read with its own failure — a grant can browse
@@ -850,9 +855,6 @@ export function Explore() {
     (list.error
       ? errorMessage(list.error, `Could not read ${item.label.toLowerCase()} from this cluster.`)
       : null)
-  // Refresh, and what a write comes back to: it skips this cache and the
-  // server's, so it really does ask the cluster.
-  const load = list.refresh
 
   // A drawer belongs to the list it was opened from; switching resources closes
   // it rather than leaving it open over a list it does not come from. The
@@ -872,6 +874,13 @@ export function Explore() {
     setCreating(false)
     setInstalling(false)
     setTemplating(false)
+    // Nor does a question about an object outlive its cluster: Back can change
+    // the cluster under an open dialog, and a workload of the same name may be
+    // running on the next one.
+    setActing(null)
+    setBulk(null)
+    setUninstalling(null)
+    setRevealing(null)
   }, [resource, namespace, clusterId])
 
   // Membership is a set because the checkbox column asks about every row it
@@ -1375,20 +1384,20 @@ export function Explore() {
                   editing,
                 })
               }
-              // A workload row carries its own Kind and its own desired count,
-              // which is everything the action panel needs — no second read to
-              // open it, and no guess about what "currently" is. It opens the
-              // object as well as the write: acting on something without seeing
-              // it is what the old stacked dialog got wrong.
+              // A workload row carries its own Kind, its own desired count and
+              // what else manages it, which is everything the dialog needs — no
+              // second read to open it, and no guess about what "currently" is.
               onAction={(name, workload) => {
                 const kind = workloadKeyFor(workload.kind)
                 if (!kind) return
-                setDetail({
+                setActing({
+                  action: name,
                   kind,
                   label: workload.kind,
                   name: workload.name,
                   namespace: workload.namespace,
-                  action: name,
+                  replicas: workload.desired,
+                  managedBy: workload.managed_by,
                 })
               }}
               onManifest={(name, rowNamespace, tab, editing) =>
@@ -1457,7 +1466,6 @@ export function Explore() {
           cluster={cluster}
           target={detail}
           onClose={() => setDetail(null)}
-          onRefresh={load}
           onOpen={setDetail}
           onCordon={(row) =>
             setBulk({ action: row.unschedulable ? 'uncordon' : 'cordon', rows: [row] })
@@ -1477,7 +1485,14 @@ export function Explore() {
             setBulk(null)
             setSelected([])
           }}
-          onDone={load}
+        />
+      ) : null}
+
+      {acting && cluster ? (
+        <WorkloadActionDialog
+          cluster={cluster}
+          target={acting}
+          onClose={() => setActing(null)}
         />
       ) : null}
 
@@ -1489,7 +1504,6 @@ export function Explore() {
           cluster={cluster}
           release={uninstalling}
           onClose={() => setUninstalling(null)}
-          onDone={load}
         />
       ) : null}
 
@@ -1517,7 +1531,7 @@ export function Explore() {
           namespace={namespaced && !allNamespaces ? namespace : undefined}
           namespaces={namespaces.map((entry) => entry.name)}
           onClose={() => setCreating(false)}
-          onCreated={load}
+          onCreated={followWrite}
         />
       ) : null}
 
@@ -1530,7 +1544,7 @@ export function Explore() {
           namespace={!allNamespaces ? namespace : ''}
           namespaces={namespaces.map((entry) => entry.name)}
           onClose={() => setInstalling(false)}
-          onInstalled={load}
+          onInstalled={followWrite}
         />
       ) : null}
 
@@ -1543,7 +1557,7 @@ export function Explore() {
           namespaces={namespaces.map((entry) => entry.name)}
           categories={categories}
           onClose={() => setTemplating(false)}
-          onCreated={load}
+          onCreated={followWrite}
         />
       ) : null}
     </AppShell>

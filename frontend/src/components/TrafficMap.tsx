@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { errorMessage, fetchDependencyMap, fetchTrafficMap } from '../api/client'
 import type { Cluster, TrafficMap, TrafficNode, TrafficState } from '../api/types'
+import { useAfterWrite } from '../lib/live'
 import type { ResourceKey } from '../lib/resources'
 import { resourceItem, resourceSingular } from '../lib/resources'
 import {
@@ -87,21 +88,22 @@ export function TrafficMapPanel({
   const [error, setError] = useState<string | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
 
-  const load = useCallback(async () => {
-    setLoading(true)
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true)
     try {
       setMap(await reader.fetch(cluster.id, kind, name, namespace))
       setError(null)
     } catch (err) {
-      setError(errorMessage(err, reader.failed))
+      if (!quiet) setError(errorMessage(err, reader.failed))
     } finally {
-      setLoading(false)
+      if (!quiet) setLoading(false)
     }
   }, [cluster.id, kind, name, namespace, reader])
 
   useEffect(() => {
     void load()
   }, [load])
+  useAfterWrite(useCallback(() => load(true), [load]))
 
   /** The drawer target a node opens, or null for a node that is not an object
       this console can address. */

@@ -113,6 +113,8 @@ const CONTAINER_FAILURES = new Set([
 
 /** The failing container state on a pod, or null when nothing names one. */
 export function podFailureReason(pod: Pod): string | null {
+  // What a pod was failing with stops mattering once it has been told to go.
+  if (pod.phase === 'Terminating') return null
   for (const container of pod.containers) {
     if (CONTAINER_FAILURES.has(container.state)) return container.state
   }
@@ -134,7 +136,7 @@ export function podStateWord(pod: Pod): string {
 export function podTone(pod: Pod): Tone {
   if (podFailureReason(pod)) return 'bad'
   if (pod.phase === 'Running' && pod.ready === pod.total) return 'ok'
-  if (pod.phase === 'Succeeded') return 'idle'
+  if (pod.phase === 'Succeeded' || pod.phase === 'Terminating') return 'idle'
   if (pod.phase === 'Failed') return 'bad'
   return 'warn'
 }

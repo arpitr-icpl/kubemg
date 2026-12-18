@@ -85,6 +85,7 @@ export function AuditRecordSheet({
           <Pill tone={statusTone(event)}>{statusLabel(event)}</Pill>
         </span>
       }
+      beside
       width="lg"
       onClose={onClose}
       footer={

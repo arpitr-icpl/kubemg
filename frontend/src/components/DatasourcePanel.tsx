@@ -607,6 +607,7 @@ export function DatasourceSheet({
 
   return (
     <Sheet
+      width="lg"
       eyebrow={`${KIND_LABEL[kind]} source`}
       title={
         <>

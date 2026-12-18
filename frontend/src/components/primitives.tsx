@@ -1671,7 +1671,13 @@ function useOverlay(panel: React.RefObject<HTMLElement | null>, onClose: () => v
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const node = panel.current
     if (node && !node.contains(document.activeElement)) {
-      const first = node.querySelector<HTMLElement>(`[data-autofocus], ${FOCUSABLE}`)
+      // What asks for it, then the first thing to fill in, then whatever there is.
+      const first =
+        node.querySelector<HTMLElement>('[data-autofocus]') ??
+        node.querySelector<HTMLElement>(
+          'form :is(input:not([type=hidden], [type=checkbox], [type=radio]), select, textarea):not([disabled])',
+        ) ??
+        node.querySelector<HTMLElement>(FOCUSABLE)
       ;(first ?? node).focus()
     }
 
@@ -1706,6 +1712,13 @@ function useOverlay(panel: React.RefObject<HTMLElement | null>, onClose: () => v
   }, [panel])
 }
 
+/**
+ * Sheet is every surface somebody works in over a page. Whatever asks, adds,
+ * changes or removes stands in the middle, where the reader is already looking.
+ * `beside` opens it from the right instead, for the surfaces that are *read*: an
+ * object's details, an audit record, a diff — long, and held next to the list
+ * they came from.
+ */
 export function Sheet({
   title,
   eyebrow,
@@ -1717,6 +1730,7 @@ export function Sheet({
   onSubmit,
   width = 'md',
   canvas = false,
+  beside = false,
 }: {
   title: ReactNode
   eyebrow?: ReactNode
@@ -1736,6 +1750,8 @@ export function Sheet({
    * so each card reads as one on the deck instead of an outline on a sheet.
    */
   canvas?: boolean
+  /** Opens from the right: for what is read next to the page, never for a form. */
+  beside?: boolean
 }) {
   const titleId = useId()
   const panel = useRef<HTMLDivElement | null>(null)
@@ -1743,10 +1759,8 @@ export function Sheet({
   /*
    * Escape closes the **topmost** sheet and only that one.
    *
-   * One sheet at a time used to be the whole rule — a workload action and a
-   * release's values are panels inside the detail drawer rather than surfaces
-   * over it. A confirmation broke it: the question asked before a destructive
-   * act opens over the sheet that asked. With every instance listening on the
+   * A question opens over the surface that asked it: a confirmation, or a scale
+   * from the detail drawer. With every instance listening on the
    * window, one Escape reached both — and in the detail drawer, whose own
    * Escape *is* what asks the question, it re-asked it forever instead of
    * answering it.
@@ -1756,6 +1770,7 @@ export function Sheet({
    * last. See `useOverlay`, which also keeps focus inside the topmost one.
    */
   useOverlay(panel, onClose)
+  const centred = !beside
 
   const body = (
     <>
@@ -1776,8 +1791,12 @@ export function Sheet({
     </>
   )
 
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end">
+  // On the page itself, not where it was asked for: inside a drawer, `fixed` is
+  // measured against the drawer, and a question would be centred on that.
+  return createPortal(
+    <div
+      className={`fixed inset-0 z-40 ${centred ? 'grid place-items-center p-4' : 'flex justify-end'}`}
+    >
       <button
         type="button"
         aria-label="Close"
@@ -1792,7 +1811,17 @@ export function Sheet({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`sheet-in relative my-2 mr-2 flex h-[calc(100%-1rem)] w-full flex-col overflow-hidden rounded-card border border-line bg-surface shadow-lift outline-none max-sm:m-0 max-sm:h-full max-sm:rounded-none ${SHEET_WIDTH[width]}`}
+        className={`relative flex w-full flex-col overflow-hidden rounded-card border border-line bg-surface shadow-lift outline-none ${
+          centred
+            ? // An editor keeps one height whichever tab it is on; a form is as tall
+              // as what it asks.
+              `pop-in ${
+                width === 'md' || width === 'lg'
+                  ? 'max-h-[calc(100svh-2rem)]'
+                  : 'h-[min(54rem,calc(100svh-2rem))]'
+              }`
+            : 'sheet-in my-2 mr-2 h-[calc(100%-1rem)] max-sm:m-0 max-sm:h-full max-sm:rounded-none'
+        } ${SHEET_WIDTH[width]}`}
       >
         <header className="flex shrink-0 flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-line-soft px-5 pt-4 pb-3.5 sm:flex-nowrap">
           <div className="min-w-0 flex-1">
@@ -1821,22 +1850,31 @@ export function Sheet({
         </header>
 
         {onSubmit ? (
-          <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+          <form
+            onSubmit={(event) => {
+              // A portal still bubbles to the surface that opened it, which may
+              // be a form of its own.
+              event.stopPropagation()
+              onSubmit(event)
+            }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
             {body}
           </form>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">{body}</div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
 /**
- * Dialog is a question, centred: a title, a few lines, two answers. It is for
- * the confirmation asked before an act, which is two buttons and not an
- * editing surface — every editing surface is still a `Sheet`. It shares the
- * sheet's overlay stack, so Escape and focus behave the same over either.
+ * Dialog is a question: a title, a few lines, two answers. It is for the
+ * confirmation asked before an act, with nothing to type and nothing to report
+ * back — a surface that does either is a `Sheet`, narrow ones included. It shares
+ * the sheet's overlay stack, so Escape and focus behave the same over either.
  */
 export function Dialog({
   title,
@@ -1860,7 +1898,8 @@ export function Dialog({
   const panel = useRef<HTMLDivElement | null>(null)
   useOverlay(panel, onClose)
 
-  return (
+  // On the page itself, as a Sheet is.
+  return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center p-4">
       <button
         type="button"
@@ -1893,7 +1932,8 @@ export function Dialog({
           {footer}
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 

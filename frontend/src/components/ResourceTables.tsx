@@ -59,7 +59,7 @@ import {
   Th,
 } from './primitives'
 import type { DetailTab } from './ResourceDetailDrawer'
-import type { WorkloadActionName } from './WorkloadActionPanel'
+import type { WorkloadActionName } from './WorkloadActionDialog'
 import { namespaceHref } from '../lib/navigation'
 import { workloadCapability, workloadKeyFor } from '../lib/workloads'
 import type { SelectedRow } from '../lib/selection'

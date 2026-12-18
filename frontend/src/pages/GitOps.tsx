@@ -303,6 +303,7 @@ export function RecordSheet({
       title={record.name}
       eyebrow={`${TOOL_LABEL[record.tool]} · ${record.namespace}`}
       onClose={onClose}
+      beside
       width="lg"
     >
       <div className="flex flex-col gap-5">

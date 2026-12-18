@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { errorMessage, fetchObservability, fetchResourceDescribe } from '../api/client'
 import { queryKey, useCachedQuery } from '../lib/query'
-import { useLiveTick, useRefusalHold } from '../lib/live'
+import { followWrite, useLiveTick, useRefusalHold } from '../lib/live'
 import type {
   Alarm,
   Cluster,
@@ -42,6 +42,7 @@ import type { AlarmTarget } from './AlarmComposer'
 import { KubernetesComponentsPanel, VulnerabilityPanel } from './VulnerabilityPanel'
 import { mayAskForVulns, showsVulnerabilities } from '../lib/vulnFindings'
 import { GitopsObjectPanel } from './GitopsObjectPanel'
+import { ObjectSettings } from './ObjectSettings'
 import { ObjectAlertsPanel } from './ObjectAlertsPanel'
 import { hasAlerting, supportsAlarms } from '../lib/alerting'
 import { HelmHistoryPanel } from './HelmHistoryPanel'
@@ -51,8 +52,8 @@ import { ReachabilityTab } from './NetworkPolicyReachability'
 import { TrafficMapPanel } from './TrafficMap'
 import { ConfigDataPanel } from './ConfigDataPanel'
 import { PodLogView, PodOverview } from './PodPanels'
-import { WorkloadActionPanel } from './WorkloadActionPanel'
-import type { WorkloadActionName, WorkloadActionTarget } from './WorkloadActionPanel'
+import { WorkloadActionDialog } from './WorkloadActionDialog'
+import type { WorkloadActionName, WorkloadActionTarget } from './WorkloadActionDialog'
 import {
   hasPodLabels,
   supportsCordon,
@@ -148,12 +149,6 @@ export interface DetailTarget {
   tab?: DetailTab
   /** Opens the YAML or values tab ready to type, for the row's *Edit* action. */
   editing?: boolean
-  /**
-   * A workload write to open on, for the row's Scale and Restart actions. The
-   * object is shown either way — the action is a panel inside this drawer, not
-   * a surface instead of it.
-   */
-  action?: WorkloadActionName
 }
 
 /**
@@ -165,13 +160,10 @@ export interface DetailTarget {
  * operator is actually doing: seeing that something is not ready, asking why,
  * and then changing it. The three questions are one investigation.
  *
- * The same argument then absorbed the last two overlays. A Helm release's
- * values are a tab here rather than a drawer of their own, and a workload's
- * Scale and Restart are a panel inside this one rather than a dialog stacked
- * over it — an overlay on top of the surface showing the object hid the
- * conditions and events that are the reason anyone reached for the action.
- * Nothing in the console opens over anything else any more, which is why
- * `Sheet` no longer needs a rule about which instance answers Escape.
+ * A Helm release's values are a tab here for the same reason rather than a
+ * drawer of their own. A workload's Scale and Restart are not: each is one short
+ * question, so it is asked in a dialog in the middle of the screen, the same one
+ * the list's row menu opens.
  *
  * It opens `wide` rather than `lg` for the same reason: the content here is
  * tables and manifests, where the constraint is the line rather than the form,
@@ -185,14 +177,12 @@ export function ResourceDetailDrawer({
   cluster,
   target,
   onClose,
-  onRefresh,
   onOpen,
   onCordon,
 }: {
   cluster: Cluster
   target: DetailTarget
   onClose: () => void
-  onRefresh?: () => Promise<void> | void
   /**
    * Opens a different object in this same drawer. Only the Pods tab uses it
    * today, to jump from a workload to one of its own pods without closing and
@@ -246,9 +236,8 @@ export function ResourceDetailDrawer({
   const containerOptions =
     container && !containerNames.includes(container) ? [...containerNames, container] : containerNames
 
-  // The two workload writes, offered where the object is being read — as a
-  // panel at the top of this drawer's body rather than a surface over it.
-  const [action, setAction] = useState<WorkloadActionName | null>(target.action ?? null)
+  // The two workload writes, offered where the object is being read.
+  const [action, setAction] = useState<WorkloadActionName | null>(null)
   const capability = workloadCapability(target.kind)
 
   /*
@@ -275,7 +264,6 @@ export function ResourceDetailDrawer({
   const [alarmRevision, setAlarmRevision] = useState(0)
   const openAlarm = (editing: Alarm | null) => {
     setAlarmEditor({ editing })
-    setAction(null)
     if (tab !== 'overview') setTab('overview')
   }
 
@@ -442,8 +430,21 @@ export function ResourceDetailDrawer({
 
   const state = objectState(describe, pod)
 
+  /*
+   * The drawer belongs to the cluster it was opened on. Back, or a link, can
+   * change the cluster under a page that stays mounted, and everything here that
+   * writes would then write to an object of the same name on the next one.
+   */
+  const [openedOn] = useState(cluster.id)
+  const moved = cluster.id !== openedOn
+  useEffect(() => {
+    if (moved) onClose()
+  }, [moved, onClose])
+  if (moved) return null
+
   return (
     <Sheet
+      beside
       width="wide"
       canvas
       eyebrow={
@@ -469,14 +470,13 @@ export function ResourceDetailDrawer({
         <>
           {/* A workload's two writes sit with the object rather than only in the
               list it came from: seeing that something is not ready and rolling
-              it is one investigation. They open a panel in the body above,
-              which is why they read as pressed while one is open. */}
+              it is one investigation. */}
           {capability?.scale ? (
             <Button
               type="button"
               size="sm"
-              variant={action === 'scale' ? 'primary' : 'secondary'}
-              onClick={() => setAction(action === 'scale' ? null : 'scale')}
+              variant="secondary"
+              onClick={() => setAction('scale')}
             >
               <SlidersHorizontal aria-hidden="true" className="size-4" />
               Scale
@@ -485,8 +485,8 @@ export function ResourceDetailDrawer({
           {capability?.restart ? (
             <Button
               type="button"
-              variant={action === 'restart' ? 'primary' : 'secondary'}
-              onClick={() => setAction(action === 'restart' ? null : 'restart')}
+              variant="secondary"
+              onClick={() => setAction('restart')}
             >
               <RotateCcw aria-hidden="true" className="size-4" />
               Restart
@@ -596,25 +596,16 @@ export function ResourceDetailDrawer({
 
       {error ? <Notice tone="error">{error}</Notice> : null}
 
-      {/* The pending write, above whichever tab is open rather than over it:
-          the events and conditions that are the reason for acting stay on
-          screen while the action is confirmed. */}
       {actionTarget ? (
-        <WorkloadActionPanel
+        <WorkloadActionDialog
           cluster={cluster}
           target={actionTarget}
           onClose={() => setAction(null)}
-          onDone={async () => {
-            // Both surfaces are now stale: this drawer's describe, and the list
-            // it was opened from.
-            await load()
-            await onRefresh?.()
-          }}
         />
       ) : null}
 
       {tab === 'history' && release ? (
-        <HelmHistoryPanel cluster={cluster} release={release} onApplied={onRefresh} />
+        <HelmHistoryPanel cluster={cluster} release={release} onApplied={followWrite} />
       ) : null}
 
       {tab === 'history' && !release && target.namespace && supportsRolloutHistory(target.kind) ? (
@@ -629,7 +620,7 @@ export function ResourceDetailDrawer({
             // The object behind this drawer, and the list it was opened from,
             // are both stale the moment a rollback writes a new revision.
             await load()
-            await onRefresh?.()
+            followWrite()
           }}
         />
       ) : null}
@@ -640,7 +631,7 @@ export function ResourceDetailDrawer({
           release={release}
           editing={target.editing}
           onDirtyChange={setDirty}
-          onApplied={onRefresh}
+          onApplied={followWrite}
         />
       ) : null}
 
@@ -707,7 +698,7 @@ export function ResourceDetailDrawer({
           onDirtyChange={setDirty}
           onApplied={async () => {
             await load()
-            await onRefresh?.()
+            followWrite()
           }}
         />
       ) : null}
@@ -990,6 +981,16 @@ function OverviewTab({
             onEdit={alarms.onEdit}
           />
         </>
+      ) : null}
+
+      {/* A kind with no picture of its own above: what it is set to. */}
+      {!pod &&
+      !workloadPods &&
+      !TRAFFIC_KINDS.has(kind) &&
+      kind !== 'configmaps' &&
+      kind !== 'secrets' &&
+      !glanceFor(kind, describe) ? (
+        <ObjectSettings describe={describe} />
       ) : null}
 
       {describe.conditions.length > 0 ? <Conditions conditions={describe.conditions} /> : null}

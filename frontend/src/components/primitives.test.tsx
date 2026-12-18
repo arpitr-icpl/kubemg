@@ -8,7 +8,7 @@ import { useState } from 'react'
 
 import { Server } from 'lucide-react'
 
-import { ArcGauge, Disclosure, Meter, OBJECT_NAME, Pill, Row, Select, StatTile, StatTiles, Switch, Tabs, TickMeter } from './primitives'
+import { ArcGauge, Disclosure, Meter, OBJECT_NAME, Pill, Row, Select, Sheet, StatTile, StatTiles, Switch, Tabs, TickMeter } from './primitives'
 
 /*
  * The DOM half of the suite, kept deliberately small. What is worth rendering a
@@ -378,5 +378,52 @@ describe('Select', () => {
     )
     expect((container.firstElementChild as HTMLElement).className).toMatch(/\bw-24\b/)
     expect(screen.getByLabelText('Size').className).not.toMatch(/\bw-24\b/)
+  })
+})
+
+describe('Sheet', () => {
+  it('stands in the middle, and at the edge only for what is read beside the page', () => {
+    render(<Sheet title="Scale" onClose={() => {}}>3</Sheet>)
+    expect(screen.getByRole('dialog').parentElement?.className).toContain('place-items-center')
+    cleanup()
+
+    render(<Sheet title="Pod" beside width="wide" onClose={() => {}}>3</Sheet>)
+    expect(screen.getByRole('dialog').parentElement?.className).toContain('justify-end')
+  })
+
+  it('opens on the control that asks for it rather than on Close', () => {
+    render(
+      <Sheet title="Delete" onClose={() => {}} footer={<button data-autofocus>Cancel</button>}>
+        x
+      </Sheet>,
+    )
+    expect(document.activeElement?.textContent).toBe('Cancel')
+  })
+
+  it('opens a form on its first field', () => {
+    render(
+      <Sheet title="Change password" onClose={() => {}} onSubmit={() => {}}>
+        <input aria-label="Current password" />
+      </Sheet>,
+    )
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Current password')
+  })
+
+  it('stands on the page itself, and keeps its submit from the form that opened it', () => {
+    const outer = vi.fn()
+    const inner = vi.fn((event: { preventDefault: () => void }) => event.preventDefault())
+    render(
+      <Sheet title="Outer" width="wide" onClose={() => {}} onSubmit={outer}>
+        <Sheet title="Inner" onClose={() => {}} onSubmit={inner}>
+          <button type="submit">Go</button>
+        </Sheet>
+      </Sheet>,
+    )
+    const [first, second] = screen.getAllByRole('dialog')
+    expect(first.contains(second)).toBe(false)
+    expect(second.contains(first)).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }))
+    expect(inner).toHaveBeenCalledTimes(1)
+    expect(outer).not.toHaveBeenCalled()
   })
 })

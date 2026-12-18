@@ -165,6 +165,7 @@ export function WorkloadSheet({
       title={workload.name}
       eyebrow={`${workload.kind} · ${workload.namespace}`}
       onClose={onClose}
+      beside
       width="lg"
     >
       <div className="flex flex-col gap-5">
@@ -386,7 +387,7 @@ export function ReservedSheet({
   onClose: () => void
 }) {
   return (
-    <Sheet title={namespace.namespace} onClose={onClose} width="lg">
+    <Sheet title={namespace.namespace} onClose={onClose} beside width="lg">
       <div className="flex flex-col gap-4">
         <p className="font-data text-body text-muted tabular-nums">
           {formatCPU(namespace.cpu)} · {formatMemory(namespace.memory)}

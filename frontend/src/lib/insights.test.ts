@@ -53,7 +53,7 @@ describe('podBucket', () => {
     expect(podBucket(pod({ phase: 'Pending' }))).toBe('pending')
     expect(podBucket(pod({ phase: 'Failed' }))).toBe('failed')
     expect(podBucket(pod({ phase: 'Succeeded' }))).toBe('succeeded')
-    expect(podBucket(pod({ phase: 'Terminating' }))).toBe('unknown')
+    expect(podBucket(pod({ phase: 'Terminating' }))).toBe('terminating')
     expect(podBucket(pod({ phase: '' }))).toBe('unknown')
   })
 
