@@ -333,7 +333,7 @@ func (a *fakeAgent) serve(respond func(Request) Response) {
 			a.mu.Unlock()
 
 			resp := respond(*msg.Request)
-			if err := writeJSON(a.conn, Message{
+			if err := a.send(Message{
 				Type: MessageResponse, ID: msg.ID, Response: &resp,
 			}); err != nil {
 				return
@@ -349,7 +349,7 @@ func (a *fakeAgent) serve(respond func(Request) Response) {
 			a.mu.Unlock()
 
 			if handler == nil {
-				writeJSON(a.conn, Message{Type: MessageStreamStart, ID: msg.ID,
+				_ = a.send(Message{Type: MessageStreamStart, ID: msg.ID,
 					StreamStart: &StreamStart{Error: "this agent serves no streams"}})
 				continue
 			}

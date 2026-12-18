@@ -174,6 +174,12 @@ than forwarding it. The limit also keeps one message from becoming a tunnel
 frame past the agent's `maxFrame` read limit, which would drop the tunnel for
 every session on the cluster.
 
+kubectl tries `exec` and `attach` over WebSocket, tries again over SPDY on any
+refusal, and prints only that second answer. So `refuseSPDYSession` asks the
+cluster the same call without an upgrade, which can open no session, and answers
+with whatever it was refused for. A caller the cluster would have let in gets a
+501 naming the environment variable.
+
 `port-forward` rides the upgrade path over WebSocket. SPDY is refused with a 501
 that names `KUBECTL_PORT_FORWARD_WEBSOCKETS=true`, so the error tells the
 operator the fix rather than just failing.
