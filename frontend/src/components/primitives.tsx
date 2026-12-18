@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type {
   ButtonHTMLAttributes,
@@ -29,8 +29,9 @@ import {
 } from 'lucide-react'
 import type { Cluster, Environment } from '../api/types'
 import { TONE_FILL, TONE_SOFT, TONE_TEXT, clusterStateLabel, clusterTone } from '../lib/status'
-import { formatInstant, relativeAge } from '../lib/time'
+import { formatInstant, relativeAge, useAgeClock } from '../lib/time'
 import type { Tone } from '../lib/status'
+import { panelLeft } from '../lib/placement'
 import { usageTone } from '../lib/units'
 
 /* ------------------------------------------------------------------ state --- */
@@ -66,7 +67,7 @@ export function Avatar({ name, className }: { name: string; className?: string }
   return (
     <span
       aria-hidden="true"
-      className={`grid size-8 shrink-0 place-items-center rounded-full border border-line-soft bg-raised text-[11.5px] font-semibold text-fg ${className ?? ''}`}
+      className={`grid size-8 shrink-0 place-items-center rounded-full border border-line-soft bg-raised text-meta font-semibold text-fg ${className ?? ''}`}
     >
       {name.slice(0, 2).toUpperCase()}
     </span>
@@ -93,7 +94,7 @@ export function Pill({
   return (
     <span
       title={title}
-      className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-px text-[12px] font-medium whitespace-nowrap ${TONE_CHIP[tone]} ${TONE_EDGE[tone]}`}
+      className={`inline-flex min-w-0 items-center gap-1.5 rounded-full border px-2 py-px text-meta font-medium whitespace-nowrap ${TONE_CHIP[tone]} ${TONE_EDGE[tone]}`}
     >
       {icon ? (
         <span aria-hidden="true" className="flex shrink-0">
@@ -121,6 +122,8 @@ export function Pill({
  * plain text — there is no useful `<time>` element to wrap around nothing.
  */
 export function Age({ iso }: { iso: string | undefined }) {
+  // Its own clock, so the age moves on in a row that does not redraw.
+  useAgeClock()
   if (!iso) return <span className="whitespace-nowrap tabular-nums">never</span>
   return (
     <time dateTime={iso} title={formatInstant(iso)} className="whitespace-nowrap tabular-nums">
@@ -194,7 +197,7 @@ const ENVIRONMENT_DOT: Record<Environment, string> = {
 export function EnvironmentTag({ environment }: { environment: Environment }) {
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-2 py-px text-[11.5px] font-semibold ${ENVIRONMENT_TAG[environment]}`}
+      className={`inline-flex items-center rounded-full border px-2 py-px text-meta font-semibold ${ENVIRONMENT_TAG[environment]}`}
     >
       {ENVIRONMENT_WORD[environment]}
     </span>
@@ -217,8 +220,8 @@ export function Spinner({ className }: { className?: string }) {
 /* ---------------------------------------------------------------- actions --- */
 
 const BUTTON_SIZE = {
-  sm: 'h-8 gap-1.5 px-2.5 text-[13px]',
-  md: 'h-9 gap-2 px-3.5 text-[13.5px]',
+  sm: 'h-8 gap-1.5 px-2.5 text-body',
+  md: 'h-9 gap-2 px-3.5 text-body',
 }
 
 const BUTTON_VARIANT = {
@@ -329,7 +332,16 @@ export function IconButton({
  * an `absolute` menu would be clipped by that implicit vertical scrollbar
  * instead of floating over the page.
  */
-export function RowMenu({ label, children }: { label: string; children: ReactNode }) {
+export function RowMenu({
+  label,
+  className = 'size-8 rounded-control text-muted hover:bg-raised hover:text-fg',
+  children,
+}: {
+  label: string
+  /** The trigger's size and tone, where it does not sit on a row. */
+  className?: string
+  children: ReactNode
+}) {
   const [open, setOpen] = useState(false)
   const [rect, setRect] = useState<{ top: number; right: number } | null>(null)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
@@ -374,7 +386,7 @@ export function RowMenu({ label, children }: { label: string; children: ReactNod
           if (box) setRect({ top: box.bottom + 4, right: window.innerWidth - box.right })
           setOpen((current) => !current)
         }}
-        className="inline-grid size-8 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-raised hover:text-fg"
+        className={`inline-grid shrink-0 place-items-center transition-colors ${className}`}
       >
         <MoreVertical aria-hidden="true" className="size-3.5" />
         <span className="sr-only">{label}</span>
@@ -387,7 +399,7 @@ export function RowMenu({ label, children }: { label: string; children: ReactNod
               aria-label={label}
               onClick={() => setOpen(false)}
               style={{ top: rect.top, right: rect.right }}
-              className="pop-in card fixed z-40 flex w-44 flex-col gap-0.5 p-1 lift"
+              className="pop-in card fixed z-40 flex w-48 flex-col gap-0.5 p-1 lift"
             >
               {children}
             </div>,
@@ -413,7 +425,7 @@ export function RowMenuItem({
       type="button"
       role="menuitem"
       onClick={onClick}
-      className={`flex cursor-pointer items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-[12.5px] transition-colors ${
+      className={`flex cursor-pointer items-center gap-2 rounded-control px-2.5 py-1.5 text-left text-body transition-colors ${
         danger ? 'text-danger hover:bg-danger-soft' : 'text-fg hover:bg-raised'
       }`}
     >
@@ -440,7 +452,7 @@ export function Chip({
       onClick={onClick}
       title={title}
       aria-pressed={active}
-      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control border px-2.5 text-[13px] transition-colors ${
+      className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control border px-2.5 text-body whitespace-nowrap transition-colors ${
         active
           ? 'border-accent-line bg-accent-soft font-medium text-accent'
           : 'border-line bg-surface text-muted hover:bg-raised hover:text-fg'
@@ -484,7 +496,7 @@ export function Segmented<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(option.value)}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-chip px-2.5 text-[13px] transition-colors duration-300 ${
+            className={`inline-flex h-7 items-center gap-1.5 rounded-chip px-2.5 text-body transition-colors duration-300 ${
               active
                 ? 'bg-surface font-medium text-fg shadow-deck'
                 : 'text-muted hover:text-fg'
@@ -493,7 +505,7 @@ export function Segmented<T extends string>({
             {option.icon}
             {option.label}
             {option.count === undefined ? null : (
-              <span className="font-data text-[11.5px] text-faint">{option.count}</span>
+              <span className="font-data text-meta text-faint">{option.count}</span>
             )}
           </button>
         )
@@ -576,7 +588,7 @@ export function Tabs<T extends string>({
             onKeyDown={(event) => {
               if (onKeyDown(index, event.key)) event.preventDefault()
             }}
-            className={`relative inline-flex h-10 shrink-0 items-center gap-1.5 rounded-t-control px-3 text-[13.5px] transition-colors duration-300 focus-visible:outline-offset-[-2px] motion-reduce:transition-none ${
+            className={`relative inline-flex h-10 shrink-0 items-center gap-1.5 rounded-t-control px-3 text-body transition-colors duration-300 focus-visible:outline-offset-[-2px] motion-reduce:transition-none ${
               active ? 'font-semibold text-fg' : 'font-medium text-muted hover:bg-raised hover:text-fg'
             }`}
           >
@@ -587,7 +599,7 @@ export function Tabs<T extends string>({
             {option.count === undefined ? null : ' '}
             {option.count === undefined ? null : (
               <span
-                className={`rounded-chip px-1.5 py-px font-data text-[11.5px] tabular-nums transition-colors duration-300 motion-reduce:transition-none ${
+                className={`rounded-chip px-1.5 py-px font-data text-meta tabular-nums transition-colors duration-300 motion-reduce:transition-none ${
                   active ? 'bg-accent-soft text-accent' : 'bg-raised text-muted'
                 }`}
               >
@@ -609,7 +621,7 @@ export function Tabs<T extends string>({
 
 export function KeyHint({ children }: { children: ReactNode }) {
   return (
-    <kbd className="rounded-chip border border-line bg-raised px-1.5 py-px font-data text-[11px] text-faint">
+    <kbd className="rounded-chip border border-line bg-raised px-1.5 py-px font-data text-meta text-faint">
       {children}
     </kbd>
   )
@@ -618,17 +630,21 @@ export function KeyHint({ children }: { children: ReactNode }) {
 /* ----------------------------------------------------------------- inputs --- */
 
 const CONTROL =
-  'w-full rounded-control border border-line bg-surface px-3 text-[13.5px] text-fg transition-colors placeholder:text-faint hover:border-faint/60 focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:bg-raised disabled:opacity-60'
+  'w-full rounded-control border border-line bg-surface px-3 text-body text-fg transition-colors placeholder:text-faint hover:border-faint/60 focus:border-accent focus:outline-none disabled:cursor-not-allowed disabled:bg-raised disabled:opacity-60'
 
 export function Field({
   label,
   hint,
+  info,
   error,
   htmlFor,
   children,
 }: {
   label: string
   hint?: string
+  /** What the field means, at length: behind an ⓘ beside the label, so the hint
+      under the input can stay a unit, a format or a default. */
+  info?: ReactNode
   /** Replaces the hint while the field is invalid — two messages under one
       input is one too many, and the problem outranks the explanation. */
   error?: string
@@ -637,16 +653,20 @@ export function Field({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={htmlFor} className="label">
-        {label}
-      </label>
+      {/* One height with or without the tip, so two fields side by side line up. */}
+      <span className="flex min-h-5 items-center gap-1">
+        <label htmlFor={htmlFor} className="label">
+          {label}
+        </label>
+        {info ? <InfoTip tip={info} label={`About ${label}`} /> : null}
+      </span>
       {children}
       {error ? (
-        <p role="alert" className="text-[12px] leading-snug text-danger">
+        <p role="alert" className="text-meta text-danger">
           {error}
         </p>
       ) : hint ? (
-        <p className="text-[12px] leading-snug text-muted">{hint}</p>
+        <p className="text-meta text-muted">{hint}</p>
       ) : null}
     </div>
   )
@@ -667,7 +687,7 @@ export function TextArea({
   return (
     <textarea
       {...rest}
-      className={`${CONTROL} resize-y py-2 leading-relaxed ${prose ? 'text-[13.5px]' : 'font-mono text-[12.5px]'} ${className ?? ''}`}
+      className={`${CONTROL} resize-y py-2 ${prose ? 'text-code' : 'font-mono text-code'} ${className ?? ''}`}
     />
   )
 }
@@ -679,12 +699,14 @@ export function Select({
   ...rest
 }: Omit<SelectHTMLAttributes<HTMLSelectElement>, 'size'> & { size?: 'sm' | 'md' }) {
   return (
-    <div className="relative inline-flex min-w-0 w-full items-center">
+    // The width belongs to the box, not the select: the chevron is placed against
+    // the box, so a narrowed select left it floating at the far end of the row.
+    <div className={`relative inline-flex min-w-0 items-center ${className ?? 'w-full'}`}>
       <select
         {...rest}
         className={`${CONTROL} cursor-pointer appearance-none pr-8 ${
-          size === 'sm' ? 'h-8 text-[13px]' : 'h-9'
-        } ${className ?? ''}`}
+          size === 'sm' ? 'h-8 text-body' : 'h-9'
+        }`}
       >
         {children}
       </select>
@@ -724,7 +746,7 @@ export function SearchInput({
         autoComplete="off"
         spellCheck={false}
         onChange={(event) => onChange(event.target.value)}
-        className={`${CONTROL} h-9 pl-8 text-[13px]`}
+        className={`${CONTROL} h-9 pl-8 text-body`}
       />
     </div>
   )
@@ -733,22 +755,25 @@ export function SearchInput({
 /* --------------------------------------------------------------- surfaces --- */
 
 /**
- * Panel is the standard surface: a 16px title (with a quiet pill beside it
- * where the panel is one of a set), an optional 13px description, actions on
- * the right, content below.
+ * Panel is the standard surface: a title, actions on the right, content below.
+ * It has no description, on purpose: a sentence under every title is what the
+ * console was criticised for, and what has to be said goes in the body as a
+ * `Notice`.
  */
 export function Panel({
   title,
   eyebrow,
-  description,
+  info,
   actions,
   children,
   className,
   bodyClassName,
 }: {
   title: string
+  /** A count, or the step of a sequence. Never a second name for the panel. */
   eyebrow?: string
-  description?: string
+  /** Only what changes what somebody types or picks, in a sentence. */
+  info?: ReactNode
   actions?: ReactNode
   children?: ReactNode
   className?: string
@@ -759,19 +784,15 @@ export function Panel({
     <section className={`card overflow-hidden ${className ?? ''}`}>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
         <div className="min-w-0">
-          {/* Where the panel is one of a set — a step, a section — the set is
-              named in a quiet pill beside the title rather than above it. */}
           <div className="flex min-w-0 items-center gap-2">
-            <h2 className="truncate text-[16px] font-bold text-fg">{title}</h2>
+            <h2 className="truncate text-heading text-fg">{title}</h2>
+            {info ? <InfoTip tip={info} label={`About ${title}`} /> : null}
             {eyebrow ? (
-              <span className="shrink-0 rounded-full border border-line px-2 py-px text-[11.5px] font-medium text-muted">
+              <span className="shrink-0 rounded-full border border-line px-2 py-px text-meta font-medium text-muted">
                 {eyebrow}
               </span>
             ) : null}
           </div>
-          {description ? (
-            <p className="mt-0.5 max-w-2xl text-[13px] leading-relaxed text-muted">{description}</p>
-          ) : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
       </header>
@@ -852,18 +873,18 @@ export function StatTile({
         <Icon aria-hidden="true" className="size-4.5" />
       </span>
       <span
-        className={`text-[14px] text-fg ${interactive ? 'transition-colors duration-300 group-hover:text-accent' : ''}`}
+        className={`text-body text-fg ${interactive ? 'transition-colors duration-300 group-hover:text-accent' : ''}`}
       >
         {label}
       </span>
       <span
-        className={`mt-1 min-w-0 leading-tight font-bold break-words ${
-          data ? 'font-data text-[22px] tabular-nums' : 'text-[18px]'
+        className={`mt-1 min-w-0 break-words ${
+          data ? `font-data text-figure ${typeof value === 'string' && /[a-z]/i.test(value) ? '' : 'tabular-nums'}` : 'text-title'
         } ${dim ? 'text-muted' : STAT_VALUE[tone]}`}
       >
         {value}
       </span>
-      {sub ? <span className="mt-1 min-w-0 truncate text-[12.5px] text-muted">{sub}</span> : null}
+      {sub ? <span className="mt-1 min-w-0 truncate text-meta text-muted">{sub}</span> : null}
       {children ? <span className="mt-3 flex min-w-0 flex-col gap-2">{children}</span> : null}
     </>
   )
@@ -907,17 +928,23 @@ export function StatTile({
  *
  * `counts` are the figures the tiles read, not what a filter left: a filter that
  * matches nothing is not an empty install, and its tiles stay.
+ *
+ * `empty`, where the caller knows it, says whether there is anything to count
+ * at all and decides instead of the counts: tiles that read a fixed window are
+ * all zeros on a quiet day of a busy install, and that is worth showing.
  */
 export function StatTiles({
   counts,
+  empty,
   className,
   children,
 }: {
   counts: number[]
+  empty?: boolean
   className: string
   children: ReactNode
 }) {
-  if (counts.every((count) => count === 0)) return null
+  if (empty ?? counts.every((count) => count === 0)) return null
   return <div className={className}>{children}</div>
 }
 
@@ -960,7 +987,7 @@ export function Disclosure({
       open={open}
       onToggle={(event) => onOpenChange(event.currentTarget.open)}
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-[13px] font-medium text-muted transition-colors duration-300 hover:text-fg [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-3.5 text-body font-medium text-muted transition-colors duration-300 hover:text-fg [&::-webkit-details-marker]:hidden">
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 group-open:rotate-180" />
         {summary}
       </summary>
@@ -981,10 +1008,10 @@ export function SectionHeading({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <h2 className="text-[16px] font-bold text-fg">{title}</h2>
+      <h2 className="text-heading text-fg">{title}</h2>
       {children}
       <span aria-hidden="true" className="h-px min-w-6 flex-1 bg-line" />
-      {meta ? <span className="text-[12.5px] text-muted">{meta}</span> : null}
+      {meta ? <span className="text-meta text-muted">{meta}</span> : null}
     </div>
   )
 }
@@ -1016,7 +1043,7 @@ export function Notice({
   return (
     <div
       role={tone === 'error' ? 'alert' : 'status'}
-      className={`flex items-start gap-3 rounded-card border px-3.5 py-3 text-[13px] leading-relaxed ${NOTICE_TONE[tone]}`}
+      className={`flex items-start gap-3 rounded-card border px-3.5 py-3 text-body ${NOTICE_TONE[tone]}`}
     >
       <span
         aria-hidden="true"
@@ -1029,31 +1056,202 @@ export function Notice({
   )
 }
 
-/** EmptyState says what is missing and what to do about it. */
+/**
+ * EmptyState is the one way the console says nothing is here: what is missing,
+ * in grey, and at most one button under it. `children` is for what a reader
+ * needs in order to go on (why something cannot be read, a refusal), never for
+ * what the thing would be if it were there.
+ */
 export function EmptyState({
-  icon,
   title,
   children,
   action,
 }: {
-  icon?: ReactNode
   title: string
   children?: ReactNode
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-col items-center px-6 py-14 text-center">
-      {icon ? (
-        <span className="mb-4 grid size-12 place-items-center rounded-full border border-line-soft bg-surface text-muted shadow-deck">
-          {icon}
-        </span>
-      ) : null}
-      <h3 className="text-[16px] font-bold text-fg">{title}</h3>
-      {children ? (
-        <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-muted">{children}</p>
-      ) : null}
+    <div className="flex flex-col items-center px-6 py-12 text-center">
+      <p className="text-body text-muted">{title}</p>
+      {children ? <p className="mt-1 max-w-md text-meta text-muted">{children}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
+  )
+}
+
+/** What cannot be reached inside a tip: it is not in the tab order. */
+const INTERACTIVE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])'
+
+/** How long a tip waits after the pointer leaves before it closes, so the
+    pointer can cross the gap onto the tip itself. */
+const TIP_CLOSE_DELAY = 120
+
+/** The gap between the ⓘ and its tip, and the least a tip keeps from the edge. */
+const TIP_GAP = 6
+const TIP_EDGE = 8
+
+/**
+ * InfoTip keeps an explanation one hover away instead of on the page. The
+ * sentence shows while the pointer is over what it explains (the children, if
+ * given, and the ⓘ beside them) or over the tip itself, while the ⓘ has
+ * keyboard focus, and after a click on the ⓘ until a second click, a click
+ * elsewhere or Escape. The ⓘ points a screen reader at it.
+ *
+ * The tip is portalled and placed `fixed` from the ⓘ's rect, kept inside the
+ * viewport, and flips above when there is no room below: an InfoTip sits in
+ * cards, panels and sheets that clip with `overflow-hidden`, and a tip drawn
+ * inside them would be cut wherever its ⓘ is not centred in a wide box.
+ *
+ * A tip is read, not used: nothing in it can be reached by keyboard, so in
+ * development a tip that holds a link or a button says so in the console.
+ */
+export function InfoTip({
+  tip,
+  label,
+  children,
+}: {
+  tip: ReactNode
+  /** What the ⓘ is called to a screen reader, e.g. "About No activity yet". */
+  label: string
+  children?: ReactNode
+}) {
+  const id = useId()
+  const [open, setOpen] = useState(false)
+  const pinned = useRef(false)
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const anchorRef = useRef<HTMLSpanElement | null>(null)
+  const buttonRef = useRef<HTMLButtonElement | null>(null)
+  const tipRef = useRef<HTMLSpanElement | null>(null)
+
+  const cancelClose = useCallback(() => {
+    if (closeTimer.current) clearTimeout(closeTimer.current)
+    closeTimer.current = null
+  }, [])
+
+  const dismiss = useCallback(() => {
+    cancelClose()
+    pinned.current = false
+    setOpen(false)
+  }, [cancelClose])
+
+  function show() {
+    cancelClose()
+    setOpen(true)
+  }
+
+  function leave() {
+    if (pinned.current) return
+    cancelClose()
+    closeTimer.current = setTimeout(() => setOpen(false), TIP_CLOSE_DELAY)
+  }
+
+  // Placed from the ⓘ each time it opens, and again as the page scrolls or the
+  // window resizes under it. Written straight to the node: the tip's own size
+  // is only known once it is drawn.
+  useLayoutEffect(() => {
+    if (!open) return
+    function place() {
+      const node = tipRef.current
+      const box = buttonRef.current?.getBoundingClientRect()
+      if (!node || !box) return
+      const width = node.offsetWidth
+      const height = node.offsetHeight
+      const below = box.bottom + TIP_GAP
+      const above = box.top - TIP_GAP - height
+      const top = below + height > window.innerHeight - TIP_EDGE && above >= TIP_EDGE ? above : below
+      node.style.top = `${top}px`
+      node.style.left = `${panelLeft(box.left + box.width / 2 - width / 2, width, window.innerWidth)}px`
+    }
+    place()
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [open])
+
+  // Escape closes it wherever focus is, and so does a press outside it, without
+  // the pointer or focus having to move (WCAG 1.4.13).
+  useEffect(() => {
+    if (!open) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      // The tip is what Escape puts away first. A sheet listens on window, so
+      // stopping here keeps one press from closing the sheet under it too.
+      event.stopPropagation()
+      dismiss()
+    }
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node
+      if (anchorRef.current?.contains(target) || tipRef.current?.contains(target)) return
+      dismiss()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      document.removeEventListener('pointerdown', onPointerDown)
+    }
+  }, [open, dismiss])
+
+  useEffect(() => cancelClose, [cancelClose])
+
+  useEffect(() => {
+    if (import.meta.env.DEV && tipRef.current?.querySelector(INTERACTIVE)) {
+      console.error(
+        `InfoTip "${label}" holds a link or a control, which a tip cannot be tabbed to. Put it on the page.`,
+      )
+    }
+  }, [label, tip])
+
+  return (
+    <span
+      ref={anchorRef}
+      className="relative inline-flex items-center gap-1.5"
+      onPointerEnter={show}
+      onPointerLeave={leave}
+    >
+      {children}
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label={label}
+        aria-describedby={id}
+        onFocus={show}
+        onBlur={() => {
+          if (!pinned.current) setOpen(false)
+        }}
+        onClick={() => {
+          // Safari does not focus a button on click, so a click is its own way
+          // in: it holds the tip open until a second click puts it away.
+          if (pinned.current) {
+            dismiss()
+          } else {
+            pinned.current = true
+            show()
+          }
+        }}
+        className="inline-grid size-5 shrink-0 cursor-help place-items-center rounded-full text-faint transition-colors hover:text-fg focus-visible:text-fg focus-visible:outline-2 focus-visible:outline-accent"
+      >
+        <Info aria-hidden="true" className="size-3.5" />
+      </button>
+      {createPortal(
+        <span
+          ref={tipRef}
+          role="tooltip"
+          id={id}
+          hidden={!open}
+          onPointerEnter={show}
+          onPointerLeave={leave}
+          className="fixed top-0 left-0 z-50 w-max max-w-[min(20rem,calc(100vw-1rem))] rounded-control border border-line bg-raised px-3 py-2 text-left text-meta font-normal text-muted shadow-deck"
+        >
+          {tip}
+        </span>,
+        document.body,
+      )}
+    </span>
   )
 }
 
@@ -1130,7 +1328,7 @@ export function Table({
   )
 
   const table = (
-    <table className={`w-full table-fixed border-collapse text-[13.5px] ${className ?? ''}`}>
+    <table className={`w-full table-fixed border-collapse text-body ${className ?? ''}`}>
       {children}
     </table>
   )
@@ -1222,7 +1420,7 @@ function useColumnResize(columnKey?: string) {
  * the foreground tone, on a raised band — not the quiet `label` a field name
  * wears, which left the heading row looking like one more row of data.
  */
-const HEADING = 'text-[12.5px] font-semibold whitespace-nowrap text-fg'
+const HEADING = 'text-meta font-semibold whitespace-nowrap text-fg'
 
 /**
  * Th is a column heading, and where it sits vertically is not its own decision:
@@ -1473,7 +1671,13 @@ function useOverlay(panel: React.RefObject<HTMLElement | null>, onClose: () => v
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
     const node = panel.current
     if (node && !node.contains(document.activeElement)) {
-      const first = node.querySelector<HTMLElement>(`[data-autofocus], ${FOCUSABLE}`)
+      // What asks for it, then the first thing to fill in, then whatever there is.
+      const first =
+        node.querySelector<HTMLElement>('[data-autofocus]') ??
+        node.querySelector<HTMLElement>(
+          'form :is(input:not([type=hidden], [type=checkbox], [type=radio]), select, textarea):not([disabled])',
+        ) ??
+        node.querySelector<HTMLElement>(FOCUSABLE)
       ;(first ?? node).focus()
     }
 
@@ -1508,18 +1712,32 @@ function useOverlay(panel: React.RefObject<HTMLElement | null>, onClose: () => v
   }, [panel])
 }
 
+/**
+ * Sheet is every surface somebody works in over a page. Whatever asks, adds,
+ * changes or removes stands in the middle, where the reader is already looking.
+ * `beside` opens it from the right instead, for the surfaces that are *read*: an
+ * object's details, an audit record, a diff — long, and held next to the list
+ * they came from.
+ */
 export function Sheet({
   title,
   eyebrow,
+  status,
+  actions,
   onClose,
   children,
   footer,
   onSubmit,
   width = 'md',
   canvas = false,
+  beside = false,
 }: {
   title: ReactNode
-  eyebrow?: string
+  eyebrow?: ReactNode
+  /** The object's state, beside its name. */
+  status?: ReactNode
+  /** What can be done to the object, beside Close. */
+  actions?: ReactNode
   onClose: () => void
   children: ReactNode
   footer?: ReactNode
@@ -1532,6 +1750,8 @@ export function Sheet({
    * so each card reads as one on the deck instead of an outline on a sheet.
    */
   canvas?: boolean
+  /** Opens from the right: for what is read next to the page, never for a form. */
+  beside?: boolean
 }) {
   const titleId = useId()
   const panel = useRef<HTMLDivElement | null>(null)
@@ -1539,10 +1759,8 @@ export function Sheet({
   /*
    * Escape closes the **topmost** sheet and only that one.
    *
-   * One sheet at a time used to be the whole rule — a workload action and a
-   * release's values are panels inside the detail drawer rather than surfaces
-   * over it. A confirmation broke it: the question asked before a destructive
-   * act opens over the sheet that asked. With every instance listening on the
+   * A question opens over the surface that asked it: a confirmation, or a scale
+   * from the detail drawer. With every instance listening on the
    * window, one Escape reached both — and in the detail drawer, whose own
    * Escape *is* what asks the question, it re-asked it forever instead of
    * answering it.
@@ -1552,6 +1770,7 @@ export function Sheet({
    * last. See `useOverlay`, which also keeps focus inside the topmost one.
    */
   useOverlay(panel, onClose)
+  const centred = !beside
 
   const body = (
     <>
@@ -1572,8 +1791,12 @@ export function Sheet({
     </>
   )
 
-  return (
-    <div className="fixed inset-0 z-40 flex justify-end">
+  // On the page itself, not where it was asked for: inside a drawer, `fixed` is
+  // measured against the drawer, and a question would be centred on that.
+  return createPortal(
+    <div
+      className={`fixed inset-0 z-40 ${centred ? 'grid place-items-center p-4' : 'flex justify-end'}`}
+    >
       <button
         type="button"
         aria-label="Close"
@@ -1588,41 +1811,70 @@ export function Sheet({
         aria-modal="true"
         aria-labelledby={titleId}
         tabIndex={-1}
-        className={`sheet-in relative my-2 mr-2 flex h-[calc(100%-1rem)] w-full flex-col overflow-hidden rounded-card border border-line bg-surface shadow-lift outline-none max-sm:m-0 max-sm:h-full max-sm:rounded-none ${SHEET_WIDTH[width]}`}
+        className={`relative flex w-full flex-col overflow-hidden rounded-card border border-line bg-surface shadow-lift outline-none ${
+          centred
+            ? // An editor keeps one height whichever tab it is on; a form is as tall
+              // as what it asks.
+              `pop-in ${
+                width === 'md' || width === 'lg'
+                  ? 'max-h-[calc(100svh-2rem)]'
+                  : 'h-[min(54rem,calc(100svh-2rem))]'
+              }`
+            : 'sheet-in my-2 mr-2 h-[calc(100%-1rem)] max-sm:m-0 max-sm:h-full max-sm:rounded-none'
+        } ${SHEET_WIDTH[width]}`}
       >
-        <header className="flex shrink-0 items-start justify-between gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-          <div className="min-w-0">
-            <h2 id={titleId} className="truncate text-[18px] font-bold text-fg">
-              {title}
-            </h2>
+        <header className="flex shrink-0 flex-wrap items-start justify-between gap-x-3 gap-y-2 border-b border-line-soft px-5 pt-4 pb-3.5 sm:flex-nowrap">
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 id={titleId} className="truncate text-title text-fg">
+                {title}
+              </h2>
+              {status}
+            </div>
             {/* What the sheet is about, said under its title rather than as a
                 micro-label above it. */}
             {eyebrow ? (
-              <p className="mt-0.5 truncate text-[13px] text-muted">{eyebrow}</p>
+              <p className="mt-0.5 truncate text-body text-muted">{eyebrow}</p>
             ) : null}
           </div>
+          {/* On a phone the actions take a line of their own, so they never
+              squeeze the name out of the header. */}
+          {actions ? (
+            <div className="order-last flex w-full items-center gap-2 sm:order-none sm:w-auto sm:shrink-0">
+              {actions}
+            </div>
+          ) : null}
           <IconButton label="Close" onClick={onClose} type="button" className="rounded-full">
             <X aria-hidden="true" className="size-4" />
           </IconButton>
         </header>
 
         {onSubmit ? (
-          <form onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+          <form
+            onSubmit={(event) => {
+              // A portal still bubbles to the surface that opened it, which may
+              // be a form of its own.
+              event.stopPropagation()
+              onSubmit(event)
+            }}
+            className="flex min-h-0 flex-1 flex-col"
+          >
             {body}
           </form>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">{body}</div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
 /**
- * Dialog is a question, centred: a title, a few lines, two answers. It is for
- * the confirmation asked before an act, which is two buttons and not an
- * editing surface — every editing surface is still a `Sheet`. It shares the
- * sheet's overlay stack, so Escape and focus behave the same over either.
+ * Dialog is a question: a title, a few lines, two answers. It is for the
+ * confirmation asked before an act, with nothing to type and nothing to report
+ * back — a surface that does either is a `Sheet`, narrow ones included. It shares
+ * the sheet's overlay stack, so Escape and focus behave the same over either.
  */
 export function Dialog({
   title,
@@ -1646,7 +1898,8 @@ export function Dialog({
   const panel = useRef<HTMLDivElement | null>(null)
   useOverlay(panel, onClose)
 
-  return (
+  // On the page itself, as a Sheet is.
+  return createPortal(
     <div className="fixed inset-0 z-50 grid place-items-center p-4">
       <button
         type="button"
@@ -1665,13 +1918,13 @@ export function Dialog({
         className="pop-in relative flex w-full max-w-[460px] flex-col rounded-card border border-line bg-surface shadow-lift outline-none"
       >
         <div className="px-6 pt-5 pb-4">
-          <h2 id={titleId} className="text-[18px] font-bold text-fg">
+          <h2 id={titleId} className="text-title text-fg">
             {title}
           </h2>
           {subject ? (
-            <p className="mt-0.5 truncate font-data text-[13px] text-muted">{subject}</p>
+            <p className="mt-0.5 truncate font-data text-body text-muted">{subject}</p>
           ) : null}
-          <div id={bodyId} className="mt-3 text-[13.5px] leading-relaxed text-muted">
+          <div id={bodyId} className="mt-3 text-body text-muted">
             {children}
           </div>
         </div>
@@ -1679,7 +1932,8 @@ export function Dialog({
           {footer}
         </footer>
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
@@ -1719,7 +1973,7 @@ export function CodeBlock({
       {label ? <span className="label">{label}</span> : null}
       <div className="flex items-start gap-1 rounded-control border border-line bg-sunken p-1 pl-3">
         <pre
-          className={`min-w-0 flex-1 overflow-x-auto py-1.5 font-mono text-[12.5px] leading-relaxed text-fg ${
+          className={`min-w-0 flex-1 overflow-x-auto py-1.5 font-mono text-code text-fg ${
             wrap ? 'whitespace-pre-wrap' : 'whitespace-pre'
           }`}
         >
@@ -1756,7 +2010,7 @@ export function CodeBlock({
 export function Slab({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <pre
-      className={`overflow-auto rounded-control border border-line bg-sunken px-3 py-2.5 font-mono text-[12px] leading-relaxed text-fg ${className ?? ''}`}
+      className={`overflow-auto rounded-control border border-line bg-sunken px-3 py-2.5 font-mono text-code text-fg ${className ?? ''}`}
     >
       {children}
     </pre>
@@ -1804,9 +2058,9 @@ export function Meter({
   return (
     <div className={`min-w-0 ${className ?? ''}`}>
       <div className="flex items-baseline gap-2">
-        <span className="text-[12.5px] text-muted">{label}</span>
+        <span className="text-meta text-muted">{label}</span>
         {bounded ? (
-          <span className="ml-auto font-data text-[13px] font-semibold text-fg tabular-nums">
+          <span className="ml-auto font-data text-body font-semibold text-fg tabular-nums">
             {formatPercent(percent)}
           </span>
         ) : null}
@@ -1839,7 +2093,7 @@ export function Meter({
           />
         )}
       </div>
-      <p className="mt-1.5 flex items-baseline gap-1.5 text-[12px] text-faint">
+      <p className="mt-1.5 flex items-baseline gap-1.5 text-meta text-faint">
         <span className="font-data text-fg tabular-nums">{value}</span>
         <span className="font-data tabular-nums">{bounded ? `/ ${capacity}` : 'no limit'}</span>
       </p>
@@ -1882,7 +2136,7 @@ export function MiniMeter({
       title={title}
       className={`grid grid-cols-[30px_minmax(0,1fr)_36px] items-center gap-x-2 ${className ?? ''}`}
     >
-      <span className="text-[11.5px] font-medium text-faint">{label}</span>
+      <span className="text-meta font-medium text-faint">{label}</span>
       <span
         role="meter"
         aria-label={label}
@@ -1909,7 +2163,7 @@ export function MiniMeter({
           />
         )}
       </span>
-      <span className="text-right font-data text-[11.5px] font-semibold text-fg tabular-nums">
+      <span className="text-right font-data text-meta font-semibold text-fg tabular-nums">
         {bounded ? formatPercent(percent) : '-'}
       </span>
     </div>
@@ -1954,7 +2208,6 @@ export function ArcGauge({
   value,
   percent,
   capacity,
-  free,
   className,
 }: {
   label: string
@@ -1964,8 +2217,6 @@ export function ArcGauge({
   percent?: number
   /** The denominator, already formatted. Omitted when there is none. */
   capacity?: string
-  /** What is left, already formatted — the figure the next decision is made on. */
-  free?: string
   className?: string
 }) {
   const bounded = percent !== undefined && capacity !== undefined
@@ -2021,24 +2272,19 @@ export function ArcGauge({
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span
-            className={`font-data text-[28px] leading-none font-bold tabular-nums ${
+            className={`font-data text-display tabular-nums ${
               tone === 'ok' || tone === 'idle' ? 'text-fg' : TONE_TEXT[tone]
             }`}
           >
             {bounded ? formatPercent(percent) : '-'}
           </span>
-          <span className="mt-1.5 text-[12.5px] text-muted">{label}</span>
+          <span className="mt-1.5 text-meta text-muted">{label}</span>
         </div>
       </div>
-      <p className="-mt-3 flex items-baseline gap-1.5 text-[12.5px] text-faint">
+      <p className="-mt-3 flex items-baseline gap-1.5 text-meta text-faint">
         <span className="font-data font-semibold text-fg tabular-nums">{value}</span>
         <span className="font-data tabular-nums">{bounded ? `/ ${capacity}` : 'no limit'}</span>
       </p>
-      {free ? (
-        <p className="mt-0.5 text-[12px] text-muted">
-          <span className="font-data tabular-nums">{free}</span> free
-        </p>
-      ) : null}
     </div>
   )
 }
@@ -2077,7 +2323,7 @@ export function TickMeter({
       title={title}
       className={`grid grid-cols-[52px_minmax(0,1fr)_44px] items-center gap-x-3 sm:grid-cols-[52px_minmax(0,1fr)_44px_112px] ${className ?? ''}`}
     >
-      <span className="text-[12px] text-muted">{label}</span>
+      <span className="text-meta text-muted">{label}</span>
       <span
         role="meter"
         aria-label={label}
@@ -2109,11 +2355,11 @@ export function TickMeter({
           />
         )}
       </span>
-      <span className="text-right font-data text-[12.5px] font-semibold text-fg tabular-nums">
+      <span className="text-right font-data text-body font-semibold text-fg tabular-nums">
         {bounded ? formatPercent(percent) : '-'}
       </span>
       {detail ? (
-        <span className="hidden truncate text-right font-data text-[12px] text-faint tabular-nums sm:block">
+        <span className="hidden truncate text-right font-data text-meta text-faint tabular-nums sm:block">
           {detail}
         </span>
       ) : null}
@@ -2179,7 +2425,7 @@ export function DetailList({
         <div key={row.term} className="min-w-0">
           <dt className="label">{row.term}</dt>
           <dd
-            className={`mt-0.5 truncate font-data text-[13px] ${
+            className={`mt-0.5 truncate font-data text-body ${
               row.tone === 'bad' ? 'text-danger' : row.tone === 'warn' ? 'text-warn' : 'text-fg'
             }`}
           >

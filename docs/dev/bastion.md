@@ -62,7 +62,8 @@ unsuppressible floor and in the alarm verb vocabulary.
 it is a breaking change that requires every agent to be upgraded, so it is a
 decision rather than a bump. What can be added without one is negotiated as a
 **capability** instead (`negotiateCapabilities`, `welcome.capabilities`) - see
-the agent page for `response-parts` and the two outbound queues. The tunnel
+the agent page for `response-parts`, `binary-stream-data` and the two outbound
+queues. The tunnel
 files `response_part` frames on the waiting call itself (`pendingCall`), so a
 caller that gives up takes its parts with it (`forget`) - a body part-sent and
 never finished is not held for the life of the tunnel. A body past
@@ -70,7 +71,13 @@ never finished is not held for the life of the tunnel. A body past
 parts across **all** pending calls share one `assemblyBudget` (128 MB: the
 agent's 16 concurrent calls at its 8 MB cap), so an agent holding a leaked
 token cannot part-fill every request in flight; the part that would cross it
-fails its own call, never the tunnel.
+fails its own call, never the tunnel. `maxResponseBody` is 16 MB unless the
+operator sets `KUBEMG_TUNNEL_MAX_RESPONSE_BYTES` (16 to 64 MiB), and the budget
+stays 128 MB whatever it is: a raised ceiling lets one response grow, never the
+memory one tunnel may hold. A ceiling that was set is announced in
+`welcome.max_response_bytes`, and the agent sends no more than the lower of it
+and its own `KUBEMG_MAX_RESPONSE_BYTES`; an agent or server that predates the
+field keeps 8 MB.
 
 **The console's reads cross the tunnel compressed.** `Proxy.Call` sends
 `Accept-Encoding: gzip`, so the agent's HTTP client passes the API server's
@@ -120,6 +127,11 @@ goes unnamed rather than the proxy decoding it for the trail. A refused create
 Streams take the name from the path only. `SlogAuditor` and the forwarder emit it
 as `name`.
 
+A refusal from the proxy is a Kubernetes `Status` (`refusalBody`), because
+client-go prints nothing else: any other JSON reaches the terminal as
+`an error on the server ("unknown")`. The same text is repeated as `error`, which
+is the field the console reads.
+
 ## Revocation
 
 An agent-mode kubeconfig carries a proxy-scoped JWT with a `jti`. Revoking it
@@ -161,6 +173,12 @@ as the client socket's read limit, refusing anything larger with `1009` rather
 than forwarding it. The limit also keeps one message from becoming a tunnel
 frame past the agent's `maxFrame` read limit, which would drop the tunnel for
 every session on the cluster.
+
+kubectl tries `exec` and `attach` over WebSocket, tries again over SPDY on any
+refusal, and prints only that second answer. So `refuseSPDYSession` asks the
+cluster the same call without an upgrade, which can open no session, and answers
+with whatever it was refused for. A caller the cluster would have let in gets a
+501 naming the environment variable.
 
 `port-forward` rides the upgrade path over WebSocket. SPDY is refused with a 501
 that names `KUBECTL_PORT_FORWARD_WEBSOCKETS=true`, so the error tells the

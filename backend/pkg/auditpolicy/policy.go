@@ -60,6 +60,15 @@ var Verbs = []string{
 //     replaced, and a live tunnel being taken over by a newer connection. The
 //     second is how somebody holding a leaked token becomes the agent; a trail
 //     that could be told to forget it would make the takeover silent.
+//   - agent-team-groups: an administrator confirming that a cluster's agent
+//     package now names a team's group, which changes which identities the
+//     cluster is told about. It is an authorization act, so a setting that
+//     hides it would let the set of Kubernetes groups a cluster trusts change
+//     with no trail.
+//   - group-k8s-name: an administrator setting the Kubernetes name a group is
+//     known by on the clusters, which decides which identities a RoleBinding
+//     there can name. Hidden, the set of names RBAC can be bound to could
+//     change with no trail.
 //   - mfa-reset / mfa-remove / mfa-recovery-used: somebody's second factor
 //     being taken away or stood in for. Each one weakens how an account
 //     authenticates, which is exactly what an attacker holding a session wants
@@ -73,14 +82,16 @@ var Verbs = []string{
 // false for it anyway. Listing them is belt and braces: it makes the intent
 // explicit, and it survives somebody later adding one of these to Verbs.
 var alwaysRecorded = map[string]bool{
-	"replay":               true,
-	"recording-get":        true,
-	"recording-delete":     true,
-	"secret-reveal":        true,
-	"agent-connected":      true,
-	"agent-disconnected":   true,
-	"agent-token-rotate":   true,
-	"agent-displaced":      true,
+	"replay":             true,
+	"recording-get":      true,
+	"recording-delete":   true,
+	"secret-reveal":      true,
+	"agent-connected":    true,
+	"agent-disconnected": true,
+	"agent-token-rotate": true,
+	"agent-displaced":    true,
+	"agent-team-groups":  true,
+	"group-k8s-name":     true,
 	"mfa-reset":          true,
 	"mfa-remove":         true,
 	"mfa-recovery-used":  true,

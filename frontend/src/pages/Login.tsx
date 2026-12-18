@@ -67,12 +67,6 @@ export function Login() {
           </>
         )
       }
-      lede={
-        forCLI
-          ? 'kubemg login never sees your password or your second factor. Sign in here as usual, and approve the sign-in on the next page.'
-          : 'Every cluster holds an outbound tunnel to kubemg. Access is issued here, and kubectl traffic is proxied under your own identity.'
-      }
-      footnote="Cluster calls made through kubemg are recorded under your identity."
     >
       {pending ? (
         <SignInSecondStep
@@ -83,23 +77,21 @@ export function Login() {
         />
       ) : (
         <>
-          <h2 className="text-[22px] font-bold tracking-[-0.02em] text-fg">Sign in</h2>
-          <p className="mt-1.5 text-[13px] text-muted">
-            {setupRequired
-              ? 'This bastion has not been set up yet. Sign in as the administrator to configure it.'
-              : forCLI
-                ? 'Then approve the kubemg login waiting in your terminal.'
-                : 'Use the account your administrator issued.'}
-          </p>
+          <h2 className="text-title text-fg">Sign in</h2>
+          {setupRequired || forCLI ? (
+            <p className="mt-1.5 text-body text-muted">
+              {setupRequired
+                ? 'Sign in as the administrator to finish setup.'
+                : 'Then approve the kubemg login waiting in your terminal.'}
+            </p>
+          ) : null}
 
           {/* Said here rather than after the sign-in, because the password
               somebody needs is in a place they may have to go and look. */}
           {setupRequired ? (
             <div className="mt-4">
               <Notice tone="info">
-                With no administrator password configured, one was generated on first boot and
-                printed once to the server’s log - <span className="font-mono">docker compose logs
-                kubemg</span> on a compose install. Setup makes changing it the first step.
+                The first-boot administrator password was printed once to the server log.
               </Notice>
             </div>
           ) : null}

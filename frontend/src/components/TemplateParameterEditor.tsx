@@ -39,9 +39,7 @@ export function TemplateParameterEditor({
         </Button>
       </div>
       {parameters.length === 0 ? (
-        <p className="text-[12.5px] text-muted">
-          No parameters. A template with none renders exactly as stored below.
-        </p>
+        <p className="text-meta text-muted">No parameters.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {parameters.map((parameter, index) => (
@@ -51,7 +49,7 @@ export function TemplateParameterEditor({
             >
               <TextInput
                 aria-label="Parameter name"
-                className="w-40 font-data text-[12.5px]"
+                className="w-40 font-data text-body"
                 value={parameter.name}
                 placeholder="name"
                 onChange={(event) => update(index, { name: event.target.value })}
@@ -82,7 +80,7 @@ export function TemplateParameterEditor({
                 placeholder="default"
                 onChange={(event) => update(index, { default: event.target.value })}
               />
-              <label className="flex items-center gap-1.5 text-[12.5px] text-fg">
+              <label className="flex items-center gap-1.5 text-body text-fg">
                 <input
                   type="checkbox"
                   className="size-4 accent-[var(--color-accent)]"

@@ -24,7 +24,7 @@ afterEach(cleanup)
 
 function withBranding(branding: Branding, children: ReactNode) {
   return (
-    <BrandingContext.Provider value={{ branding, refresh: () => Promise.resolve() }}>
+    <BrandingContext.Provider value={{ branding, loaded: true, refresh: () => Promise.resolve() }}>
       {children}
     </BrandingContext.Provider>
   )

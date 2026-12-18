@@ -39,7 +39,7 @@ describe('SsoSettingsPanel', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Add provider/ }))
 
     fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'okta-oidc' } })
-    expect(screen.getByText(/OIDC - Web Application/)).toBeTruthy()
+    expect(screen.getByText(/OIDC Web Application/)).toBeTruthy()
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Okta' } })
     const issuer = screen.getByLabelText('Issuer URL')
@@ -47,7 +47,7 @@ describe('SsoSettingsPanel', () => {
     fireEvent.change(issuer, { target: { value: 'https://acme.okta.com/oauth2/default' } })
     fireEvent.change(screen.getByLabelText('Client ID'), { target: { value: '0oa1' } })
     // A custom authorization server is not asked for a groups scope.
-    expect(screen.getByText(/Leave empty for profile email:/)).toBeTruthy()
+    expect(screen.getByText(/refuses undeclared groups/)).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Save provider' }))
     await waitFor(() => expect(created).toHaveLength(1))

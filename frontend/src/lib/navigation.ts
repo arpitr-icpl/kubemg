@@ -26,7 +26,7 @@ export function hasTunnel(cluster: Cluster): boolean {
 
 /**
  * A page a cluster carries that is not one of its resource lists. Everything
- * else under `/clusters/:id/` is a resource key, which is why these nine names
+ * else under `/clusters/:id/` is a resource key, which is why these names
  * are reserved: the resource route is a splat, so a kind called `capacity`
  * would otherwise be unreachable.
  *
@@ -39,6 +39,7 @@ export type ClusterPage =
   | 'dashboard'
   | 'events'
   | 'alerts'
+  | 'integrations'
   | 'capacity'
   | 'waste'
   | 'gitops'
@@ -50,6 +51,7 @@ export const CLUSTER_PAGES: readonly ClusterPage[] = [
   'dashboard',
   'events',
   'alerts',
+  'integrations',
   'capacity',
   'waste',
   'gitops',
@@ -101,11 +103,27 @@ export function clusterPageHref(clusterId: number, page: ClusterPage): string {
   return `/clusters/${clusterId}/${page}`
 }
 
+/** What the dashboard opens on arrival: its agent install sheet. */
+export const INSTALL_PARAM = 'install'
+
+/** The install command for one cluster's agent, one click from anywhere. */
+export function agentInstallHref(clusterId: number): string {
+  return `${clusterPageHref(clusterId, 'dashboard')}?${INSTALL_PARAM}=1`
+}
+
 /**
  * A resource list's address, carrying a query string when one applies — the
  * namespace scope travels with the kind, so a click in the tree keeps the
  * namespace the operator is working in.
  */
+/** The query parameter Explore and the tree read the namespace from. */
+export const NAMESPACE_PARAM = 'ns'
+
+/** A namespace as `resourceHref`'s search half, so a link and its reader agree. */
+export function namespaceQuery(namespace: string): string {
+  return `${NAMESPACE_PARAM}=${encodeURIComponent(namespace)}`
+}
+
 export function resourceHref(clusterId: number, key: string, search = ''): string {
   const qs = search.replace(/^\?/, '')
   return `/clusters/${clusterId}/${key}${qs ? `?${qs}` : ''}`

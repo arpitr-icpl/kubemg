@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { BellRing, CheckCircle2, Pencil, Plus, Send, Trash2, XCircle } from 'lucide-react'
+import { CheckCircle2, Pencil, Plus, Send, Trash2, XCircle } from 'lucide-react'
 import {
   createAlarmChannel,
   createAlarmRule,
@@ -69,16 +69,16 @@ const KIND_LABEL: Record<AlarmChannelKind, string> = {
     address to the wrong path is the most common way one of these silently 404s. */
 const KIND_HINT: Record<AlarmChannelKind, string> = {
   alertmanager:
-    'The v2 alerts endpoint, usually https://alertmanager.example.com/api/v2/alerts. Alarms then route through your existing silences and on-call rotation rather than beside them.',
-  slack: 'An incoming webhook URL. The URL is the credential, so it needs no token.',
+    'The v2 alerts endpoint, usually https://alertmanager.example.com/api/v2/alerts.',
+  slack: 'An incoming webhook URL.',
   teams:
-    'A Teams incoming webhook URL. Like Slack’s, the URL is the credential. Alarms arrive as an Adaptive Card - and so do access approval requests, if you use the just-in-time workflow.',
+    'A Teams incoming webhook URL.',
   pagerduty:
     'https://events.pagerduty.com/v2/enqueue, with the integration’s Events API v2 routing key.',
   servicenow:
     'The Table API incident endpoint, usually https://your-instance.service-now.com/api/now/table/incident, with a user that may open one.',
   webhook:
-    'Any endpoint that accepts JSON. It receives the signal itself rather than a vendor envelope, which is what a SIEM’s own parsers want.',
+    'Any endpoint that accepts JSON.',
 }
 
 const SEVERITY_TONE: Record<AlarmSeverity, Tone> = {
@@ -214,7 +214,6 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
     <>
       <Panel
         title="Where alarms are delivered"
-        description="A channel is one destination and holds its own credential. Alertmanager composes with a fleet that already routes alerts; a webhook receives the raw signal, which is what a SIEM wants."
         bodyClassName="flex flex-col"
         actions={
           <Button size="sm" onClick={() => setEditingChannel('new')}>
@@ -232,18 +231,16 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
         {rules && !rules.dispatcher_running ? (
           <div className="px-4 pt-4">
             <Notice tone="warn">
-              No alarm dispatcher is running on this server, so nothing configured here will be
-              delivered. Rules can still be written; they will start firing when a server with the
-              dispatcher enabled picks them up.
+              No alarm dispatcher is running, so nothing here is delivered.
             </Notice>
           </div>
         ) : null}
 
-        {loading ? <p className="px-4 py-6 text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="px-4 py-6 text-body text-muted">Loading…</p> : null}
 
         {!loading && channels.length === 0 ? (
-          <p className="px-4 py-6 text-[13px] text-muted">
-            No channels yet. Add one and a rule can start delivering to it.
+          <p className="px-4 py-6 text-body text-muted">
+            No channels yet.
           </p>
         ) : null}
 
@@ -254,14 +251,14 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
               <li key={channel.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="truncate text-[13.5px] font-medium text-fg">
+                    <span className="truncate text-body font-medium text-fg">
                       {channel.name}
                     </span>
                     <Pill tone="accent">{KIND_LABEL[channel.kind]}</Pill>
                     {channel.enabled ? null : <Pill tone="idle">disabled</Pill>}
                     {channel.has_secret ? <Pill tone="ok">credential stored</Pill> : null}
                   </div>
-                  <p className="mt-1 truncate font-data text-[12px] text-muted">
+                  <p className="mt-1 truncate font-data text-meta text-muted">
                     {channel.url_masked}
                   </p>
 
@@ -270,7 +267,7 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
                       was never sent. */}
                   {channel.last_status ? (
                     <p
-                      className={`mt-1 text-[12px] ${
+                      className={`mt-1 text-meta ${
                         channel.last_status === 'ok' ? 'text-muted' : 'text-danger'
                       }`}
                     >
@@ -283,7 +280,7 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
 
                   {verdict ? (
                     <p
-                      className={`mt-1 flex items-baseline gap-1.5 text-[12px] ${
+                      className={`mt-1 flex items-baseline gap-1.5 text-meta ${
                         verdict.ok ? 'text-ok' : 'text-danger'
                       }`}
                     >
@@ -322,7 +319,6 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
 
       <Panel
         title="What is worth sending"
-        description="Cluster events are read down the agent tunnel - nothing is polled until a cluster-event rule exists. Audit rules cover the half no cluster-side alerting can see: a request kubemg refused never reached the API server, so no cluster has an event for it."
         bodyClassName="flex flex-col"
         actions={
           <Button
@@ -336,10 +332,10 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
         }
       >
         {rules && rules.rules.length === 0 ? (
-          <p className="px-4 py-6 text-[13px] text-muted">
+          <p className="px-4 py-6 text-body text-muted">
             {channels.length === 0
-              ? 'Add a channel first - a rule with nowhere to deliver looks like coverage and is not.'
-              : 'No rules yet. Nothing is polled and nothing is delivered until one exists.'}
+              ? 'Add a channel first.'
+              : 'No rules yet.'}
           </p>
         ) : null}
 
@@ -348,21 +344,21 @@ export function AlarmSettingsPanel({ clusters }: { clusters: Cluster[] }) {
             <li key={rule.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-[13.5px] font-medium text-fg">{rule.name}</span>
+                  <span className="truncate text-body font-medium text-fg">{rule.name}</span>
                   <Pill tone={SEVERITY_TONE[rule.severity]}>{rule.severity}</Pill>
                   {rule.enabled ? null : <Pill tone="idle">disabled</Pill>}
                 </div>
-                <p className="mt-1 text-[12.5px] leading-relaxed text-muted">
+                <p className="mt-1 text-meta text-muted">
                   {describeRule(rule, clusters)} →{' '}
                   <span className="text-fg">
                     {channelsByID.get(rule.channel_id)?.name ?? 'a deleted channel'}
                   </span>
                 </p>
                 {rule.description ? (
-                  <p className="mt-1 text-[12px] text-faint">{rule.description}</p>
+                  <p className="mt-1 text-meta text-faint">{rule.description}</p>
                 ) : null}
                 {rule.fire_count > 0 ? (
-                  <p className="mt-1 font-data text-[11.5px] text-faint">
+                  <p className="mt-1 font-data text-meta text-faint">
                     fired {rule.fire_count}× · last <Age iso={rule.last_fired_at} />
                   </p>
                 ) : null}
@@ -511,7 +507,6 @@ function ChannelSheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Alarms"
       title={channel ? `Edit ${channel.name}` : 'New alarm channel'}
       onClose={onClose}
       footer={
@@ -565,13 +560,13 @@ function ChannelSheet({
           htmlFor="channel_url"
           hint={
             channel
-              ? `Stored for ${channel.url_masked || 'this channel'} and never read back - a webhook's path is its credential. Leave this empty to keep it.`
-              : 'Dialled from kubemg, so it has to be reachable from here. An internal address is the usual case. Stored encrypted; only the host is shown again.'
+              ? `Stored for ${channel.url_masked || 'this channel'}. Empty keeps it.`
+              : 'Must be reachable from the server.'
           }
         >
           <TextInput
             id="channel_url"
-            className="font-data text-[12.5px]"
+            className="font-data text-body"
             value={draft.url ?? ''}
             onChange={(event) => set('url', event.target.value)}
             placeholder={
@@ -585,8 +580,8 @@ function ChannelSheet({
           htmlFor="channel_auth"
           hint={
             draft.kind === 'pagerduty'
-              ? 'PagerDuty has no header for its routing key - it rides in the payload.'
-              : 'A Slack webhook needs none: the URL is the credential.'
+              ? 'The routing key rides in the payload.'
+              : 'A Slack webhook needs none.'
           }
         >
           <Select
@@ -625,17 +620,17 @@ function ChannelSheet({
             htmlFor="channel_secret"
             hint={
               draft.kind === 'slack'
-                ? "From the Slack app's Basic Information page. Verifies that a just-in-time approval clicked in Slack really came from Slack - without it, one-click approve/reject over this channel is refused."
+                ? 'From the Slack app. Needed to approve from Slack.'
                 : channel?.has_secret
-                  ? 'A credential is stored. Leave this empty to keep it - it is never read back out.'
-                  : 'Stored and never returned by the API.'
+                  ? 'Stored. Empty keeps it.'
+                  : 'Never read back.'
             }
           >
             <TextInput
               id="channel_secret"
               type="password"
               autoComplete="new-password"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               value={draft.secret ?? ''}
               onChange={(event) => set('secret', event.target.value)}
               placeholder={channel?.has_secret ? '••••••••' : ''}
@@ -665,7 +660,7 @@ function ChannelSheet({
               checked={clearHeaders}
               onChange={(event) => setClearHeaders(event.target.checked)}
             />
-            <span className="text-[13px] text-fg">Remove the stored headers</span>
+            <span className="text-body text-fg">Remove the stored headers</span>
           </label>
         ) : null}
 
@@ -676,7 +671,7 @@ function ChannelSheet({
             checked={draft.enabled ?? true}
             onChange={(event) => set('enabled', event.target.checked)}
           />
-          <span className="text-[13px] text-fg">Enabled</span>
+          <span className="text-body text-fg">Enabled</span>
         </label>
       </div>
     </Sheet>
@@ -778,7 +773,6 @@ function RuleSheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Alarms"
       title={rule ? `Edit ${rule.name}` : 'New alarm rule'}
       onClose={onClose}
       footer={
@@ -807,7 +801,6 @@ function RuleSheet({
         <Field
           label="Why this rule exists"
           htmlFor="rule_description"
-          hint="The field that stops a rule set from becoming undeletable six months later."
         >
           <TextArea
             id="rule_description"
@@ -835,17 +828,9 @@ function RuleSheet({
           label="Watch"
           htmlFor="rule_trigger"
           hint={
-            trigger === 'cluster_event'
-              ? vocabulary.cluster_events_available
-                ? 'Kubernetes Events read down the agent tunnel, once a minute per cluster a rule covers.'
-                : 'This server has no proxy, so there is no tunnel to read cluster events down. A rule here would never fire.'
-              : trigger === 'gitops_drift'
-                ? vocabulary.cluster_events_available
-                  ? 'The sync state Argo CD and Flux record, read once a minute per cluster a rule covers. Fires when something goes out of sync, never for drift already there.'
-                  : 'This server has no proxy, so there is no tunnel to read GitOps records down. A rule here would never fire.'
-                : trigger === 'vulnerability_kev'
-                  ? 'The vulnerability summary, every ten minutes per cluster with alerts on. Fires when a workload starts running a CVE on CISA’s known-exploited catalogue - a new deployment, or CISA adding one the cluster already runs.'
-                  : 'kubemg’s own audit records - including the refusals no cluster ever sees.'
+            (trigger === 'cluster_event' || trigger === 'gitops_drift') && !vocabulary.cluster_events_available
+              ? 'No proxy, so this never fires.'
+              : undefined
           }
         >
           <Select
@@ -863,7 +848,6 @@ function RuleSheet({
         <Field
           label="Cluster"
           htmlFor="rule_cluster"
-          hint="Leaving this on every cluster covers ones registered later too, which a per-cluster rule could never keep up with."
         >
           <Select
             id="rule_cluster"
@@ -886,7 +870,7 @@ function RuleSheet({
         >
           <TextInput
             id="rule_namespaces"
-            className="font-data text-[12.5px]"
+            className="font-data text-body"
             value={namespaces}
             onChange={(event) => setNamespaces(event.target.value)}
             placeholder="payments,checkout"
@@ -916,15 +900,10 @@ function RuleSheet({
                     active={reasons.includes(reason)}
                     onClick={() => toggleReason(reason)}
                   >
-                    <span className="font-data text-[12.5px]">{reason}</span>
+                    <span className="font-data text-body">{reason}</span>
                   </Chip>
                 ))}
               </div>
-              <p className="text-[12px] leading-snug text-muted">
-                An event’s reason comes from whichever controller wrote it, so these are
-                suggestions rather than the whole set. A rule matching neither a type nor a reason
-                would fire on everything the cluster says, and is refused.
-              </p>
             </div>
           </>
         ) : trigger === 'gitops_drift' ? (
@@ -938,10 +917,6 @@ function RuleSheet({
                   </Chip>
                 ))}
               </div>
-              <p className="text-[12px] leading-snug text-muted">
-                None selected means any tool. Argo CD fires per object going from Synced to
-                OutOfSync; Flux fires when a Kustomization or HelmRelease stops being ready.
-              </p>
             </div>
 
             <Field
@@ -951,23 +926,17 @@ function RuleSheet({
             >
               <TextInput
                 id="rule_gitops_apps"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 value={gitopsApps}
                 onChange={(event) => setGitopsApps(event.target.value)}
                 placeholder="payments,checkout"
               />
             </Field>
 
-            <p className="text-[12px] leading-snug text-muted">
-              The alarm names the last write to the object that went through kubemg. A change made
-              outside kubemg leaves no record here, and the alarm says so.
-            </p>
           </>
         ) : trigger === 'vulnerability_kev' ? (
-          <p className="text-[12px] leading-snug text-muted">
-            Needs vulnerability alerts on the cluster and a CISA KEV list in hand (Vulnerabilities, Exploit
-            intelligence). The first summary that can see the list is where things stand and fires nothing; an
-            accepted finding never fires.
+          <p className="text-meta text-muted">
+            Needs vulnerability alerts on the cluster and a KEV list (Exploit intelligence).
           </p>
         ) : (
           <>
@@ -976,13 +945,10 @@ function RuleSheet({
               <div className="flex flex-wrap gap-2">
                 {AUDIT_VERBS.map((verb) => (
                   <Chip key={verb} active={verbs.includes(verb)} onClick={() => toggleVerb(verb)}>
-                    <span className="font-data text-[12.5px]">{verb}</span>
+                    <span className="font-data text-body">{verb}</span>
                   </Chip>
                 ))}
               </div>
-              <p className="text-[12px] leading-snug text-muted">
-                None selected means any action.
-              </p>
             </div>
 
             <label className="flex items-start gap-2.5">
@@ -993,25 +959,21 @@ function RuleSheet({
                 onChange={(event) => setDeniedOnly(event.target.checked)}
               />
               <span className="min-w-0">
-                <span className="text-[13px] text-fg">Only when kubemg refused it</span>
-                <span className="mt-0.5 block text-[12px] leading-snug text-muted">
-                  A refused request never reached the API server, so no cluster-side alerting can
-                  see it. This is the setting most audit rules want.
-                </span>
+                <span className="text-body text-fg">Only when kubemg refused it</span>
               </span>
             </label>
 
             <Field
               label="Minimum HTTP status"
               htmlFor="rule_min_status"
-              hint="Optional. 500 narrows to errors rather than refusals."
+              hint="Optional. 500 narrows to errors."
             >
               <TextInput
                 id="rule_min_status"
                 type="number"
                 min={100}
                 max={599}
-                className="max-w-32 font-data text-[12.5px]"
+                className="max-w-32 font-data text-body"
                 value={minStatus}
                 onChange={(event) => setMinStatus(event.target.value)}
               />
@@ -1036,14 +998,14 @@ function RuleSheet({
         <Field
           label="Cool-off (seconds)"
           htmlFor="rule_cooloff"
-          hint="How long the same problem is suppressed after it fires. Empty takes 5 minutes. A crash loop re-emits its event every few seconds, and a channel that pages that often gets muted by its recipient."
+          hint="Empty takes 5 minutes."
         >
           <TextInput
             id="rule_cooloff"
             type="number"
             min={0}
             max={86400}
-            className="max-w-32 font-data text-[12.5px]"
+            className="max-w-32 font-data text-body"
             value={cooloff}
             onChange={(event) => setCooloff(event.target.value)}
             placeholder="300"
@@ -1057,14 +1019,9 @@ function RuleSheet({
             checked={enabled}
             onChange={(event) => setEnabled(event.target.checked)}
           />
-          <span className="text-[13px] text-fg">Enabled</span>
+          <span className="text-body text-fg">Enabled</span>
         </label>
 
-        <p className="flex items-baseline gap-1.5 text-[12px] text-muted">
-          <BellRing aria-hidden="true" className="size-3.5 translate-y-0.5 shrink-0" />
-          Use Test on the channel to prove the endpoint accepts kubemg’s payload before relying on
-          this rule.
-        </p>
       </div>
     </Sheet>
   )
@@ -1090,6 +1047,8 @@ const AUDIT_VERBS = [
   'recording-delete',
   'agent-displaced',
   'agent-token-rotate',
+  'agent-team-groups',
+  'group-k8s-name',
   'mfa-reset',
   'mfa-remove',
   'mfa-recovery-used',

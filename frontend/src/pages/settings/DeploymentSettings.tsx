@@ -43,7 +43,7 @@ export function DeploymentSettings() {
   return (
     <SettingsLayout
       title="Deployment"
-      description="Read from the server's environment at boot. Change it there and restart."
+      info="Read from the server's environment at boot. Change it there and restart."
       docs={DOCS.deployment.page}
       actions={
         <Button type="button" variant="ghost" onClick={() => void load()} disabled={loading}>
@@ -52,15 +52,14 @@ export function DeploymentSettings() {
         </Button>
       }
     >
-      <div className="flex min-w-0 max-w-5xl flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {loading ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {posture ? (
           <Panel
-            eyebrow="This install"
             title="Set at boot"
-            bodyClassName="flex flex-col gap-3 p-4"
+            bodyClassName="grid items-start gap-3 p-4 xl:grid-cols-2"
           >
             <DeploymentCheckList checks={posture.checks} />
           </Panel>

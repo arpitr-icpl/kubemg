@@ -50,6 +50,7 @@ import { TONE_TEXT } from '../lib/status'
 import { queryRangeLabel } from '../lib/timerange'
 import { formatCPU, formatMemory, podUsageIndex } from '../lib/units'
 import type { PodUsageIndex } from '../lib/units'
+import { useSource } from '../lib/useSource'
 import { useTimeRange } from '../state/timerange-context'
 import { Button, Segmented } from './primitives'
 
@@ -137,8 +138,9 @@ export function NamespaceSignals({
     { live: true },
   )
 
+  const metrics = useSource(cluster.id, 'metrics')
   const throttling = useCachedQuery(
-    queryKey('metrics-compare', cluster.id, 'cpu_throttling', namespace, range),
+    metrics === 'on' ? queryKey('metrics-compare', cluster.id, 'cpu_throttling', namespace, range) : null,
     () => compareMetrics(cluster.id, 'cpu_throttling', { namespace, topk: 20, range }),
   )
 
@@ -156,8 +158,8 @@ export function NamespaceSignals({
 
   if (!source) {
     return (
-      <p role="status" className="px-5 py-6 text-center text-[12.5px] text-muted">
-        {own.error ? 'Could not read this namespace’s pods.' : 'Reading this namespace’s pods…'}
+      <p role="status" className="px-5 py-6 text-center text-meta text-muted">
+        {own.error ? 'Could not read pods' : 'Loading…'}
       </p>
     )
   }
@@ -167,7 +169,7 @@ export function NamespaceSignals({
     return pod ? () => onOpenPod(pod) : undefined
   }
 
-  const throttleMissing = unconfigured(throttling.error)
+  const throttleMissing = metrics === 'off' || unconfigured(throttling.error)
 
   return (
     // The composition on the left, the four signals as a 2×2 beside it. Four
@@ -181,7 +183,6 @@ export function NamespaceSignals({
           usage={source.usage}
           reason={source.usageReason}
           history={history}
-          range={queryRangeLabel(range)}
         />
       </div>
 
@@ -190,11 +191,6 @@ export function NamespaceSignals({
         title="Restarts"
         signal={restarts}
         lead={restarts.restarts}
-        caption={
-          restarts.count > 0
-            ? `across ${restarts.count} of ${pods.length} pod${pods.length === 1 ? '' : 's'}`
-            : 'No container has restarted'
-        }
         open={open}
         onLead={onRestarting}
         leadActive={restartingActive}
@@ -206,25 +202,21 @@ export function NamespaceSignals({
         title="Image pull"
         signal={images}
         lead={images.count}
-        caption={images.count > 0 ? 'pods waiting on an image' : 'Every image arrived'}
         open={open}
       />
 
       <SignalCell
         icon={<Gauge aria-hidden="true" className="size-3.5" />}
         title="Throttled"
+        hint={`Past ${Math.round(THROTTLE_PRESSURE * 100)}% of CPU periods, ${queryRangeLabel(range)}`}
         signal={throttled}
         lead={throttled?.count ?? null}
         caption={
           throttleMissing
-            ? 'No datasource - throttling is read from history'
+            ? 'No datasource'
             : throttling.error
               ? queryError(throttling.error, 'Could not read throttling.')
-              : !throttled
-                ? 'Reading…'
-                : throttled.count > 0
-                  ? `pods past ${Math.round(THROTTLE_PRESSURE * 100)}% of CPU periods · ${queryRangeLabel(range)}`
-                  : `None past ${Math.round(THROTTLE_PRESSURE * 100)}% of CPU periods · ${queryRangeLabel(range)}`
+              : undefined
         }
         open={open}
       />
@@ -234,13 +226,7 @@ export function NamespaceSignals({
         title="At limit"
         signal={limits}
         lead={limits.limited > 0 || limits.count > 0 ? limits.count : null}
-        caption={
-          limits.limited === 0 && limits.count === 0
-            ? 'No pod here declares a limit'
-            : limits.count > 0
-              ? `of ${limits.limited} pod${limits.limited === 1 ? '' : 's'} with limits${limits.measured ? '' : ' · OOM kills only'}`
-              : `None near a limit${limits.measured ? '' : ' - no live sample, OOM kills only'}`
-        }
+        caption={limits.limited === 0 && limits.count === 0 ? 'No limits set' : undefined}
         open={open}
       />
     </div>
@@ -260,13 +246,11 @@ function Composition({
   usage,
   reason,
   history,
-  range,
 }: {
   pods: Pod[]
   usage: PodUsageIndex | null
   reason?: string
   history?: { open: boolean; onToggle: () => void }
-  range: string
 }) {
   const [axis, setAxis] = useState<ConsumptionAxis>('cpu')
   const [hover, setHover] = useState<string | null>(null)
@@ -278,8 +262,7 @@ function Composition({
     <div className="flex h-full min-w-0 flex-col gap-3 px-5 py-4">
       <div className="flex items-center gap-2">
         <ChartPie aria-hidden="true" className="size-3.5 text-faint" />
-        <p className="truncate text-[13px] font-semibold text-fg">Consumption by workload</p>
-        <span className="shrink-0 text-[11.5px] text-faint">live</span>
+        <p className="truncate text-body font-semibold text-fg">Usage by workload</p>
         <div className="ml-auto">
           <Segmented<ConsumptionAxis>
             ariaLabel="Which reading to divide"
@@ -296,15 +279,15 @@ function Composition({
       {!reading ? (
         <div className="flex flex-1 items-center gap-4">
           <Ring />
-          <p className="min-w-0 text-[12px] text-muted">
-            No live sample for this namespace.
-            {reason ? <span className="mt-1 block text-[11.5px] text-faint">{reason}</span> : null}
+          <p className="min-w-0 text-meta text-muted">
+            No usage
+            {reason ? <span className="mt-1 block text-meta text-faint">{reason}</span> : null}
           </p>
         </div>
       ) : reading.slices.length === 0 ? (
         <div className="flex flex-1 items-center gap-4">
           <Ring />
-          <p className="text-[12px] text-muted">Nothing here is spending {axis === 'cpu' ? 'CPU' : 'memory'}.</p>
+          <p className="text-meta text-muted">No usage</p>
         </div>
       ) : (
         <div className="flex flex-1 flex-wrap items-center gap-x-6 gap-y-3">
@@ -332,7 +315,7 @@ function Composition({
               />
             ))}
             {reading.sampled < reading.pods ? (
-              <li className="pt-1 text-[11px] text-faint">
+              <li className="pt-1 text-meta text-faint">
                 Sampled {reading.sampled} of {reading.pods} pods
               </li>
             ) : null}
@@ -345,12 +328,11 @@ function Composition({
           <Button
             type="button"
             size="sm"
-            variant={history.open ? 'secondary' : 'primary'}
-            onClick={history.onToggle}
+                        onClick={history.onToggle}
             aria-expanded={history.open}
           >
             <LineChart aria-hidden="true" className="size-3.5" />
-            {history.open ? 'Hide usage history' : 'Show usage history'}
+            Usage history
             <ChevronDown
               aria-hidden="true"
               className={`size-3.5 transition-transform duration-300 motion-reduce:transition-none ${
@@ -358,7 +340,6 @@ function Composition({
               }`}
             />
           </Button>
-          <span className="text-[11.5px] text-faint">{range} · CPU and memory per pod</span>
         </div>
       ) : null}
     </div>
@@ -437,10 +418,10 @@ function Donut({
         })}
       </svg>
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        <span className="font-data text-[16px] leading-tight font-bold text-fg tabular-nums">
+        <span className="font-data text-heading text-fg tabular-nums">
           {center}
         </span>
-        <span className="text-[11px] text-faint">{caption}</span>
+        <span className="text-meta text-faint">{caption}</span>
       </div>
     </div>
   )
@@ -487,9 +468,9 @@ function LegendRow({
       }`}
     >
       <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${SLICE_FILL[slice.slot]}`} />
-      <span className="min-w-0 flex-1 truncate font-data text-[12px] text-fg">{slice.label}</span>
-      <span className="shrink-0 font-data text-[12px] text-muted tabular-nums">{value}</span>
-      <span className="w-9 shrink-0 text-right font-data text-[11.5px] text-faint tabular-nums">
+      <span className="min-w-0 flex-1 truncate font-data text-meta text-fg">{slice.label}</span>
+      <span className="shrink-0 font-data text-meta text-muted tabular-nums">{value}</span>
+      <span className="w-9 shrink-0 text-right font-data text-meta text-faint tabular-nums">
         {Math.round(slice.share * 100)}%
       </span>
     </li>
@@ -504,6 +485,7 @@ function LegendRow({
 function SignalCell({
   icon,
   title,
+  hint,
   signal,
   lead,
   caption,
@@ -514,9 +496,12 @@ function SignalCell({
 }: {
   icon: ReactNode
   title: string
+  /** The threshold behind the count, on hover. */
+  hint?: string
   signal: Signal | null
   lead: number | null
-  caption: string
+  /** Why there is no figure. Never a line restating the figure. */
+  caption?: string
   open: (name: string) => (() => void) | undefined
   onLead?: () => void
   leadActive?: boolean
@@ -528,14 +513,14 @@ function SignalCell({
   const tint = lead !== null && lead > 0 && worst ? TONE_TEXT[worst] : 'text-fg'
 
   const figure = (
-    <span className={`font-data text-[22px] leading-none font-bold tabular-nums ${lead === null ? 'text-faint' : tint}`}>
+    <span className={`font-data text-figure tabular-nums ${lead === null ? 'text-faint' : tint}`}>
       {lead === null ? '-' : lead}
     </span>
   )
 
   return (
     <div className="flex min-w-0 flex-col gap-2 bg-surface px-5 py-4">
-      <p className="flex items-center gap-1.5 text-faint">
+      <p title={hint} className="flex items-center gap-1.5 text-faint">
         {icon}
         <span className="label">{title}</span>
       </p>
@@ -556,7 +541,7 @@ function SignalCell({
         ) : (
           figure
         )}
-        <span className="text-[11.5px] leading-snug text-muted">{caption}</span>
+        {caption ? <span className="text-meta text-muted">{caption}</span> : null}
       </div>
 
       {named.length > 0 ? (
@@ -565,10 +550,10 @@ function SignalCell({
             const onClick = open(pod.name)
             const body = (
               <>
-                <span className="min-w-0 flex-1 truncate text-left font-data text-[12px] text-fg">
+                <span className="min-w-0 flex-1 truncate text-left font-data text-meta text-fg">
                   {pod.name}
                 </span>
-                <span className={`shrink-0 font-data text-[11.5px] tabular-nums ${TONE_TEXT[pod.tone]}`}>
+                <span className={`shrink-0 font-data text-meta tabular-nums ${TONE_TEXT[pod.tone]}`}>
                   {pod.detail}
                 </span>
               </>
@@ -597,7 +582,7 @@ function SignalCell({
               </li>
             )
           })}
-          {rest > 0 ? <li className="pt-0.5 text-[11.5px] text-faint">and {rest} more</li> : null}
+          {rest > 0 ? <li className="pt-0.5 text-meta text-faint">+{rest}</li> : null}
         </ul>
       ) : null}
     </div>

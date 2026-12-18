@@ -14,8 +14,6 @@ import { useCachedQuery } from './query'
  */
 export interface ConsoleInfo {
   label: string
-  /** What it answers that KubeMG does not, in one line. */
-  purpose: string
   /** The address an operator should recognise, as a placeholder. */
   placeholder: string
   /** What the optional identifier is *for*, or null where the kind has none. */
@@ -26,8 +24,6 @@ export interface ConsoleInfo {
 export const CONSOLES: Record<ConsoleKind, ConsoleInfo> = {
   grafana: {
     label: 'Grafana',
-    purpose:
-      'The dashboards behind the charts here. kubemg draws a fixed catalogue; the moment a question outgrows it, this is where it is answered.',
     placeholder: 'https://grafana.example.com',
     // Grafana's identifier is per *datasource* rather than per console — one
     // Grafana holds the metrics datasource and the logs one — so it is asked for
@@ -36,11 +32,9 @@ export const CONSOLES: Record<ConsoleKind, ConsoleInfo> = {
   },
   argocd: {
     label: 'Argo CD',
-    purpose:
-      'What deployed half of what Explore lists. A workload that keeps reverting was reverted by something, and this is where that is visible.',
     placeholder: 'https://argocd.example.com',
     refLabel: 'Project',
-    refHint: 'Optional. Only used to label the link - the application view is found by name.',
+    refHint: 'Optional. Labels the link.',
   },
   // KubeMG does not scan images and holds no CVE feed — the security posture
   // view is explicit about that. An image's known vulnerabilities belong to
@@ -49,8 +43,6 @@ export const CONSOLES: Record<ConsoleKind, ConsoleInfo> = {
   // shown on a posture finding links here instead of nowhere.
   registry: {
     label: 'Registry scanner',
-    purpose:
-      'Where this cluster’s images are actually scanned for known vulnerabilities. kubemg reads manifests, not image contents - this is a link to whatever already does that.',
     placeholder: 'https://scanner.example.com',
     refLabel: null,
   },

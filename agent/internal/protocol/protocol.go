@@ -31,6 +31,11 @@ const (
 	// CapabilityResponseParts lets the agent send a response body as a run of
 	// response_part frames ahead of the response that ends it.
 	CapabilityResponseParts = "response-parts"
+	// CapabilityBinaryStreamData sends stream_data as a binary WebSocket
+	// message, the chunk's raw bytes behind a short header, instead of base64
+	// inside a JSON envelope. Every other frame stays JSON. See
+	// EncodeStreamData.
+	CapabilityBinaryStreamData = "binary-stream-data"
 )
 
 // ResponsePartSize is the largest slice of a response body one frame carries
@@ -129,6 +134,11 @@ type Welcome struct {
 	HeartbeatSeconds int    `json:"heartbeat_seconds"`
 	// Capabilities is the subset of the hello's that the bastion accepts.
 	Capabilities []string `json:"capabilities,omitempty"`
+	// MaxResponseBytes is the most one response may be once the bastion has
+	// joined its parts, when its operator set one. The agent sends no more than
+	// the lower of this and its own cap. Zero, which is also what a bastion that
+	// predates it sends, means the 8 MiB every agent has always used.
+	MaxResponseBytes int `json:"max_response_bytes,omitempty"`
 }
 
 // Request is one HTTP call to replay against the in-cluster API server. Path

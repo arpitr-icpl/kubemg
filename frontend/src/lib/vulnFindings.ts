@@ -138,13 +138,6 @@ export function acceptExpiry(days: number, now: Date): string | undefined {
   return new Date(now.getTime() + days * 86_400_000).toISOString()
 }
 
-/** The sidebar's number: workloads that need a look, danger or warn. */
-export function vulnNavCount(counts: VulnClusterCounts | undefined): number | null {
-  if (!counts) return null
-  const total = counts.danger + counts.warn
-  return total > 0 ? total : null
-}
-
 /** Whether the rail marks the cluster — rust only, so the dot means something. */
 export function vulnRailDot(counts: VulnClusterCounts | undefined): boolean {
   return (counts?.danger ?? 0) > 0

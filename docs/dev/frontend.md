@@ -59,6 +59,11 @@ Live reads (`lib/live.ts`) follow five rules:
   reading for a namespace-scoped grant (`cluster.namespaces` non-empty), a
   namespace the grant does not name - the page says so and does not read.
 
+A metrics, logs or alerts read asks `useSource` first. It answers from the
+cluster's registered datasources, so a cluster without one is told so under the
+reading's own title and sent no query: each would be a refused row in the audit
+trail, and a frame that flashes before it says nothing is connected.
+
 State reads as a word, never a spinner. The YAML tab, the logs and terminal tab,
 the fleet capacity fan-out and the wizard's handshake step are deliberately not
 live.
@@ -67,11 +72,52 @@ Streaming reads - logs and the terminal - use `fetch` and `WebSocket` against th
 proxy URL directly, bypassing axios. `PodTerminal` is **lazy-loaded**, because
 xterm is about 290 kB and must not sit in the main bundle.
 
+## Moving between pages
+
+`Deck` is the sidebar, the search bar and the footer. It is mounted once, by
+`RequireAuth`, and stays while the page inside it changes. A page draws
+`AppShell`, which is only its heading row and body. Do not draw a page's own
+chrome around it: what is rebuilt on a click loses its scroll, its folded
+sections and its footer, and the reader sees it happen.
+
+Every page is a file of its own, listed in `pages/registry.ts` and fetched when
+it is first wanted. A new page is added there, not imported in `App.tsx`;
+`registry.test.ts` fails otherwise. Once the open page has settled the rest are
+fetched one at a time, administration only for administrators, so the next click
+rarely waits. When it does, the page on screen stays until the next is ready.
+
+A tab left open across an upgrade asks for a file the new release does not have.
+The server answers 404 rather than the console's HTML, and `PageBoundary` offers
+a reload. It does not reload by itself, because that would close a terminal open
+in the shell dock.
+
+A skeleton keeps its place from the first frame but shows itself after 120 ms.
+Most reads answer sooner, and a skeleton drawn for a tenth of a second is a
+flash.
+
 ## Surfaces
 
 Every editing surface is a `Sheet`. Widths are `md`, `lg`, `xl`, `2xl` and
 `wide` - 520, 680, 900, 1100 pixels and 85vw. A new modal shape is almost always
 a `Sheet` that has not been recognised as one.
+
+**It stands in the middle of the screen.** Whatever asks, adds, changes or
+removes is a centred dialog, from a replica count to a chart install. `beside`
+opens it from the right instead, for the surfaces that are *read* next to the
+list they came from: an object's details, an audit record, a diff. A form never
+takes it.
+
+**No kind opens on an empty Overview.** One this console has no picture for gets
+`ObjectSettings`, which draws the describe's own spec: its values, and its lists
+of objects (`spec_lists`) as tables. A new CRD needs nothing written for it.
+
+**A dialog that did what it was asked closes.** The result is said by
+`useResult` in the corner, and `followWrite` (`lib/live.ts`) re-reads every live
+read on the page at once and again after 3, 10 and 35 seconds, quietly, because
+a deleted pod is still shutting down and a scaled one is not scheduled yet. It
+stays open only to say what was refused. Call `followWrite` after any write to a
+cluster, rather than handing a refresh from one component to the next. A read
+too expensive for the live cadence joins with `useAfterWrite`.
 
 Two exceptions exist and both are deliberate. **Cluster registration is a page,
 not a drawer** (`/clusters/new`), because it is a five-step process where the
@@ -120,13 +166,36 @@ adds `tabular-nums`, which is never set on a name because Inter's widens the
 hyphen), Archivo
 only for the `kubemg` wordmark, and Commit Mono (`font-mono`) only for code:
 YAML, logs, commands, patterns and diff values, where characters have to line up.
+Type has seven roles, declared in `index.css` and used by name:
+
+| Role | Size / line | For |
+|---|---|---|
+| `text-meta` | 12 / 16 | Labels, secondary text, table heads, axes |
+| `text-body` | 14 / 20 | Everything read: rows, prose, controls |
+| `text-heading` | 16 / 24, 600 | A panel's title |
+| `text-title` | 20 / 28, 600 | A page's, sheet's or dialog's title |
+| `text-figure` | 24 / 28, 600 | A reading in a tile |
+| `text-display` | 28 / 32, 600 | A slab's headline, a gauge |
+| `text-code` | 13 / 20 | Commit Mono |
+
+Weights are 400, 500 and 600. `src/typeScale.test.ts` fails on any other size,
+on a bold, and on a line height set beside a role.
+
 There are no font CDN calls, and adding one would be a privacy regression rather
 than a convenience.
 
 The sidebar is one card floating 12px in from the window: the cluster rail and
-the panel side by side. The row you are on, and the row under the pointer, fill
-with the `nav-pill` utility (a lime gradient with an ink label, lit by
-`aria-current`); the rail's current cluster carries the `rail-arc` corner.
+the panel side by side. The row you are on fills with the `nav-pill` utility (a
+lime gradient with an ink label, lit by `aria-current`), and the row under the
+pointer takes a tint of it (`rail-hover`), so only one row reads as current. The
+rail's current cluster carries the `rail-arc` corner.
+
+A page's body has one of two widths, and the address decides which
+(`lib/pageWidth.ts`), never the page. A cluster's resource lists, Workloads and
+everything under it in the sidebar, are **wide**: they are short of room for
+columns. Everything else is **centred** at 1440px: the fleet, Administration and
+its settings, your own pages, and the sidebar's Cluster and Insights groups. No page caps itself narrower than its
+column; a settings form puts its panels two to a row with `SettingsGrid`.
 
 A dashboard opens on a `slab` - the one dark plate on a page, ink into moss on
 both decks, with its own `slab-*` text and state tokens and `Button`'s `slab`
@@ -135,14 +204,37 @@ tone's soft fill only when the reading is asking for something.
 A `StatTile` can also be a link onto what it counts, or a toggle that filters
 the list under it, and can carry a bar or a breakdown below its reading.
 
-A list page (the Administration pages are the pattern) says what it is for in
-`AppShell`'s `description`, under the title, rather than in an info `Notice` at
-the top of its body; opens on a row of `StatTile`s counted from the rows it
-holds; and draws a person as an `Avatar`. A `Notice` is for something the
-reader should act on or know right now, and leads with its tone's glyph.
+The console is **quiet by default**. A title is not explained under itself, a
+hint does not repeat its label, and no page ends in an essay. The first rule
+that matches decides what happens to a sentence:
+
+1. **Visible, at most 20 words**: a refusal or an error with its way out, a
+   consequence that cannot be undone, a secret shown once, a required next step,
+   a security warning, a partial result, and direct mode's "roles are not
+   applied".
+2. **Deleted**: the title already says it, or it explains kubemg's internals.
+3. **An `InfoTip`, at most 25 words**, with no link and no command, where it
+   changes what somebody types or picks.
+4. **The manual**, through `AppShell`'s `docs`, which draws a book beside the
+   title.
+
+`src/copyBudget.test.ts` counts the words in each of those places and fails on
+one over its budget. It also refuses a sentence written directly under a section
+title, and more than four words under a tile's figure. An exception is a row in `copyBudget.allow.ts` with its
+reason, and that list may only shrink. `Panel` and `AppShell` take no
+`description`.
+
+Something empty is an `EmptyState`: a few grey words in the centre ("Not
+connected") and at most one button. A page whose address names a cluster it
+cannot read draws `ClusterUnavailable`. Secondary facts go in tabs on the page.
+
+A list page (the Administration pages are the pattern) opens on a row of
+`StatTile`s counted from the rows it holds, and draws a person as an `Avatar`. A
+`Notice` is for something the reader should act on or know right now, and leads
+with its tone's glyph.
 
 Every overlay is one family. A `Sheet` is the editing surface; a `Dialog` is a
-centred question with two answers, which is what a confirmation is. Both join
+question with two answers and nothing to type or report back. Both join
 the same overlay stack: only the topmost answers Escape and holds Tab, focus
 moves in when it opens and back to the opener when it closes. A destructive
 `Dialog` is an `alertdialog` and opens on Cancel. Navigation that should look
@@ -152,6 +244,10 @@ Charts are drawn by hand in SVG (`MetricsChart`'s `Plot`): each series is a
 line over an area fading from its own slot colour, the latest sample is
 marked, gridlines are dashed, and the legend carries each series' latest
 reading.
+
+A settings page is one column of `Panel`s. A field shows the default as its
+placeholder and an override as its value; `Default N` appears under it only once
+it is overridden, and nothing beside the form restates what is in force.
 
 A list page keeps its filters in the query string through `lib/urlState`
 (`useUrlText`, `useUrlFlag`, `useUrlList`), so a narrowed list survives a

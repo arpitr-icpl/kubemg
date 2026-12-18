@@ -2,13 +2,11 @@ import { type ReactNode, Suspense, lazy, useCallback, useEffect, useState } from
 import {
   Ban,
   BellPlus,
-  Box,
   Bug,
   CalendarClock,
   ChevronDown,
   CircleCheck,
   ExternalLink,
-  FolderTree,
   Layers,
   type LucideIcon,
   Network,
@@ -19,7 +17,7 @@ import {
 } from 'lucide-react'
 import { errorMessage, fetchObservability, fetchResourceDescribe } from '../api/client'
 import { queryKey, useCachedQuery } from '../lib/query'
-import { useLiveTick, useRefusalHold } from '../lib/live'
+import { followWrite, useLiveTick, useRefusalHold } from '../lib/live'
 import type {
   Alarm,
   Cluster,
@@ -35,7 +33,7 @@ import { ARGO_INSTANCE_LABEL, argoApplicationHref, useClusterConsole } from '../
 import type { ResourceKey } from '../lib/resources'
 import type { SelectedRow } from '../lib/selection'
 import { selectionKey } from '../lib/selection'
-import { podTone, type Tone } from '../lib/status'
+import { podStateWord, podTone, type Tone } from '../lib/status'
 import { NEGATIVE_CONDITIONS, glanceFor } from '../lib/objectGlance'
 import { ConditionTiles, ObjectGlance } from './ObjectGlance'
 import { DebugContainerSheet } from './DebugContainerSheet'
@@ -44,6 +42,7 @@ import type { AlarmTarget } from './AlarmComposer'
 import { KubernetesComponentsPanel, VulnerabilityPanel } from './VulnerabilityPanel'
 import { mayAskForVulns, showsVulnerabilities } from '../lib/vulnFindings'
 import { GitopsObjectPanel } from './GitopsObjectPanel'
+import { ObjectSettings } from './ObjectSettings'
 import { ObjectAlertsPanel } from './ObjectAlertsPanel'
 import { hasAlerting, supportsAlarms } from '../lib/alerting'
 import { HelmHistoryPanel } from './HelmHistoryPanel'
@@ -53,8 +52,8 @@ import { ReachabilityTab } from './NetworkPolicyReachability'
 import { TrafficMapPanel } from './TrafficMap'
 import { ConfigDataPanel } from './ConfigDataPanel'
 import { PodLogView, PodOverview } from './PodPanels'
-import { WorkloadActionPanel } from './WorkloadActionPanel'
-import type { WorkloadActionName, WorkloadActionTarget } from './WorkloadActionPanel'
+import { WorkloadActionDialog } from './WorkloadActionDialog'
+import type { WorkloadActionName, WorkloadActionTarget } from './WorkloadActionDialog'
 import {
   hasPodLabels,
   supportsCordon,
@@ -70,6 +69,7 @@ import { YamlPanel } from './YamlPanel'
 import {
   Age,
   Button,
+  IconButton,
   Notice,
   Panel,
   Pill,
@@ -149,12 +149,6 @@ export interface DetailTarget {
   tab?: DetailTab
   /** Opens the YAML or values tab ready to type, for the row's *Edit* action. */
   editing?: boolean
-  /**
-   * A workload write to open on, for the row's Scale and Restart actions. The
-   * object is shown either way — the action is a panel inside this drawer, not
-   * a surface instead of it.
-   */
-  action?: WorkloadActionName
 }
 
 /**
@@ -166,13 +160,10 @@ export interface DetailTarget {
  * operator is actually doing: seeing that something is not ready, asking why,
  * and then changing it. The three questions are one investigation.
  *
- * The same argument then absorbed the last two overlays. A Helm release's
- * values are a tab here rather than a drawer of their own, and a workload's
- * Scale and Restart are a panel inside this one rather than a dialog stacked
- * over it — an overlay on top of the surface showing the object hid the
- * conditions and events that are the reason anyone reached for the action.
- * Nothing in the console opens over anything else any more, which is why
- * `Sheet` no longer needs a rule about which instance answers Escape.
+ * A Helm release's values are a tab here for the same reason rather than a
+ * drawer of their own. A workload's Scale and Restart are not: each is one short
+ * question, so it is asked in a dialog in the middle of the screen, the same one
+ * the list's row menu opens.
  *
  * It opens `wide` rather than `lg` for the same reason: the content here is
  * tables and manifests, where the constraint is the line rather than the form,
@@ -186,14 +177,12 @@ export function ResourceDetailDrawer({
   cluster,
   target,
   onClose,
-  onRefresh,
   onOpen,
   onCordon,
 }: {
   cluster: Cluster
   target: DetailTarget
   onClose: () => void
-  onRefresh?: () => Promise<void> | void
   /**
    * Opens a different object in this same drawer. Only the Pods tab uses it
    * today, to jump from a workload to one of its own pods without closing and
@@ -247,9 +236,8 @@ export function ResourceDetailDrawer({
   const containerOptions =
     container && !containerNames.includes(container) ? [...containerNames, container] : containerNames
 
-  // The two workload writes, offered where the object is being read — as a
-  // panel at the top of this drawer's body rather than a surface over it.
-  const [action, setAction] = useState<WorkloadActionName | null>(target.action ?? null)
+  // The two workload writes, offered where the object is being read.
+  const [action, setAction] = useState<WorkloadActionName | null>(null)
   const capability = workloadCapability(target.kind)
 
   /*
@@ -276,7 +264,6 @@ export function ResourceDetailDrawer({
   const [alarmRevision, setAlarmRevision] = useState(0)
   const openAlarm = (editing: Alarm | null) => {
     setAlarmEditor({ editing })
-    setAction(null)
     if (tab !== 'overview') setTab('overview')
   }
 
@@ -363,7 +350,7 @@ export function ResourceDetailDrawer({
       dirty &&
       !(await confirm({
         title: 'Discard your unsaved changes?',
-        body: 'What you have typed here is not saved anywhere and closing throws it away.',
+        body: 'Closing discards what you typed.',
         confirmLabel: 'Discard',
       }))
     ) {
@@ -441,24 +428,55 @@ export function ResourceDetailDrawer({
       }
     : null
 
+  const state = objectState(describe, pod)
+
+  /*
+   * The drawer belongs to the cluster it was opened on. Back, or a link, can
+   * change the cluster under a page that stays mounted, and everything here that
+   * writes would then write to an object of the same name on the next one.
+   */
+  const [openedOn] = useState(cluster.id)
+  const moved = cluster.id !== openedOn
+  useEffect(() => {
+    if (moved) onClose()
+  }, [moved, onClose])
+  if (moved) return null
+
   return (
     <Sheet
+      beside
       width="wide"
       canvas
-      eyebrow={`${cluster.name}${target.namespace ? ` · ${target.namespace}` : ''} · ${target.label}`}
+      eyebrow={
+        <>
+          {cluster.name}
+          {target.namespace ? ` · ${target.namespace}` : ''} · {target.label}
+          {!pod && describe?.created_at ? (
+            <>
+              {' '}
+              · <Age iso={describe.created_at} />
+            </>
+          ) : null}
+        </>
+      }
       title={<span className="font-data">{target.name}</span>}
       onClose={close}
-      footer={
+      status={state.map(({ tone, word }) => (
+        <Pill key={word} tone={tone}>
+          {word}
+        </Pill>
+      ))}
+      actions={
         <>
           {/* A workload's two writes sit with the object rather than only in the
               list it came from: seeing that something is not ready and rolling
-              it is one investigation. They open a panel in the body above,
-              which is why they read as pressed while one is open. */}
+              it is one investigation. */}
           {capability?.scale ? (
             <Button
               type="button"
-              variant={action === 'scale' ? 'primary' : 'secondary'}
-              onClick={() => setAction(action === 'scale' ? null : 'scale')}
+              size="sm"
+              variant="secondary"
+              onClick={() => setAction('scale')}
             >
               <SlidersHorizontal aria-hidden="true" className="size-4" />
               Scale
@@ -467,8 +485,8 @@ export function ResourceDetailDrawer({
           {capability?.restart ? (
             <Button
               type="button"
-              variant={action === 'restart' ? 'primary' : 'secondary'}
-              onClick={() => setAction(action === 'restart' ? null : 'restart')}
+              variant="secondary"
+              onClick={() => setAction('restart')}
             >
               <RotateCcw aria-hidden="true" className="size-4" />
               Restart
@@ -501,16 +519,12 @@ export function ResourceDetailDrawer({
             </Button>
           ) : null}
 
-          <Button type="button" variant="ghost" onClick={close}>
-            Close
-          </Button>
           {/* A release refreshes from its own panel, which is the only thing
               there is to re-read for one. */}
           {release ? null : (
-            <Button type="button" onClick={() => void load()} disabled={loading}>
+            <IconButton label="Refresh" type="button" onClick={() => void load()} disabled={loading}>
               <RefreshCw aria-hidden="true" className={`size-4 ${loading ? 'animate-spin' : ''}`} />
-              Refresh
-            </Button>
+            </IconButton>
           )}
         </>
       }
@@ -528,22 +542,13 @@ export function ResourceDetailDrawer({
           <Tabs<DetailTab> ariaLabel="Resource view" value={tab} onChange={setTab} options={tabs} />
         ) : null}
 
-        <div className="ml-auto flex min-h-10 min-w-0 flex-wrap items-center justify-end gap-2 py-1.5">
+        <div className="ml-auto flex min-h-10 min-w-0 flex-wrap items-center justify-end gap-2 py-1.5 empty:hidden">
           {alarmTarget ? (
             <Button type="button" size="sm" variant="primary" onClick={() => openAlarm(null)}>
               <BellPlus aria-hidden="true" className="size-4" />
               Create alarm
             </Button>
           ) : null}
-          {/* A failing condition is the headline: it is the object saying, in
-              its own words, that it is not what it was asked to be — so it
-              stays in view whichever tab is open. */}
-          {failing(describe?.conditions).map((condition) => (
-            <Pill key={condition.type} tone="bad">
-              {condition.type}: {condition.status}
-            </Pill>
-          ))}
-
           {/* What deployed this. A workload that keeps reverting was reverted by
               something, and the label Argo writes on everything it owns is the
               one thing needed to open the application that owns it. A path, so
@@ -554,7 +559,7 @@ export function ResourceDetailDrawer({
               href={argoApp}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex items-center gap-1.5 rounded-control border border-line px-2.5 py-1 text-[12.5px] text-muted transition-colors duration-300 hover:border-faint/60 hover:text-fg"
+              className="inline-flex items-center gap-1.5 rounded-control border border-line px-2.5 py-1 text-meta text-muted transition-colors duration-300 hover:border-faint/60 hover:text-fg"
               title="Open the Argo CD application that owns this object"
             >
               <ExternalLink aria-hidden="true" className="size-3.5" />
@@ -591,25 +596,16 @@ export function ResourceDetailDrawer({
 
       {error ? <Notice tone="error">{error}</Notice> : null}
 
-      {/* The pending write, above whichever tab is open rather than over it:
-          the events and conditions that are the reason for acting stay on
-          screen while the action is confirmed. */}
       {actionTarget ? (
-        <WorkloadActionPanel
+        <WorkloadActionDialog
           cluster={cluster}
           target={actionTarget}
           onClose={() => setAction(null)}
-          onDone={async () => {
-            // Both surfaces are now stale: this drawer's describe, and the list
-            // it was opened from.
-            await load()
-            await onRefresh?.()
-          }}
         />
       ) : null}
 
       {tab === 'history' && release ? (
-        <HelmHistoryPanel cluster={cluster} release={release} onApplied={onRefresh} />
+        <HelmHistoryPanel cluster={cluster} release={release} onApplied={followWrite} />
       ) : null}
 
       {tab === 'history' && !release && target.namespace && supportsRolloutHistory(target.kind) ? (
@@ -624,7 +620,7 @@ export function ResourceDetailDrawer({
             // The object behind this drawer, and the list it was opened from,
             // are both stale the moment a rollback writes a new revision.
             await load()
-            await onRefresh?.()
+            followWrite()
           }}
         />
       ) : null}
@@ -635,7 +631,7 @@ export function ResourceDetailDrawer({
           release={release}
           editing={target.editing}
           onDirtyChange={setDirty}
-          onApplied={onRefresh}
+          onApplied={followWrite}
         />
       ) : null}
 
@@ -702,7 +698,7 @@ export function ResourceDetailDrawer({
           onDirtyChange={setDirty}
           onApplied={async () => {
             await load()
-            await onRefresh?.()
+            followWrite()
           }}
         />
       ) : null}
@@ -726,7 +722,7 @@ export function ResourceDetailDrawer({
                 size="sm"
                 className="ml-auto"
                 onClick={() => setDebugging(true)}
-                title="Add a throwaway container sharing this pod's process namespace, for an image with no shell of its own"
+                title="Add a throwaway debug container"
               >
                 <Bug aria-hidden="true" className="size-3.5" />
                 Debug
@@ -745,7 +741,7 @@ export function ResourceDetailDrawer({
             />
           ) : null}
           {shell === 'terminal' ? (
-            <Suspense fallback={<p className="text-[13px] text-muted">Loading the terminal…</p>}>
+            <Suspense fallback={<p className="text-body text-muted">Loading the terminal…</p>}>
               {/* Keyed on the container so switching to (or away from) a debug
                   one is a fresh terminal instance, not a socket reopened on top
                   of state — including the shell picker's own default, which a
@@ -856,7 +852,7 @@ function OverviewTab({
     onEdit: (alarm: Alarm) => void
   }
 }) {
-  if (loading && !describe) return <p className="text-[13px] text-muted">Reading the object…</p>
+  if (loading && !describe) return <p className="text-body text-muted">Reading the object…</p>
   if (!describe) return null
 
   /*
@@ -904,11 +900,7 @@ function OverviewTab({
       {/* A ConfigMap or a Secret is opened for what it holds, not for its
           metadata — so that leads, one key at a time. */}
       {namespace && (kind === 'configmaps' || kind === 'secrets') ? (
-        <Panel
-          title="Data"
-          eyebrow={kind === 'secrets' ? 'Keys' : 'Values'}
-          bodyClassName="px-5 py-4"
-        >
+        <Panel title="Data" bodyClassName="px-5 py-4">
           <ConfigDataPanel cluster={cluster} kind={kind} name={name} namespace={namespace} />
         </Panel>
       ) : null}
@@ -944,7 +936,6 @@ function OverviewTab({
       {!pod && workloadPods && namespace ? (
         <Panel
           title="Pods"
-          eyebrow="Owned now"
           bodyClassName="px-5 py-4"
         >
           <WorkloadPodsView
@@ -964,7 +955,6 @@ function OverviewTab({
       {namespace && DEPENDENCY_KINDS.has(kind) ? (
         <Panel
           title="Dependencies"
-          eyebrow="To start"
           bodyClassName="px-5 py-4"
         >
           <TrafficMapPanel
@@ -993,6 +983,16 @@ function OverviewTab({
         </>
       ) : null}
 
+      {/* A kind with no picture of its own above: what it is set to. */}
+      {!pod &&
+      !workloadPods &&
+      !TRAFFIC_KINDS.has(kind) &&
+      kind !== 'configmaps' &&
+      kind !== 'secrets' &&
+      !glanceFor(kind, describe) ? (
+        <ObjectSettings describe={describe} />
+      ) : null}
+
       {describe.conditions.length > 0 ? <Conditions conditions={describe.conditions} /> : null}
 
       <Metadata labels={describe.labels} annotations={describe.annotations} />
@@ -1014,12 +1014,28 @@ const FACT_GLYPH = { default: 'text-muted', warn: 'text-warn', bad: 'text-danger
 const FACT_VALUE = { default: 'text-fg', warn: 'text-warn', bad: 'text-danger' }
 
 /**
- * The object's identity, as one card: what it is in the header, and the facts
- * an operator reads before anything else as a row of glyphed readings under it.
+ * The state beside the object's name: a pod's phase, or — for every other kind
+ * that reports conditions — each failing one by name, in the object's own
+ * words. A kind with no conditions says nothing rather than claiming health it
+ * never reported.
+ */
+function objectState(
+  describe: ResourceDescribeResult | null | undefined,
+  pod?: Pod,
+): Array<{ tone: Tone; word: string }> {
+  if (pod) return [{ tone: podTone(pod), word: podStateWord(pod) }]
+  if (!describe || describe.conditions.length === 0) return []
+  const bad = failing(describe.conditions)
+  if (bad.length === 0) return [{ tone: 'ok', word: 'Healthy' }]
+  return bad.map((condition) => ({ tone: 'bad', word: `${condition.type}: ${condition.status}` }))
+}
+
+/**
+ * The facts an operator reads before anything else, as a row of glyphed
+ * readings. The name, kind, namespace and state are the drawer's own header.
  *
  * A pod's facts — node, IP, ready, restarts — come from the list row it was
- * opened from rather than from the describe, which is why they are here at all
- * for a pod and absent for every other kind. Everything else is read off the
+ * opened from rather than from the describe. Everything else is read off the
  * describe already on screen: no second call to fill a card.
  */
 function ObjectSummary({
@@ -1034,34 +1050,15 @@ function ObjectSummary({
   // What can be drawn rather than listed — replicas, a Job's outcomes, a
   // Service's or an Ingress's shape. A kind it does not know draws nothing.
   const glance = pod ? null : glanceFor(kind, describe)
-  const facts: SummaryFact[] = [
-    {
-      icon: FolderTree,
-      term: 'Namespace',
-      value: describe.namespace || pod?.namespace || 'Cluster-scoped',
-      phrase: !(describe.namespace || pod?.namespace),
-    },
-    {
-      icon: CalendarClock,
-      term: 'Age',
-      value: describe.created_at ? <Age iso={describe.created_at} /> : '-',
-    },
-  ]
-
-  // The header's state word: a pod's phase, or — for every other kind that
-  // reports conditions — whether any of them is failing. A kind with no
-  // conditions says nothing rather than claiming health it never reported.
-  const failingCount = failing(describe.conditions).length
-  const state: { tone: Tone; word: string } | null = pod
-    ? { tone: podTone(pod), word: pod.phase || 'Unknown' }
-    : describe.conditions.length > 0
-      ? failingCount > 0
-        ? { tone: 'bad', word: `${failingCount} failing` }
-        : { tone: 'ok', word: 'Healthy' }
-      : null
+  const facts: SummaryFact[] = []
 
   if (pod) {
     facts.push(
+      {
+        icon: CalendarClock,
+        term: 'Age',
+        value: describe.created_at ? <Age iso={describe.created_at} /> : '-',
+      },
       { icon: Server, term: 'Node', value: pod.node || 'Unscheduled', phrase: !pod.node },
       { icon: Network, term: 'Pod IP', value: pod.pod_ip || '-' },
       {
@@ -1087,24 +1084,12 @@ function ObjectSummary({
     }
   }
 
+  if (facts.length === 0 && !glance) return null
+
   return (
     <section className="card overflow-hidden">
-      <header className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 py-3.5">
-        <span
-          aria-hidden="true"
-          className="grid size-10 shrink-0 place-items-center rounded-full border border-line-soft bg-raised text-accent shadow-deck"
-        >
-          <Box className="size-4.5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="truncate text-[16px] font-bold text-fg">{describe.kind || 'Object'}</h3>
-          {describe.api_version ? (
-            <p className="truncate font-data text-[12.5px] text-muted">{describe.api_version}</p>
-          ) : null}
-        </div>
-        {state ? <Pill tone={state.tone}>{state.word}</Pill> : null}
-      </header>
-      <dl className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-4 p-5">
+      {facts.length > 0 ? (
+      <dl className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-4 p-5">
         {facts.map((fact) => {
           const tone = fact.tone ?? 'default'
           const Icon = fact.icon
@@ -1119,7 +1104,7 @@ function ObjectSummary({
               <div className="min-w-0">
                 <dt className="label">{fact.term}</dt>
                 <dd
-                  className={`truncate text-[14px] font-semibold ${fact.phrase ? '' : 'font-data'} ${FACT_VALUE[tone]}`}
+                  className={`truncate text-body font-semibold ${fact.phrase ? '' : 'font-data'} ${FACT_VALUE[tone]}`}
                 >
                   {fact.value}
                 </dd>
@@ -1128,8 +1113,9 @@ function ObjectSummary({
           )
         })}
       </dl>
+      ) : null}
       {glance ? (
-        <div className="border-t border-line-soft px-5 py-4">
+        <div className={`px-5 py-4 ${facts.length > 0 ? 'border-t border-line-soft' : ''}`}>
           <ObjectGlance glance={glance} />
         </div>
       ) : null}
@@ -1180,7 +1166,7 @@ function Metadata({
             {labelEntries.map(([key, value]) => (
               <li
                 key={key}
-                className="flex max-w-full min-w-0 items-center overflow-hidden rounded-chip border border-line font-data text-[12px]"
+                className="flex max-w-full min-w-0 items-center overflow-hidden rounded-chip border border-line font-data text-meta"
                 title={`${key}: ${value}`}
               >
                 <span className="shrink-0 border-r border-line bg-raised px-2 py-1 text-muted">
@@ -1218,10 +1204,10 @@ function Metadata({
                 key={key}
                 className="grid gap-x-4 gap-y-0.5 px-3 py-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
               >
-                <dt className="truncate font-data text-[12px] text-muted" title={key}>
+                <dt className="truncate font-data text-meta text-muted" title={key}>
                   {key}
                 </dt>
-                <dd className="truncate font-data text-[12px] text-fg" title={value}>
+                <dd className="truncate font-data text-meta text-fg" title={value}>
                   {value || '-'}
                 </dd>
               </div>
@@ -1245,7 +1231,7 @@ function DescribeTab({
   describe: ResourceDescribeResult | null
   loading: boolean
 }) {
-  if (loading && !describe) return <p className="text-[13px] text-muted">Reading the object…</p>
+  if (loading && !describe) return <p className="text-body text-muted">Reading the object…</p>
   if (!describe) return null
 
   return (
@@ -1285,9 +1271,7 @@ function Events({ describe }: { describe: ResourceDescribeResult }) {
   if (describe.events.length === 0) {
     return (
       <Panel title="Events" eyebrow="0" bodyClassName="px-5 py-4">
-        <p className="text-[13px] text-muted" title="Kubernetes keeps events for about an hour, so a quiet object and an old one look the same here.">
-          Nothing recorded in the last hour or so.
-        </p>
+        <p className="text-body text-muted">No recent events.</p>
       </Panel>
     )
   }
@@ -1328,13 +1312,13 @@ function Events({ describe }: { describe: ResourceDescribeResult }) {
               <div className="min-w-0">
                 <p className="flex flex-wrap items-baseline gap-x-2">
                   <span
-                    className={`font-data text-[12.5px] font-semibold ${tone === 'warn' ? 'text-warn' : 'text-fg'}`}
+                    className={`font-data text-body font-semibold ${tone === 'warn' ? 'text-warn' : 'text-fg'}`}
                   >
                     {event.reason || event.type || 'Event'}
                   </span>
                   {event.count > 1 ? (
                     <span
-                      className="rounded-chip bg-raised px-1.5 font-data text-[11px] text-muted tabular-nums"
+                      className="rounded-chip bg-raised px-1.5 font-data text-meta text-muted tabular-nums"
                       title={`Seen ${event.count} times`}
                     >
                       ×{event.count}
@@ -1342,12 +1326,12 @@ function Events({ describe }: { describe: ResourceDescribeResult }) {
                   ) : null}
                 </p>
                 {event.message ? (
-                  <p className="mt-0.5 text-[12.5px] leading-relaxed break-words text-muted">
+                  <p className="mt-0.5 text-meta break-words text-muted">
                     {event.message}
                   </p>
                 ) : null}
               </div>
-              <span className="text-[11.5px] text-faint">
+              <span className="text-meta text-faint">
                 {event.last_seen ? <Age iso={event.last_seen} /> : '-'}
               </span>
             </li>
@@ -1383,11 +1367,6 @@ function Fields({
     <Panel
       title={title}
       eyebrow={String(fields.length)}
-      description={
-        truncated
-          ? 'Only the first fields are summarised here - the YAML tab has the whole object.'
-          : undefined
-      }
     >
       <dl className="grid sm:grid-cols-2">
         {fields.map((field) => (
@@ -1395,15 +1374,20 @@ function Fields({
             key={field.path}
             className="flex min-w-0 items-baseline gap-3 border-b border-line-soft px-5 py-2 last:border-b-0 sm:odd:border-r sm:[&:nth-last-child(2):nth-child(odd)]:border-b-0"
           >
-            <dt className="max-w-[55%] shrink-0 truncate font-data text-[12px] text-muted" title={field.path}>
+            <dt className="max-w-[55%] shrink-0 truncate font-data text-meta text-muted" title={field.path}>
               {field.path}
             </dt>
-            <dd className="min-w-0 flex-1 truncate font-data text-[12.5px] text-fg" title={field.value}>
+            <dd className="min-w-0 flex-1 truncate font-data text-body text-fg" title={field.value}>
               {field.value}
             </dd>
           </div>
         ))}
       </dl>
+      {truncated ? (
+        <p className="border-t border-line-soft px-5 py-2 text-meta text-muted">
+          Only the first fields. YAML has the rest.
+        </p>
+      ) : null}
     </Panel>
   )
 }

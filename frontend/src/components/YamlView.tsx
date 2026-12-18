@@ -209,7 +209,7 @@ function paint(source: string): ReactNode[] {
   })
 }
 
-const TYPE = 'm-0 py-2.5 font-mono text-[12px] leading-[1.55] whitespace-pre'
+const TYPE = 'm-0 py-2.5 font-mono text-code leading-[1.55] whitespace-pre'
 const SURFACE = `${TYPE} h-full w-full`
 /* The gutter is sized in `ch`, so it holds four digits of the mono face exactly
    and the text column starts on the same pixel in both layers. It carries the

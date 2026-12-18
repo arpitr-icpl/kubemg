@@ -232,7 +232,7 @@ export function CommandPalette({
             name="palette-query"
             autoComplete="off"
             spellCheck={false}
-            className="h-14 min-w-0 flex-1 bg-transparent text-[15px] text-fg placeholder:text-faint focus:outline-none"
+            className="h-14 min-w-0 flex-1 bg-transparent text-body text-fg placeholder:text-faint focus:outline-none"
           />
           <KeyHint>esc</KeyHint>
         </div>
@@ -272,7 +272,7 @@ export function CommandPalette({
 
                   <span className="min-w-0 flex-1">
                     <span
-                      className={`block truncate text-[14px] font-medium ${active ? 'text-accent' : 'text-fg'}`}
+                      className={`block truncate text-body font-medium ${active ? 'text-accent' : 'text-fg'}`}
                     >
                       {target.cluster ? (
                         <>
@@ -285,7 +285,7 @@ export function CommandPalette({
                         target.label
                       )}
                     </span>
-                    <span className="block truncate text-[12px] text-muted">{target.hint}</span>
+                    <span className="block truncate text-meta text-muted">{target.hint}</span>
                   </span>
 
                   {target.cluster ? (
@@ -301,7 +301,7 @@ export function CommandPalette({
           })}
 
           {matches.length === 0 ? (
-            <li role="presentation" className="px-3 py-6 text-center text-[13px] text-muted">
+            <li role="presentation" className="px-3 py-6 text-center text-body text-muted">
               Nothing matches “{query}”.
             </li>
           ) : null}

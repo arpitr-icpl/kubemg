@@ -29,11 +29,12 @@ import { Boxes, Layers } from 'lucide-react'
 import { errorMessage, fetchPods, fetchWorkloads, withReadReport } from '../api/client'
 import type { Cluster, Workload } from '../api/types'
 import { MetricsChart } from './MetricsChart'
+import { MetricsPair } from './MetricsMissing'
 import { EmptyState, Field, Notice, OBJECT_NAME, Panel, Pill, Select, StatTile } from './primitives'
 import { CardSkeleton } from './SkeletonLoader'
 import type { InsightAlert, ResourceInsight } from '../lib/insights'
 import { MAX_ALERTS, podInsights, workloadInsights } from '../lib/insights'
-import { eventsHref, hasTunnel, resourceHref } from '../lib/navigation'
+import { eventsHref, hasTunnel, namespaceQuery, resourceHref } from '../lib/navigation'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { ALL_NAMESPACES } from '../lib/resources'
 import { TONE_FILL } from '../lib/status'
@@ -75,7 +76,7 @@ export function ClusterWorkloadSummary({
 }) {
   const live = hasTunnel(cluster)
   const scope = namespace ?? ALL_NAMESPACES
-  const search = namespace ? `namespace=${encodeURIComponent(namespace)}` : ''
+  const search = namespace ? namespaceQuery(namespace) : ''
 
   const query = useCachedQuery(
     live ? queryKey('cluster-summary-workloads', cluster.id, scope) : null,
@@ -117,15 +118,8 @@ export function ClusterWorkloadSummary({
 
   if (!live) {
     return (
-      <Panel title="Workloads" eyebrow="Live">
-        <EmptyState
-          icon={<Layers aria-hidden="true" className="size-5" />}
-          title="Nothing to read from this cluster yet"
-        >
-          What is running here is read through the cluster&rsquo;s own agent tunnel, and this
-          cluster has none open. Ask whoever registered it - until the agent dials in there is no
-          live state for kubemg to show.
-        </EmptyState>
+      <Panel title="Workloads">
+        <EmptyState title="Agent not connected" />
       </Panel>
     )
   }
@@ -139,9 +133,7 @@ export function ClusterWorkloadSummary({
       ) : null}
       {query.data?.truncatedAt ? (
         <Notice tone="info">
-          This cluster holds more than {query.data.truncatedAt} objects of one of these kinds, so
-          the counts below are that many rather than all of them. Open a list to read a namespace at
-          a time.
+          This list is partial: counts stop at {query.data.truncatedAt} objects of one kind.
         </Notice>
       ) : null}
 
@@ -205,7 +197,6 @@ function SummaryCard({
       icon={label === 'Pods' ? Boxes : Layers}
       label={label}
       value={insight.total.value}
-      sub={shown.length === 0 ? insight.headline : undefined}
     >
       {shown.length > 0 ? (
         <>
@@ -222,7 +213,7 @@ function SummaryCard({
           </span>
           <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
             {shown.map((segment) => (
-              <span key={segment.id} className="flex items-center gap-1.5 text-[12.5px] text-muted">
+              <span key={segment.id} className="flex items-center gap-1.5 text-meta text-muted">
                 <span
                   aria-hidden="true"
                   className={`size-2 rounded-full ${TONE_FILL[segment.tone ?? 'idle']}`}
@@ -248,14 +239,8 @@ function SummaryCard({
 function AttentionPanel({ cluster, rows }: { cluster: Cluster; rows: Attention[] }) {
   if (rows.length === 0) {
     return (
-      <Panel title="Needs attention" eyebrow="Now">
-        <EmptyState
-          icon={<Boxes aria-hidden="true" className="size-5" />}
-          title="Everything you can see is running"
-        >
-          Every workload has the replicas it asked for and no pod is failing, pending or
-          restarting in the namespaces granted to you.
-        </EmptyState>
+      <Panel title="Needs attention">
+        <EmptyState title="Nothing needs attention" />
       </Panel>
     )
   }
@@ -263,8 +248,6 @@ function AttentionPanel({ cluster, rows }: { cluster: Cluster; rows: Attention[]
   return (
     <Panel
       title="Needs attention"
-      eyebrow="Now"
-      description="What the cluster says is wrong, worst first. Each line opens the events the cluster recorded against that object."
     >
       <ul className="flex flex-col">
         {rows.map((row) => (
@@ -274,13 +257,13 @@ function AttentionPanel({ cluster, rows }: { cluster: Cluster; rows: Attention[]
           >
             <Link
               to={eventsHref(cluster.id, row.namespace, row.kind, row.name)}
-              className={`${OBJECT_NAME} text-[13.5px]`}
+              className={`${OBJECT_NAME} text-body`}
               title={`${row.namespace}/${row.name}`}
             >
               {row.name}
             </Link>
-            <span className="font-data text-[12px] text-faint">{row.namespace}</span>
-            <span className="text-[12px] text-muted">{row.kind}</span>
+            <span className="font-data text-meta text-faint">{row.namespace}</span>
+            <span className="text-meta text-muted">{row.kind}</span>
             <span className="ml-auto shrink-0">
               <Pill tone={row.tone}>{row.reason}</Pill>
             </span>
@@ -336,7 +319,7 @@ function Trend({ cluster, namespace: fixed }: { cluster: Cluster; namespace?: st
 
       {/* Side by side where there is room, for the administrator body's
           reason: the two readings are read against each other. */}
-      <div className="grid gap-3 xl:grid-cols-2">
+      <MetricsPair cluster={cluster}>
         <MetricsChart
           cluster={cluster}
           title={scoped ? `CPU · ${namespace}` : 'Cluster CPU'}
@@ -349,7 +332,7 @@ function Trend({ cluster, namespace: fixed }: { cluster: Cluster; namespace?: st
           metric={scoped ? 'namespace_memory' : 'cluster_memory'}
           namespace={scoped ? namespace : undefined}
         />
-      </div>
+      </MetricsPair>
     </section>
   )
 }

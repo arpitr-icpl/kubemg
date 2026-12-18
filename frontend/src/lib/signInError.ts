@@ -45,13 +45,13 @@ export const SIGN_IN_TEXT = {
   directoryCredentials:
     'The directory did not accept that username and password. Check both and try again.',
   directoryUnreachable:
-    'kubemg could not reach the directory to check your password - this is not a wrong password. Try again shortly, and tell your administrator if it persists.',
+    'kubemg could not reach the directory. This is not a wrong password. Try again shortly.',
   noAccount:
     'You were recognised, but there is no kubemg account for you yet and this sign-in does not create one. Ask an administrator to add you.',
   conflict:
     'You were recognised, but your username already belongs to a different kubemg account, so no session was opened. An administrator can resolve it.',
   unsafeUsername:
-    "You were recognised, but the username your organisation sent contains ':' or a control character, which no kubemg account may have. An administrator has to change what the provider sends as the username.",
+    "Your username contains ':' or a control character, which no account may have. An administrator has to change what the provider sends.",
   providerOff: 'This sign-in option has been switched off. Use another way in, or ask your administrator.',
   accountRefused:
     'You were recognised, but kubemg did not open a session for this account. An administrator can say why.',

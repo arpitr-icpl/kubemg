@@ -60,7 +60,6 @@ export function PasswordSheet({ onClose, onRevoked }: {
   return (
     <Sheet
       title="Change your password"
-      eyebrow="Your account"
       onClose={onClose}
       onSubmit={submit}
       footer={
@@ -88,8 +87,7 @@ export function PasswordSheet({ onClose, onRevoked }: {
 
       {done ? (
         <Notice tone="ok">
-          Your password is changed. Sessions already signed in keep working - the password is what
-          opens a new one.
+          Password changed.
           {done.credentials ? (
             <>
               {' '}
@@ -124,10 +122,10 @@ export function PasswordSheet({ onClose, onRevoked }: {
               className="mt-0.5 size-4 shrink-0 accent-[var(--color-accent)]"
             />
             <span className="min-w-0">
-              <span className="block text-[13.5px] text-fg">
+              <span className="block text-body text-fg">
                 Revoke my issued kubeconfigs as well
               </span>
-              <span className="mt-0.5 block text-[12px] leading-snug text-muted">
+              <span className="mt-0.5 block text-meta text-muted">
                 For a password you think has leaked. Anything using one of those files starts
                 failing at its next call; a kubeconfig for a cluster registered for direct API
                 access cannot be withdrawn from here and will be named in the result.

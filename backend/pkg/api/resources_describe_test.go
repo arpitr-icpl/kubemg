@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -282,4 +283,61 @@ func hasPath(fields []fieldView, path string) bool {
 	return slices.ContainsFunc(fields, func(field fieldView) bool {
 		return field.Path == path
 	})
+}
+
+// A Gateway is its servers: a summary that only counts them says nothing.
+func TestDescribeSpellsOutTheListsASummaryCounts(t *testing.T) {
+	var object map[string]any
+	if err := json.Unmarshal([]byte(`{
+		"kind": "Gateway", "metadata": {"name": "public"},
+		"spec": {"selector": {"istio": "ingressgateway"}, "servers": [
+			{"hosts": ["shop.test"], "port": {"number": 80, "protocol": "HTTP"}}
+		]}
+	}`), &object); err != nil {
+		t.Fatal(err)
+	}
+	view := describeObject(object, "public", "shop")
+	if len(view.SpecLists) != 1 || view.SpecLists[0].Path != "servers" || view.SpecLists[0].Total != 1 {
+		t.Fatalf("lists = %+v, want the servers", view.SpecLists)
+	}
+	want := []fieldView{{"hosts", "shop.test"}, {"port.number", "80"}, {"port.protocol", "HTTP"}}
+	if !slices.Equal(view.SpecLists[0].Rows[0], want) {
+		t.Fatalf("row = %+v, want %+v", view.SpecLists[0].Rows[0], want)
+	}
+}
+
+func TestDescribeListsStayBounded(t *testing.T) {
+	entry := map[string]any{}
+	for i := range maxRowFields + 5 {
+		entry[fmt.Sprintf("f%02d", i)] = "x"
+	}
+	rows := make([]any, maxListRows+5)
+	for i := range rows {
+		rows[i] = entry
+	}
+	lists := listsOf(map[string]any{"rows": rows})
+	if len(lists[0].Rows) != maxListRows || lists[0].Total != maxListRows+5 || len(lists[0].Rows[0]) != maxRowFields {
+		t.Fatalf("rows=%d total=%d fields=%d", len(lists[0].Rows), lists[0].Total, len(lists[0].Rows[0]))
+	}
+}
+
+// A kind without a spec keeps its settings at the top; `data` is never one.
+func TestDescribeReadsTheSettingsOfAKindWithoutASpec(t *testing.T) {
+	role := describeObject(map[string]any{
+		"kind": "Role", "metadata": map[string]any{"name": "reader"},
+		"rules": []any{map[string]any{"resources": []any{"pods"}, "verbs": []any{"get", "list"}}},
+	}, "reader", "shop")
+	if len(role.SpecLists) != 1 || role.SpecLists[0].Path != "rules" {
+		t.Fatalf("lists = %+v, want the rules", role.SpecLists)
+	}
+
+	for _, kind := range []string{"Secret", "ConfigMap"} {
+		view := describeObject(map[string]any{
+			"kind": kind, "metadata": map[string]any{"name": "x"},
+			"data": map[string]any{"token": "czNjcjN0"}, "stringData": map[string]any{"token": "s3cr3t"},
+		}, "x", "shop")
+		if len(view.Spec) != 0 || len(view.SpecLists) != 0 {
+			t.Fatalf("%s summary carries its data: %+v %+v", kind, view.Spec, view.SpecLists)
+		}
+	}
 }

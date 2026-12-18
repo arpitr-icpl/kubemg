@@ -168,7 +168,6 @@ export function ClusterWizard() {
   return (
     <AppShell
       title="Register cluster"
-      description="Five steps. Created when you leave step two."
       docs={DOCS.pages.registerCluster}
       parent={{ label: 'Clusters', to: '/admin/clusters' }}
       actions={
@@ -180,7 +179,7 @@ export function ClusterWizard() {
         ) : null
       }
     >
-      <div className="flex min-w-0 max-w-4xl flex-col gap-5">
+      <div className="flex min-w-0 flex-col gap-5">
         <Stepper
           steps={STEPS}
           current={step}
@@ -275,12 +274,11 @@ function IdentityStep({
         onNext()
       }}
     >
-      <Panel eyebrow="Step 1" title="What is this cluster?">
+      <Panel eyebrow="Step 1" title="Cluster">
         <div className="flex flex-col gap-4 p-4">
           <Field
             label="Name"
             htmlFor="name"
-            hint="How the cluster is referred to everywhere in kubemg, and in generated kubeconfig contexts."
           >
             <TextInput
               id="name"
@@ -297,7 +295,6 @@ function IdentityStep({
           <Field
             label="Environment"
             htmlFor="environment"
-            hint="Drives how loudly the fleet flags it. Production reads as production everywhere."
           >
             <div className="flex flex-wrap gap-2">
               {ENVIRONMENTS.map((environment) => (
@@ -329,7 +326,7 @@ function IdentityStep({
           <Field
             label="Rail chip"
             htmlFor="short_name"
-            hint={`Up to ${MAX_SHORT_NAME} characters, letters and digits. This is what the cluster is called on the rail, so make it one you can pick out at a glance.`}
+            hint={`Up to ${MAX_SHORT_NAME} letters and digits.`}
           >
             <div className="flex items-center gap-3">
               <TextInput
@@ -343,7 +340,7 @@ function IdentityStep({
               />
               <span
                 aria-hidden="true"
-                className="grid size-10 shrink-0 place-items-center rounded-control border border-line bg-rail font-data text-[10.5px] font-semibold text-rail-fg"
+                className="grid size-10 shrink-0 place-items-center rounded-control border border-line bg-rail font-data text-meta font-semibold text-rail-fg"
               >
                 {railChip({ name: value.name, short_name: value.short_name })}
               </span>
@@ -410,7 +407,7 @@ function ConnectionStep({
 
   return (
     <form onSubmit={onSubmit} className="flex flex-col gap-5">
-      <Panel eyebrow="Step 2" title="How should kubemg reach it?">
+      <Panel eyebrow="Step 2" title="Connection">
         <div className="grid gap-3 p-4 sm:grid-cols-2">
           <ModeCard
             mode="agent"
@@ -422,9 +419,9 @@ function ConnectionStep({
             tagline="Recommended"
             shape="live"
             points={[
-              'The cluster dials out to kubemg - no inbound firewall rule, no exposed API server.',
-              'kubemg stores no credential for the cluster.',
-              'kubectl traffic is proxied and audited, and acts under your own identity.',
+              'The cluster dials out to kubemg.',
+              'No cluster credential is stored.',
+              'kubectl traffic is proxied and audited.',
             ]}
           />
           <ModeCard
@@ -437,9 +434,9 @@ function ConnectionStep({
             tagline="Requires reachability"
             shape="direct"
             points={[
-              'kubemg dials the API server itself, so it must be routable from here.',
-              'A service account token is stored in kubemg.',
-              'Issues kubeconfigs only - no proxy and no audit trail.',
+              'kubemg dials the API server itself.',
+              'A service account token is stored.',
+              'Issues kubeconfigs only, with no proxy or audit trail.',
             ]}
           />
         </div>
@@ -451,7 +448,7 @@ function ConnectionStep({
                 id="api_url"
                 type="url"
                 required
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder="https://prod-eu.example.com:6443"
                 value={direct.api_url}
                 onChange={(event) => updateDirect('api_url', event.target.value)}
@@ -461,7 +458,7 @@ function ConnectionStep({
             <Field
               label="CA certificate"
               htmlFor="ca_cert_data"
-              hint="PEM or base64-encoded PEM. Leave empty if the API server uses a publicly trusted certificate."
+              hint="PEM or base64 PEM. Empty for a publicly trusted certificate."
             >
               <TextArea
                 id="ca_cert_data"
@@ -553,7 +550,7 @@ function ModeCard({
           aria-hidden="true"
           className={`size-4 shrink-0 ${selected ? 'text-accent' : 'text-muted'}`}
         />
-        <span className="text-[14px] font-semibold text-fg">{title}</span>
+        <span className="text-body font-semibold text-fg">{title}</span>
         <span className="ml-auto">
           <Pill tone={selected ? 'accent' : 'idle'} dot={false}>
             {tagline}
@@ -569,7 +566,7 @@ function ModeCard({
 
       <ul className="flex flex-col gap-1.5">
         {points.map((point) => (
-          <li key={point} className="text-[12.5px] leading-snug text-muted">
+          <li key={point} className="text-meta text-muted">
             {point}
           </li>
         ))}
@@ -586,16 +583,14 @@ function ModeCard({
 function AgentInstaller({ install, onRenew }: { install: AgentInstall; onRenew: () => void }) {
   return (
     <Panel
-      eyebrow="Handoff"
       title="Install the agent"
-      description={`Run this against ${install.cluster} with a kubeconfig that can create resources in ${install.namespace}. The agent dials back out to kubemg - nothing needs to be opened inbound.`}
       actions={
         /* From the manifest in hand, never from the install URL: a browser
            download would spend the single-use ticket the command still needs. */
         <button
           type="button"
           onClick={() => saveManifest(install)}
-          className="inline-flex h-9 items-center gap-2 rounded-control border border-line px-3 text-[13px] text-muted transition-colors hover:text-fg"
+          className="inline-flex h-9 items-center gap-2 rounded-control border border-line px-3 text-body text-muted transition-colors hover:text-fg"
         >
           <Download aria-hidden="true" className="size-4" />
           Download YAML
@@ -731,14 +726,14 @@ function HandshakeStep({
           </span>
         </div>
 
-        <p className="text-[13px] leading-relaxed text-muted">
+        <p className="text-body text-muted">
           {connected
             ? viaAgent
-              ? 'The agent is connected and the tunnel is open. Anything kubemg does on this cluster now travels along it.'
-              : 'The API server answered. kubemg can issue kubeconfigs for this cluster.'
+              ? 'The agent is connected.'
+              : 'The API server answered.'
             : viaAgent
-              ? 'No agent has dialled in yet. Run the install command against the cluster and this screen updates on its own.'
-              : 'The cluster has not been probed yet. Run a check to confirm kubemg can reach the API server.'}
+              ? 'No agent yet. Run the install command; this updates by itself.'
+              : 'Not checked yet. Run a check.'}
         </p>
 
         {cluster.status_message ? (
@@ -813,14 +808,11 @@ function ObservabilityStep({
 }) {
   return (
     <div className="flex flex-col gap-5">
-      <DatasourcePanel cluster={cluster} eyebrow="Step 4" />
+      <section className="card p-5">
+        <DatasourcePanel cluster={cluster} />
+      </section>
 
       <div className="card overflow-hidden">
-        <p className="px-4 py-3 text-[13px] leading-relaxed text-muted">
-          Optional. Skip it and the cluster still works - you just see the last couple of minutes
-          the cluster keeps itself, and nothing before that. It can be connected later from the
-          cluster page.
-        </p>
         <StepActions>
           <Button type="button" variant="ghost" onClick={onBack}>
             <ArrowLeft aria-hidden="true" className="size-4" />
@@ -1032,11 +1024,11 @@ function AccessStep({
                 className="flex items-center gap-3 border-b border-line-soft px-4 py-2.5 last:border-b-0"
               >
                 <span className="label w-14 shrink-0">{permission.subject_type}</span>
-                <span className="min-w-0 flex-1 truncate font-data text-[13px] text-fg">
+                <span className="min-w-0 flex-1 truncate font-data text-body text-fg">
                   {permission.subject_name}
                 </span>
-                <span className="font-data text-[12.5px] text-muted">{permission.k8s_role}</span>
-                <span className="hidden truncate font-data text-[12px] text-faint sm:block">
+                <span className="font-data text-meta text-muted">{permission.k8s_role}</span>
+                <span className="hidden truncate font-data text-meta text-faint sm:block">
                   {permission.namespaces.length > 0
                     ? permission.namespaces.join(', ')
                     : 'all namespaces'}
@@ -1053,8 +1045,8 @@ function AccessStep({
             ))}
           </ul>
         ) : (
-          <p className="border-t border-line-soft px-4 py-8 text-center text-[13px] text-muted">
-            {loading ? 'Loading…' : 'No one has access yet. Admins can always reach every cluster.'}
+          <p className="border-t border-line-soft px-4 py-8 text-center text-body text-muted">
+            {loading ? 'Loading…' : 'No one has access yet.'}
           </p>
         )}
 
@@ -1072,26 +1064,21 @@ function AccessStep({
 
       {cluster.connection_mode === 'direct' ? (
         <Notice tone="warn">
-          <strong className="font-semibold">These grants govern kubemg, not the cluster.</strong> In
-          direct mode kubemg issues a token but creates no RoleBinding, so a grant decides what the
-          kubeconfig claims - not what the cluster allows. Agent-based clusters bind these roles for
-          real.
+          <strong className="font-semibold">Direct mode: roles are not applied.</strong> Grants
+          govern kubemg only; the cluster creates no RoleBinding.
         </Notice>
       ) : (
         /* The same disclosure from the other side, and now with somewhere to
            go: on an agent cluster the grant decides reach and the cluster
            decides permission, which is only a meaningful statement if the
            console can show what the cluster decided. */
-        <p className="text-[12.5px] leading-relaxed text-muted">
-          A grant here decides which cluster and namespaces kubemg will carry someone to; what they
-          may then do is decided by this cluster&rsquo;s own RBAC through impersonation.{' '}
+        <p className="text-meta text-muted">
           <Link
             to={`/clusters/${cluster.id}/explore/clusterroles`}
             className="text-accent hover:underline"
           >
             Read what this cluster binds
-          </Link>{' '}
-          once its agent is attached.
+          </Link>
         </p>
       )}
     </div>

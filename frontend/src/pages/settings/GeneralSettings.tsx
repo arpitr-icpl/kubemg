@@ -4,8 +4,7 @@ import { RotateCcw } from 'lucide-react'
 import { errorMessage, fetchSettings, updateSettings } from '../../api/client'
 import type { KubeconfigIssuance, MFAEnforcement, SettingsResponse } from '../../api/types'
 import { Button, Field, Notice, Panel, Select, TextInput } from '../../components/primitives'
-import { settingSource } from '../../lib/settings'
-import { SettingsAside, SettingsLayout } from '../../components/settings/SettingsLayout'
+import { SettingsGrid, SettingsLayout } from '../../components/settings/SettingsLayout'
 import { useUnsavedGuard } from '../../lib/unsavedGuard'
 
 /** The ceiling the build refuses to go past, whatever is typed here. It matches
@@ -19,18 +18,10 @@ const MAX_RATE_PER_SECOND = 10000
 const MAX_RATE_BURST = 100000
 
 /** The words for each enforcement policy, in the order the select offers them. */
-const MFA_POLICY: { value: MFAEnforcement; label: string; reach: string }[] = [
-  { value: 'off', label: 'Optional', reach: 'Anyone may set up a second factor; nobody is made to.' },
-  {
-    value: 'admins',
-    label: 'Administrators',
-    reach: 'Administrators and super admins set one up at their next sign-in and cannot remove their last.',
-  },
-  {
-    value: 'all',
-    label: 'Everyone',
-    reach: 'Every local and LDAP account sets one up at its next sign-in and cannot remove its last.',
-  },
+const MFA_POLICY: { value: MFAEnforcement; label: string }[] = [
+  { value: 'off', label: 'Optional' },
+  { value: 'admins', label: 'Administrators' },
+  { value: 'all', label: 'Everyone' },
 ]
 
 /** GeneralSettings owns three server-wide decisions: where a target cluster
@@ -178,51 +169,8 @@ export function GeneralSettings() {
 
   return (
     <SettingsLayout
-      title="General settings"
-      description="Where clusters reach this server, how long a kubeconfig may live, how fast one account may call a cluster, who needs a second factor to sign in, and how long a password lasts. A value set here overrides what the server read from its environment at boot; clearing it falls back to that."
-      aside={
-        settings ? (
-          <>
-            <SettingsAside
-              label="Server URL in force"
-              value={settings.effective.public_url}
-              source={settingSource(settings.overrides.public_url, settings.defaults.public_url)}
-              reach="Every agent install command rendered from now on, and the address in every kubeconfig issued for an agent-mode cluster. An agent already running keeps the address it was installed with until its manifests are re-applied. Security keys are bound to its host: changing the host retires every key registered under the old one, and their owners sign in with another factor or a recovery code and register again."
-            />
-            <SettingsAside
-              label="Longest kubeconfig window"
-              value={humanHours(settings.effective.kubeconfig_max_ttl_hours)}
-              source={settingSource(settings.overrides.kubeconfig_max_ttl_hours, 0)}
-              reach="Credentials issued from now on. A kubeconfig already in somebody's hands keeps the window it was signed with - shortening the ceiling does not shorten it, revoking it does."
-            />
-            <SettingsAside
-              label="Calls per account and cluster"
-              value={`${settings.effective.proxy_rate_limit_per_second}/s, bursts of ${settings.effective.proxy_rate_limit_burst}`}
-              source={settingSource(
-                settings.overrides.proxy_rate_limit_per_second || settings.overrides.proxy_rate_limit_burst,
-                0,
-              )}
-              reach="Takes effect at once, for kubectl, the console, the CLI and machine tokens alike. A shell, exec, log follow or port-forward already open is never cut off - only opening one counts."
-            />
-            <SettingsAside
-              label="Second factor"
-              value={MFA_POLICY.find((p) => p.value === (settings.effective.mfa_enforcement || 'off'))?.label ?? 'Optional'}
-              source={settingSource(settings.overrides.mfa_enforcement, '')}
-              reach="Sign-ins from now on. A session already open runs to its own expiry - requiring a factor does not end it."
-            />
-            <SettingsAside
-              label="Password expiry"
-              value={
-                settings.effective.password_max_age_days > 0
-                  ? `Every ${settings.effective.password_max_age_days} days`
-                  : 'Never'
-              }
-              source={settingSource(settings.overrides.password_max_age_days, 0)}
-              reach="Takes effect at once, counted from each password's last change: an open session whose password is now past due is held at the change screen at its next click. Kubeconfigs and CLI sessions are not affected."
-            />
-          </>
-        ) : null
-      }
+      title="General"
+      attention
       actions={
         settings ? (
           <>
@@ -269,235 +217,204 @@ export function GeneralSettings() {
           </Notice>
         ))}
         {saved && !dirty ? <Notice tone="ok">Saved.</Notice> : null}
-        {loading ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {settings ? (
-          <Panel
-            eyebrow="Server"
-            title="Where clusters reach kubemg"
-            description="Baked into every agent install command and into the agent's tunnel address, so it must be routable from inside a target cluster - not the address your browser uses."
-            bodyClassName="flex flex-col gap-4 p-4"
-          >
-            <Field
-              label="Server URL"
-              htmlFor="public_url"
-              hint={`Leave empty to use ${settings.defaults.public_url}.`}
+          <SettingsGrid>
+            <Panel
+              title="Server"
+              bodyClassName="flex flex-col gap-4 p-4"
             >
-              <TextInput
-                id="public_url"
-                className="font-data text-[12.5px]"
-                placeholder={settings.defaults.public_url}
-                value={publicUrl}
-                onChange={(event) => {
-                  setPublicUrl(event.target.value)
-                  setSaved(false)
-                }}
-              />
-            </Field>
-          </Panel>
-        ) : null}
-
-        {settings ? (
-          <Panel
-            eyebrow="Cluster access"
-            title="How long a kubeconfig may live"
-            description="The ceiling anyone generating a kubeconfig is measured against. They still choose their own window inside it - this is the longest one the choice offers."
-            bodyClassName="flex flex-col gap-4 p-4"
-          >
-            <Field
-              label="Longest window (hours)"
-              htmlFor="kubeconfig_max_ttl_hours"
-              hint={`Leave empty for the default of ${settings.defaults.kubeconfig_max_ttl_hours} hours. 2160 is three months, 720 a month, 8 a shift.`}
-              error={ceilingError}
-            >
-              <TextInput
-                id="kubeconfig_max_ttl_hours"
-                type="number"
-                min={1}
-                max={MAX_CEILING_HOURS}
-                step={1}
-                inputMode="numeric"
-                className="max-w-40 font-data text-[12.5px]"
-                placeholder={String(settings.defaults.kubeconfig_max_ttl_hours)}
-                value={ceiling}
-                onChange={(event) => {
-                  setCeiling(event.target.value)
-                  setSaved(false)
-                }}
-              />
-            </Field>
-          </Panel>
-        ) : null}
-
-        {settings ? (
-          <Panel
-            eyebrow="Cluster access"
-            title="The kubemg command line"
-            description="kubemg login signs a command line in through this console - your second factor included - and it then hands kubectl a fifteen-minute credential at a time."
-            bodyClassName="flex flex-col gap-4 p-4"
-          >
-            <Field
-              label="A sign-in lasts (hours)"
-              htmlFor="cli_session_max_hours"
-              hint={`Leave empty for the default of ${settings.defaults.cli_session_max_hours} hours. Never longer than the kubeconfig window above.`}
-              error={cliHoursError}
-            >
-              <TextInput
-                id="cli_session_max_hours"
-                type="number"
-                min={1}
-                max={720}
-                step={1}
-                inputMode="numeric"
-                className="max-w-40 font-data text-[12.5px]"
-                placeholder={String(settings.defaults.cli_session_max_hours)}
-                value={cliHours}
-                onChange={(event) => {
-                  setCliHours(event.target.value)
-                  setSaved(false)
-                }}
-              />
-            </Field>
-            <Field
-              label="Agent-mode kubeconfig files"
-              htmlFor="kubeconfig_issuance"
-              hint={
-                issuance === 'cli_only'
-                  ? 'Not handed out. kubectl reaches agent-mode clusters through the CLI only. Direct-mode clusters are unaffected - their credential is a token the cluster mints, which no CLI session governs.'
-                  : 'Handed out from the console, alongside the CLI.'
-              }
-            >
-              <Select
-                id="kubeconfig_issuance"
-                className="max-w-60"
-                value={issuance}
-                onChange={(event) => {
-                  setIssuance(event.target.value as KubeconfigIssuance)
-                  setSaved(false)
-                }}
+              <Field
+                label="Server URL"
+                htmlFor="public_url"
+                hint={publicUrl.trim() ? `Default ${settings.defaults.public_url}` : undefined}
+                info="Must be routable from inside a target cluster."
               >
-                <option value="allowed">Allowed</option>
-                <option value="cli_only">CLI only</option>
-              </Select>
-            </Field>
-          </Panel>
-        ) : null}
-
-        {settings ? (
-          <Panel
-            eyebrow="Cluster access"
-            title="How fast one account may call a cluster"
-            description="Every call kubemg makes into a cluster on somebody's behalf spends from that person's budget for that cluster - a kubectl command, each read behind a console page, a CLI or machine token. A call over budget waits up to two seconds for its turn, then is refused with 429 and recorded in the audit trail; kubectl waits and retries on its own."
-            bodyClassName="flex flex-col gap-4 p-4"
-          >
-            <Field
-              label="Calls per second"
-              htmlFor="proxy_rate_limit_per_second"
-              hint={`Leave empty for the default of ${settings.defaults.proxy_rate_limit_per_second}, the same as kubectl's own client-side limit. The limit cannot be turned off; ${MAX_RATE_PER_SECOND} is as far out of the way as it goes.`}
-              error={ratePerSecondError}
+                <TextInput
+                  id="public_url"
+                  className="font-data text-body"
+                  placeholder={settings.defaults.public_url}
+                  value={publicUrl}
+                  onChange={(event) => {
+                    setPublicUrl(event.target.value)
+                    setSaved(false)
+                  }}
+                />
+              </Field>
+              {publicUrl.trim() !== settings.overrides.public_url ? (
+                <Notice tone="warn">A new host retires every registered security key.</Notice>
+              ) : null}
+            </Panel>
+            <Panel
+              title="Sign-in"
+              bodyClassName="grid items-start gap-4 p-4 sm:grid-cols-2"
             >
-              <TextInput
-                id="proxy_rate_limit_per_second"
-                type="number"
-                min={1}
-                max={MAX_RATE_PER_SECOND}
-                step={1}
-                inputMode="numeric"
-                className="max-w-40 font-data text-[12.5px]"
-                placeholder={String(settings.defaults.proxy_rate_limit_per_second)}
-                value={ratePerSecond}
-                onChange={(event) => {
-                  setRatePerSecond(event.target.value)
-                  setSaved(false)
-                }}
-              />
-            </Field>
-            <Field
-              label="Burst"
-              htmlFor="proxy_rate_limit_burst"
-              hint={`Leave empty for the default of ${settings.defaults.proxy_rate_limit_burst}. How many calls may go at once before the rate applies - one console page across every namespace is up to fifty.`}
-              error={rateBurstError}
-            >
-              <TextInput
-                id="proxy_rate_limit_burst"
-                type="number"
-                min={1}
-                max={MAX_RATE_BURST}
-                step={1}
-                inputMode="numeric"
-                className="max-w-40 font-data text-[12.5px]"
-                placeholder={String(settings.defaults.proxy_rate_limit_burst)}
-                value={rateBurst}
-                onChange={(event) => {
-                  setRateBurst(event.target.value)
-                  setSaved(false)
-                }}
-              />
-            </Field>
-          </Panel>
-        ) : null}
-
-        {settings ? (
-          <Panel
-            eyebrow="Sign-in"
-            title="Second factor"
-            description="Whose password sign-in also asks for a code from an authenticator app. It covers local and LDAP accounts; an OIDC or SAML account's second factor is its identity provider's."
-            bodyClassName="flex flex-col gap-4 p-4"
-          >
-            <Field
-              label="Required for"
-              htmlFor="mfa_enforcement"
-              hint={MFA_POLICY.find((p) => p.value === mfaPolicy)?.reach}
-            >
-              <Select
-                id="mfa_enforcement"
-                className="max-w-60"
-                value={mfaPolicy}
-                onChange={(event) => {
-                  setMfaPolicy(event.target.value as MFAEnforcement)
-                  setSaved(false)
-                }}
+              <Field
+                label="Second factor"
+                htmlFor="mfa_enforcement"
+                info="Required accounts set one up at their next sign-in. Open sessions run to expiry."
               >
-                {MFA_POLICY.map((policy) => (
-                  <option key={policy.value} value={policy.value}>
-                    {policy.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </Panel>
-        ) : null}
-
-        {settings ? (
-          <Panel
-            eyebrow="Sign-in"
-            title="Password expiry"
-            description="How long a password held here lasts before its owner has to choose a new one. It covers local accounts only; an LDAP, OIDC or SAML account's password is its directory's."
-            bodyClassName="flex flex-col gap-4 p-4"
-          >
-            <Field
-              label="Passwords expire after (days)"
-              htmlFor="password_max_age_days"
-              hint="Leave empty for no expiry. People are mailed 14, 7, 3 and 1 days before, through the relay under Settings → Email. One account's password can also be expired by hand from its page under Users."
-              error={passwordDaysError}
+                <Select
+                  id="mfa_enforcement"
+                  className="w-full"
+                  value={mfaPolicy}
+                  onChange={(event) => {
+                    setMfaPolicy(event.target.value as MFAEnforcement)
+                    setSaved(false)
+                  }}
+                >
+                  {MFA_POLICY.map((policy) => (
+                    <option key={policy.value} value={policy.value}>
+                      {policy.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field
+                label="Passwords expire after (days)"
+                htmlFor="password_max_age_days"
+                info="Local accounts only. A session past due is held at the change screen."
+                error={passwordDaysError}
+              >
+                <TextInput
+                  id="password_max_age_days"
+                  type="number"
+                  min={1}
+                  max={3650}
+                  step={1}
+                  inputMode="numeric"
+                  className="font-data text-body"
+                  placeholder="Never"
+                  value={passwordDays}
+                  onChange={(event) => {
+                    setPasswordDays(event.target.value)
+                    setSaved(false)
+                  }}
+                />
+              </Field>
+            </Panel>
+            <Panel
+              title="Credentials"
+              bodyClassName="grid items-start gap-4 p-4 sm:grid-cols-2"
             >
-              <TextInput
-                id="password_max_age_days"
-                type="number"
-                min={1}
-                max={3650}
-                step={1}
-                inputMode="numeric"
-                className="max-w-40 font-data text-[12.5px]"
-                placeholder="Never"
-                value={passwordDays}
-                onChange={(event) => {
-                  setPasswordDays(event.target.value)
-                  setSaved(false)
-                }}
-              />
-            </Field>
-          </Panel>
+              <Field
+                label="Longest kubeconfig (hours)"
+                htmlFor="kubeconfig_max_ttl_hours"
+                hint={ceiling.trim() ? `Default ${settings.defaults.kubeconfig_max_ttl_hours}` : undefined}
+                info="Issued kubeconfigs keep the window they were given."
+                error={ceilingError}
+              >
+                <TextInput
+                  id="kubeconfig_max_ttl_hours"
+                  type="number"
+                  min={1}
+                  max={MAX_CEILING_HOURS}
+                  step={1}
+                  inputMode="numeric"
+                  className="font-data text-body"
+                  placeholder={String(settings.defaults.kubeconfig_max_ttl_hours)}
+                  value={ceiling}
+                  onChange={(event) => {
+                    setCeiling(event.target.value)
+                    setSaved(false)
+                  }}
+                />
+              </Field>
+              <Field
+                label="CLI sign-in (hours)"
+                htmlFor="cli_session_max_hours"
+                hint={cliHours.trim() ? `Default ${settings.defaults.cli_session_max_hours}` : undefined}
+                info="Never longer than the longest kubeconfig."
+                error={cliHoursError}
+              >
+                <TextInput
+                  id="cli_session_max_hours"
+                  type="number"
+                  min={1}
+                  max={720}
+                  step={1}
+                  inputMode="numeric"
+                  className="font-data text-body"
+                  placeholder={String(settings.defaults.cli_session_max_hours)}
+                  value={cliHours}
+                  onChange={(event) => {
+                    setCliHours(event.target.value)
+                    setSaved(false)
+                  }}
+                />
+              </Field>
+              <Field
+                label="Kubeconfig files"
+                htmlFor="kubeconfig_issuance"
+                info="Where an agent-mode kubeconfig can be issued. Direct-mode clusters are unaffected."
+              >
+                <Select
+                  id="kubeconfig_issuance"
+                  className="w-full"
+                  value={issuance}
+                  onChange={(event) => {
+                    setIssuance(event.target.value as KubeconfigIssuance)
+                    setSaved(false)
+                  }}
+                >
+                  <option value="allowed">Console and CLI</option>
+                  <option value="cli_only">CLI only</option>
+                </Select>
+              </Field>
+            </Panel>
+            <Panel
+              title="Rate limit"
+              info="Per account and cluster. A call over budget waits up to two seconds, then gets 429."
+              bodyClassName="grid items-start gap-4 p-4 sm:grid-cols-2"
+            >
+              <Field
+                label="Calls per second"
+                htmlFor="proxy_rate_limit_per_second"
+                hint={ratePerSecond.trim() ? `Default ${settings.defaults.proxy_rate_limit_per_second}` : undefined}
+                error={ratePerSecondError}
+              >
+                <TextInput
+                  id="proxy_rate_limit_per_second"
+                  type="number"
+                  min={1}
+                  max={MAX_RATE_PER_SECOND}
+                  step={1}
+                  inputMode="numeric"
+                  className="font-data text-body"
+                  placeholder={String(settings.defaults.proxy_rate_limit_per_second)}
+                  value={ratePerSecond}
+                  onChange={(event) => {
+                    setRatePerSecond(event.target.value)
+                    setSaved(false)
+                  }}
+                />
+              </Field>
+              <Field
+                label="Burst"
+                htmlFor="proxy_rate_limit_burst"
+                hint={rateBurst.trim() ? `Default ${settings.defaults.proxy_rate_limit_burst}` : undefined}
+                info="Calls allowed at once before the rate applies."
+                error={rateBurstError}
+              >
+                <TextInput
+                  id="proxy_rate_limit_burst"
+                  type="number"
+                  min={1}
+                  max={MAX_RATE_BURST}
+                  step={1}
+                  inputMode="numeric"
+                  className="font-data text-body"
+                  placeholder={String(settings.defaults.proxy_rate_limit_burst)}
+                  value={rateBurst}
+                  onChange={(event) => {
+                    setRateBurst(event.target.value)
+                    setSaved(false)
+                  }}
+                />
+              </Field>
+            </Panel>
+          </SettingsGrid>
         ) : null}
       </form>
     </SettingsLayout>
@@ -536,15 +453,4 @@ function cliHoursDraft(settings: SettingsResponse): string {
 function ceilingDraft(settings: SettingsResponse): string {
   const hours = settings.overrides.kubeconfig_max_ttl_hours
   return hours > 0 ? String(hours) : ''
-}
-
-/** humanHours says a window the way an operator set it — "90 days" rather than
-    "2160 hours", which is not how anyone says a quarter. */
-function humanHours(hours: number): string {
-  if (hours <= 0) return 'the default'
-  if (hours % 24 === 0) {
-    const days = hours / 24
-    return days === 1 ? '1 day' : `${days} days`
-  }
-  return hours === 1 ? '1 hour' : `${hours} hours`
 }

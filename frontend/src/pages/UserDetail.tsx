@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Activity, FileKey, KeyRound, Timer, UsersRound } from 'lucide-react'
+import { Timer, UsersRound } from 'lucide-react'
 import {
   errorMessage,
   fetchIssuedKubeconfigs,
@@ -122,12 +122,11 @@ export function UserDetail() {
   return (
     <AppShell
       title={title}
-      description="What this account reaches, holds and opened."
       parent={{ label: 'Users', to: '/admin/users' }}
     >
       <div className="flex min-w-0 flex-col gap-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {loading && !review ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading && !review ? <p className="text-body text-muted">Loading…</p> : null}
 
         {review ? (
           <>
@@ -180,7 +179,7 @@ function Identity({
   async function expire() {
     const ok = await confirm({
       title: 'Expire password',
-      body: `${user.username} has to choose a new password before doing anything else - at their next sign-in, or at their next click if they are signed in now. The current password still signs them in once, to get to that screen. Kubeconfigs and command-line sessions they hold are not affected; revoke those separately if the password may have leaked.${user.email ? ` They are told by email at ${user.email} when a mail relay is configured.` : ''}`,
+      body: `${user.username} must choose a new password at next sign-in, or at their next click. Kubeconfigs and CLI sessions they hold are not revoked.`,
       confirmLabel: 'Expire',
       tone: 'danger',
     })
@@ -204,7 +203,7 @@ function Identity({
   async function reset() {
     const ok = await confirm({
       title: 'Reset second factor',
-      body: `${user.username} loses every factor and recovery code they hold. Their next sign-in is password-only - or, if your policy requires a factor, goes straight to setting up a new one. Do this for somebody who lost their phone, after confirming it is them.`,
+      body: `${user.username} loses every factor and recovery code. Confirm it is them first.`,
       confirmLabel: 'Reset',
       tone: 'danger',
     })
@@ -229,7 +228,6 @@ function Identity({
   return (
     <Panel
       title="Identity"
-      description="Where this account's credentials live, and when it was last used."
       bodyClassName="grid gap-4 p-4 sm:grid-cols-2 xl:grid-cols-4"
       actions={
         <>
@@ -273,14 +271,14 @@ function Identity({
       <div className="sm:col-span-2 xl:col-span-4">
         <p className="label text-faint">Groups</p>
         {review.groups.length === 0 ? (
-          <p className="mt-1.5 text-[13px] text-muted">In no groups.</p>
+          <p className="mt-1.5 text-body text-muted">In no groups.</p>
         ) : (
           <div className="mt-1.5 flex flex-wrap gap-2">
             {review.groups.map((group) => (
               <Link
                 key={group.id}
                 to="/admin/groups"
-                className="inline-flex items-center gap-1.5 rounded-chip border border-line bg-raised px-2 py-1 text-[12.5px] text-muted transition-colors hover:border-faint/60 hover:text-fg"
+                className="inline-flex items-center gap-1.5 rounded-chip border border-line bg-raised px-2 py-1 text-meta text-muted transition-colors hover:border-faint/60 hover:text-fg"
               >
                 <UsersRound aria-hidden="true" className="size-3.5 shrink-0" />
                 {group.name}
@@ -288,7 +286,7 @@ function Identity({
                     longer carries the group, so how long it lasts is not this
                     installation's decision to make. */}
                 {group.source === 'sso' ? (
-                  <span className="text-[11px] text-faint">from the directory</span>
+                  <span className="text-meta text-faint">from the directory</span>
                 ) : null}
               </Link>
             ))}
@@ -300,7 +298,7 @@ function Identity({
         <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 xl:col-span-4">
           <div className="min-w-0">
             <p className="label text-faint">Password</p>
-            <p className="mt-1 flex flex-wrap items-center gap-2 text-[13px] text-fg">
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-body text-fg">
               <Pill tone={password.tone}>{password.text}</Pill>
               {user.password_changed_at ? (
                 <span className="text-muted" title={formatInstant(user.password_changed_at)}>
@@ -321,7 +319,7 @@ function Identity({
         <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 xl:col-span-4">
           <div className="min-w-0">
             <p className="label text-faint">Slack</p>
-            <p className="mt-1 text-[13px] text-fg">
+            <p className="mt-1 text-body text-fg">
               {user.slack_user_id ? (
                 <>
                   Decides access requests in Slack as{' '}
@@ -358,7 +356,7 @@ function Identity({
       <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 xl:col-span-4">
         <div className="min-w-0">
           <p className="label text-faint">Second factor</p>
-          <p className="mt-1 text-[13px] text-fg">{mfaSummary(mfa)}</p>
+          <p className="mt-1 text-body text-fg">{mfaSummary(mfa)}</p>
         </div>
         {canReset ? (
           <Button size="sm" variant="danger" disabled={resetting} onClick={() => void reset()}>
@@ -387,31 +385,28 @@ function Reach({ review }: { review: UserAccessReview }) {
           ? 'Reaches no cluster'
           : `Reaches ${review.clusters.length} ${review.clusters.length === 1 ? 'cluster' : 'clusters'}`
       }
-      description="The effective grant per cluster, as the gateway resolves it, with every grant that contributed to it."
       actions={
         <Link
           to="/admin/permissions"
-          className="text-[12.5px] text-accent transition-colors hover:underline"
+          className="text-body text-accent transition-colors hover:underline"
         >
           Edit in the matrix
         </Link>
       }
     >
       {review.clusters.length === 0 ? (
-        <EmptyState icon={<KeyRound aria-hidden="true" className="size-5" />} title="No access">
-          This account holds no grant on any registered cluster, directly or through a group.
-        </EmptyState>
+        <EmptyState title="No access" />
       ) : (
         <ul className="divide-y divide-line-soft">
           {review.clusters.map((entry) => (
             <li key={entry.cluster_id} className="flex flex-col gap-2 px-4 py-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="font-data text-[11px] font-semibold text-faint">
+                <span className="font-data text-meta font-semibold text-faint">
                   {railChip({ name: entry.cluster, short_name: entry.short_name })}
                 </span>
                 <Link
                   to={`/clusters/${entry.cluster_id}`}
-                  className="font-data text-[13.5px] text-fg hover:underline"
+                  className="font-data text-body text-fg hover:underline"
                 >
                   {entry.cluster}
                 </Link>
@@ -419,7 +414,7 @@ function Reach({ review }: { review: UserAccessReview }) {
                 <Pill tone={entry.k8s_role === 'cluster-admin' ? 'warn' : 'idle'}>
                   {entry.k8s_role}
                 </Pill>
-                <span className="text-[12.5px] text-muted">
+                <span className="text-meta text-muted">
                   {entry.namespaces.length === 0
                     ? 'every namespace'
                     : `${entry.namespaces.length} namespace${entry.namespaces.length === 1 ? '' : 's'}: ${entry.namespaces.join(', ')}`}
@@ -435,7 +430,7 @@ function Reach({ review }: { review: UserAccessReview }) {
                 {entry.grants.map((grant, i) => (
                   <li
                     key={`${grant.origin}-${grant.group_id ?? grant.source ?? ''}-${i}`}
-                    className="flex flex-wrap items-baseline gap-x-2 text-[12.5px] text-muted"
+                    className="flex flex-wrap items-baseline gap-x-2 text-meta text-muted"
                   >
                     <span aria-hidden="true" className="text-faint">
                       ↳
@@ -487,18 +482,17 @@ function Credentials({ rows, live }: { rows: IssuedKubeconfig[]; live: number })
   return (
     <Panel
       title={live === 0 ? 'No live kubeconfig' : `${live} live kubeconfig${live === 1 ? '' : 's'}`}
-      description="A kubeconfig is a file somebody already has. Removing a grant does not take one back - revoking it does."
       actions={
         <Link
           to="/admin/credentials"
-          className="text-[12.5px] text-accent transition-colors hover:underline"
+          className="text-body text-accent transition-colors hover:underline"
         >
           Open the register
         </Link>
       }
     >
       {rows.length === 0 ? (
-        <EmptyState icon={<FileKey aria-hidden="true" className="size-5" />} title="None issued">
+        <EmptyState title="None issued">
           This account has never generated a kubeconfig through kubemg.
         </EmptyState>
       ) : (
@@ -516,17 +510,17 @@ function Credentials({ rows, live }: { rows: IssuedKubeconfig[]; live: number })
             {rows.map((row) => (
               <Row key={row.id}>
                 <Td className="truncate font-data text-fg">{row.cluster_name}</Td>
-                <Td className="text-[12.5px] text-muted">
+                <Td className="text-meta text-muted">
                   {row.k8s_role ?? '-'}
                   {row.namespace ? ` · ${row.namespace}` : ''}
                 </Td>
                 <Td>
                   <Pill tone={row.status === 'active' ? 'ok' : 'idle'}>{row.status}</Pill>
                 </Td>
-                <Td className="text-[12.5px] text-muted" title={formatInstant(row.expires_at)}>
+                <Td className="text-meta text-muted" title={formatInstant(row.expires_at)}>
                   <Age iso={row.expires_at} />
                 </Td>
-                <Td className="text-[12.5px] text-muted">
+                <Td className="text-meta text-muted">
                   {/* Never used is a different fact from used long ago, and the
                       one an auditor asks about first. */}
                   {row.last_used_at ? <Age iso={row.last_used_at} /> : 'Never used'}
@@ -546,18 +540,17 @@ function Sessions({ rows }: { rows: TerminalSession[] }) {
   return (
     <Panel
       title="Recent sessions"
-      description="The last ten interactive sessions this account opened. The full trail, and any recording, is in Activity."
       actions={
         <Link
           to="/admin/recordings"
-          className="text-[12.5px] text-accent transition-colors hover:underline"
+          className="text-body text-accent transition-colors hover:underline"
         >
           Open session recordings
         </Link>
       }
     >
       {rows.length === 0 ? (
-        <EmptyState icon={<Activity aria-hidden="true" className="size-5" />} title="No sessions">
+        <EmptyState title="No sessions">
           This account has not opened a terminal through kubemg.
         </EmptyState>
       ) : (
@@ -574,15 +567,15 @@ function Sessions({ rows }: { rows: TerminalSession[] }) {
             {rows.map((row) => (
               <Row key={row.id}>
                 <Td className="truncate font-data text-fg">{row.cluster}</Td>
-                <Td className="truncate font-data text-[12.5px] text-muted">
+                <Td className="truncate font-data text-meta text-muted">
                   {row.namespace ? `${row.namespace}/` : ''}
                   {row.pod_name ?? '-'}
                   {row.container_name ? ` · ${row.container_name}` : ''}
                 </Td>
-                <Td className="text-[12.5px] text-muted" title={formatInstant(row.started_at)}>
+                <Td className="text-meta text-muted" title={formatInstant(row.started_at)}>
                   <Age iso={row.started_at} />
                 </Td>
-                <Td className="text-[12.5px] text-muted">
+                <Td className="text-meta text-muted">
                   {row.ended_at ? <Age iso={row.ended_at} /> : <Pill tone="ok">open</Pill>}
                 </Td>
               </Row>
@@ -611,7 +604,7 @@ function Fact({
       <p className="label text-faint">{label}</p>
       <p
         title={title}
-        className={`mt-1 min-w-0 truncate text-[13px] text-fg ${data ? 'font-data text-[12.5px]' : ''}`}
+        className={`mt-1 min-w-0 truncate text-body text-fg ${data ? 'font-data text-body' : ''}`}
       >
         {value}
       </p>

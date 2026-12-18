@@ -72,6 +72,7 @@ overridable at runtime from Settings.*
 | `KUBEMG_PUBLIC_URL` | `http://localhost:8080` | The address agents and operators reach this server on. Baked into every generated agent install command and kubeconfig - must be reachable from a **target cluster**, not this process's own listen address. A non-HTTPS value here surfaces as a warning rather than a kubeconfig that silently fails at first use. |
 | `KUBEMG_AGENT_URL` | - | The address agents dial, when clusters reach this server somewhere other than `KUBEMG_PUBLIC_URL` (over the internet while the console stays internal, say). Install packages carry it as `bastion-url` and their download links are rendered on it; kubeconfigs, the console and the browser shell's `kubectl` keep the public URL, so the shell needs the cluster to reach that one too. Unset, agents use the public URL. Boot-time only. Set it before the first boot so a minted certificate covers its host. See [A separate address for agents](kubernetes.md#a-separate-address-for-agents). |
 | `KUBEMG_AGENT_LISTEN_ADDR` | - | `host:port` for a second listener that answers only `GET /agent/v1/tunnel` and the install downloads (`/install/<ticket>/agent.yaml`, `kustomize.tar.gz`), and `404` for everything else. Expose this one at `KUBEMG_AGENT_URL` and keep `KUBEMG_LISTEN_ADDR` internal. It uses the main listener's TLS and plaintext rules; the server refuses to start if it shares a port with either other listener. Unset, there is no second listener. |
+| `KUBEMG_TUNNEL_MAX_RESPONSE_BYTES` | `16777216` (16 MiB) | The most one agent response may be once the server has joined it, in bytes, from 16 MiB to 64 MiB. Raise it when `kubectl` or `helm list` through the proxy is refused as too large; the console pages its lists and is not affected. It is announced to each agent when it connects, so this is the only place to set it. The server holds a response in memory while it joins it, and one tunnel holds at most 128 MiB across responses in flight whatever this is, so give `resources.limits.memory` room for a few. Boot-time only. A value outside the range stops the server from starting. Helm: `agent.tunnelMaxResponseBytes`, in whole bytes. See [Large responses](../clusters/agent.md#large-responses). |
 | `KUBEMG_AGENT_IMAGE` | pinned release image (`ghcr.io/kubemg/kubemg-agent:<version>`) | The agent container image rendered into every generated install manifest. Point this at an internal mirror for an air-gapped install. |
 | `KUBEMG_AGENT_NAMESPACE` | `kubemg-system` | Namespace the agent is installed into on target clusters. Browser shell pods run here too. |
 | `KUBEMG_AGENT_IMAGE_PULL_SECRET` | - | The name of a `docker-registry` Secret in that namespace, for a mirror that requires authentication. The agent and browser shell pods pull with it. Only the name - the Secret is created on each cluster, and the install sheet shows the command. See [Air-gapped installs](air-gapped.md#a-mirror-that-requires-authentication). |
@@ -101,7 +102,7 @@ See [TLS and certificates](tls.md) for the full detail - this is the summary.
 | `KUBEMG_SESSION_RECORDING_DIR` | `/var/lib/kubemg/recordings` | Where `.cast.gz` recordings are written. **Mount this on a persistent volume.** |
 | `KUBEMG_SESSION_RECORDING_MAX_BYTES` | recorder's own default (32 MiB) | Per-recording cap; `0` (or unset) takes the built-in default. |
 | `KUBEMG_SESSION_RECORDING_KEY` | - | 32 bytes, hex or base64 (`openssl rand -base64 32`). Encrypts recordings at rest. Unset, recordings are written in plaintext and the server warns loudly at boot - this is the documented default every existing install starts in, so the warning is informational rather than an error. **Keep the key out of the backup that holds the recordings volume** - a key stored beside the ciphertext it protects defends against nothing, and losing it loses the recordings. |
-| `KUBEMG_SESSION_RECORDING_INPUT` | `true` | Record keystrokes as well as output. `false` keeps only what the container printed - set this where operators type credentials into interactive tools, since that's exactly what a prompt refuses to echo and therefore what dropping input actually loses. |
+| `KUBEMG_SESSION_RECORDING_INPUT` | `false` | Record keystrokes as well as output. Off by default: a pty already echoes ordinary typing, so input capture adds only what a prompt refuses to echo, such as a password or a pasted token. Turn it on only where keystroke forensics outweigh storing those. Before 0.17.4 the default was `true`. |
 
 ## Caching
 
@@ -166,9 +167,9 @@ KUBEMG_TLS_SUPPLIED_DIR=/etc/kubemg/ssl
 # KUBEMG_AGENT_CA_BUNDLE=/etc/kubemg/ssl/proxy-ca.crt
 
 # --- air-gapped / internal registry --------------------------------------
-# KUBEMG_IMAGE=registry.internal/kubemg/kubemg:0.17.3
+# KUBEMG_IMAGE=registry.internal/kubemg/kubemg:0.17.4
 # KUBEMG_POSTGRES_IMAGE=registry.internal/postgres:16-alpine
-# KUBEMG_AGENT_IMAGE=registry.internal/kubemg/kubemg-agent:0.17.3
+# KUBEMG_AGENT_IMAGE=registry.internal/kubemg/kubemg-agent:0.17.4
 # KUBEMG_AGENT_IMAGE_PULL_SECRET=registry-internal
 KUBEMG_AGENT_NAMESPACE=kubemg-system
 
@@ -176,7 +177,7 @@ KUBEMG_AGENT_NAMESPACE=kubemg-system
 KUBEMG_AUDIT_RETENTION_DAYS=30                # also editable at runtime from Settings
 KUBEMG_SESSION_RECORDING_ENABLED=true
 KUBEMG_SESSION_RECORDING_KEY=CHANGE_ME        # openssl rand -base64 32 - keep out of the recordings backup
-KUBEMG_SESSION_RECORDING_INPUT=true
+KUBEMG_SESSION_RECORDING_INPUT=false          # true also stores what prompts do not echo (passwords, pasted tokens)
 
 # --- database ---------------------------------------------------------------
 DB_SSLMODE=require                            # against anything but a loopback/private Postgres

@@ -117,6 +117,11 @@ type Config struct {
 	// browser shell images are pulled with, for a mirror that requires
 	// authentication. Empty names none. `KUBEMG_AGENT_IMAGE_PULL_SECRET`.
 	AgentImagePullSecret string
+	// TunnelMaxResponseBytes is the raw `KUBEMG_TUNNEL_MAX_RESPONSE_BYTES`: the
+	// most one agent response may be once joined, for agents whose own cap was
+	// raised. Empty is the default, 16 MiB. It is parsed, and refused if it is out
+	// of range, where the server starts, so a typo is not a silent default.
+	TunnelMaxResponseBytes string
 	// Shell is the browser shell: a pod KubeMG runs on a target cluster with a
 	// terminal attached to it.
 	Shell Shell
@@ -290,6 +295,8 @@ func Load() Config {
 		AgentImage:           env("KUBEMG_AGENT_IMAGE", agentpkg.DefaultImage),
 		AgentNamespace:       env("KUBEMG_AGENT_NAMESPACE", agentpkg.DefaultNamespace),
 		AgentImagePullSecret: env("KUBEMG_AGENT_IMAGE_PULL_SECRET", ""),
+
+		TunnelMaxResponseBytes: env("KUBEMG_TUNNEL_MAX_RESPONSE_BYTES", ""),
 		Shell: Shell{
 			Enabled: envBool("KUBEMG_SHELL_ENABLED", true),
 			Image:   env("KUBEMG_SHELL_IMAGE", shell.DefaultImage),
@@ -304,7 +311,10 @@ func Load() Config {
 			Dir:      env("KUBEMG_SESSION_RECORDING_DIR", "/var/lib/kubemg/recordings"),
 			MaxBytes: int64(envInt("KUBEMG_SESSION_RECORDING_MAX_BYTES", 0)),
 			Key:      env("KUBEMG_SESSION_RECORDING_KEY", ""),
-			Input:    envBool("KUBEMG_SESSION_RECORDING_INPUT", true),
+			// Off unless asked for: a keystroke a prompt refuses to echo (a password,
+			// a pasted token) is the one thing input capture adds, and it is the
+			// one thing not worth storing (#390).
+			Input: envBool("KUBEMG_SESSION_RECORDING_INPUT", false),
 		},
 		TLS: TLS{
 			Enabled:  envBool("KUBEMG_TLS_ENABLED", false),

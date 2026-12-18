@@ -94,7 +94,7 @@ describe('GitopsObjectPanel', () => {
     draw()
 
     expect(await screen.findByText('Unknown')).toBeTruthy()
-    expect(screen.getByText(/corrects drift rather than recording it/)).toBeTruthy()
+    expect(screen.getByText(/corrects drift without recording it/)).toBeTruthy()
   })
 
   it('explains a record that is not in this cluster', async () => {
@@ -197,7 +197,6 @@ describe('GitopsObjectPanel', () => {
     const sheet = await screen.findByRole('region', { name: 'Last change through kubemg' })
     expect(sheet.textContent).toContain('alice')
     expect(sheet.textContent).toContain('patch')
-    expect(sheet.textContent).toContain('outside kubemg')
     expect(screen.getAllByRole('link', { name: /Open in Argo CD/ })).toHaveLength(2)
   })
 

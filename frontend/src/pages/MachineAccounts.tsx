@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Bot, Check, KeyRound, Network, Plus, PowerOff, Trash2 } from 'lucide-react'
+import { Bot, KeyRound, Network, Plus, PowerOff, Trash2 } from 'lucide-react'
 import {
   assignPermission,
   createMachineAccount,
@@ -25,12 +25,12 @@ import {
   IconButton,
   Notice,
   OBJECT_NAME,
-  Panel,
   Row,
   SearchInput,
   Select,
   Sheet,
   StatTile,
+  StatTiles,
   Table,
   Td,
   Th,
@@ -154,7 +154,6 @@ export function MachineAccounts() {
   return (
     <AppShell
       title="Machine accounts"
-      description="Automation that acts under its own name."
       docs={DOCS.pages.machineAccounts}
       actions={
         <Button variant="primary" onClick={() => setCreateOpen(true)}>
@@ -167,13 +166,12 @@ export function MachineAccounts() {
         {error ? <Notice tone="error">{error}</Notice> : null}
         {rowError ? <Notice tone="error">{rowError}</Notice> : null}
 
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatTiles counts={[accounts.length]} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatTile icon={Bot} label="Accounts" value={accounts.length} />
           <StatTile
             icon={Network}
             label="With cluster access"
             value={accounts.filter((entry) => entry.access.length > 0).length}
-            sub={`of ${accounts.length}`}
           />
           <StatTile
             icon={KeyRound}
@@ -187,9 +185,7 @@ export function MachineAccounts() {
             value={accounts.filter((entry) => !entry.is_active).length}
             tone={accounts.some((entry) => !entry.is_active) ? 'warn' : 'neutral'}
           />
-        </div>
-
-        <SetupPath accounts={accounts} />
+        </StatTiles>
 
         <div className="card min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
@@ -199,11 +195,11 @@ export function MachineAccounts() {
               label="Filter machine accounts"
               placeholder="Filter by name…"
             />
-            <span className="ml-auto text-[13px] text-muted">
-              {visible.length === accounts.length
-                ? `${accounts.length} ${accounts.length === 1 ? 'account' : 'accounts'}`
-                : `${visible.length} of ${accounts.length}`}
-            </span>
+            {visible.length === accounts.length ? null : (
+              <span className="ml-auto text-body text-muted">
+                {visible.length} of {accounts.length}
+              </span>
+            )}
           </div>
 
           <Table>
@@ -237,7 +233,7 @@ export function MachineAccounts() {
                     </Td>
                     <Td className="hidden md:table-cell">
                       {row.access.length === 0 ? (
-                        <span className="text-[12.5px] text-warn">no cluster access</span>
+                        <span className="text-body text-warn">no cluster access</span>
                       ) : (
                         <span className="flex flex-wrap gap-1">
                           {row.access.map((grant) => (
@@ -248,12 +244,12 @@ export function MachineAccounts() {
                         </span>
                       )}
                     </Td>
-                    <Td className="font-data text-[12.5px] text-muted">
+                    <Td className="font-data text-meta text-muted">
                       {row.token_count === 0
                         ? '-'
                         : `${row.active_tokens} live / ${row.token_count}`}
                     </Td>
-                    <Td className="hidden text-[12.5px] text-muted lg:table-cell">
+                    <Td className="hidden text-meta text-muted lg:table-cell">
                       <Age iso={row.last_used_at} />
                     </Td>
                     <Td>
@@ -324,11 +320,9 @@ export function MachineAccounts() {
           </Table>
 
           {!loading && visible.length === 0 ? (
-            <p className="flex flex-col items-center gap-2 border-t border-line-soft px-4 py-10 text-center text-[13px] text-muted">
+            <p className="flex flex-col items-center gap-2 border-t border-line-soft px-4 py-10 text-center text-body text-muted">
               <Bot aria-hidden="true" className="size-5 text-faint" />
-              {accounts.length === 0
-                ? 'No machine accounts yet. Add one for the pipeline that needs a kubeconfig - you grant it a cluster next, and issue its credential after that.'
-                : 'Nothing matches that filter.'}
+              {accounts.length === 0 ? 'No machine accounts' : 'Nothing matches that filter'}
             </p>
           ) : null}
         </div>
@@ -376,68 +370,6 @@ export function MachineAccounts() {
   )
 }
 
-/**
- * SetupPath is the order the three surfaces on this page have to be used in.
- *
- * Every piece was already here — a create button, a grant form inside the
- * account sheet, an issue button on the row — and none of them said that a
- * credential is refused until the grant exists, or that the grant lives one
- * click inside the account's own name. The steps are drawn from the fleet
- * rather than from a counter, so the strip reads as where this installation
- * actually is rather than as a tutorial that never finishes.
- */
-export function SetupPath({ accounts }: { accounts: MachineAccount[] }) {
-  const steps = [
-    {
-      label: 'Add the account',
-      body: 'The name the cluster sees as the caller. It never signs in and holds no password.',
-      done: accounts.length > 0,
-    },
-    {
-      label: 'Grant it a cluster',
-      body: 'Open its name, then pick a cluster, a role and the namespaces. Until this exists a credential would authenticate and then be refused.',
-      done: accounts.some((account) => account.access.length > 0),
-    },
-    {
-      label: 'Issue a credential',
-      body: 'The key button on the row. It hands back a kubeconfig once - paste it into whatever holds it, and revoke it here when that changes.',
-      done: accounts.some((account) => account.active_tokens > 0),
-    },
-  ]
-
-  return (
-    <Panel title="What a machine account needs, in order" eyebrow="Path">
-      <ol className="grid gap-3 p-5 md:grid-cols-3">
-        {steps.map((step, index) => (
-          <li
-            key={step.label}
-            className={`flex min-w-0 gap-3 rounded-card border p-4 ${
-              step.done ? 'border-accent-line bg-surface' : 'border-line-soft bg-raised/40'
-            }`}
-          >
-            {/* A step taken trades its number for a check: the strip reads as
-                where this installation is, not as a tutorial that never ends. */}
-            <span
-              aria-hidden="true"
-              className={`grid size-8 shrink-0 place-items-center rounded-full text-[13px] font-semibold ${
-                step.done
-                  ? 'bg-accent-fill text-on-accent'
-                  : 'border border-line bg-surface font-data text-muted'
-              }`}
-            >
-              {step.done ? <Check className="size-4" /> : index + 1}
-            </span>
-            <span className="flex min-w-0 flex-col gap-1">
-              <span className="text-[14px] font-semibold text-fg">{step.label}</span>
-              <span className="text-[13px] leading-relaxed text-muted">{step.body}</span>
-            </span>
-          </li>
-        ))}
-      </ol>
-    </Panel>
-  )
-}
-
 function CreateMachineAccountSheet({
   onClose,
   onCreated,
@@ -466,7 +398,6 @@ function CreateMachineAccountSheet({
 
   return (
     <Sheet
-      eyebrow="Programmatic access"
       title="Add a machine account"
       onClose={onClose}
       onSubmit={submit}
@@ -484,7 +415,7 @@ function CreateMachineAccountSheet({
       <Field
         label="Name"
         htmlFor="machine-username"
-        hint="This is the name the cluster sees as the caller, so keep it recognisable in a RoleBinding and in the audit trail: lowercase letters, digits, dots, dashes and underscores."
+        hint="Lowercase letters, digits, dots, dashes and underscores."
       >
         <TextInput
           id="machine-username"
@@ -498,7 +429,7 @@ function CreateMachineAccountSheet({
       <Field
         label="Owner"
         htmlFor="machine-email"
-        hint="Who to ask about a credential nobody recognises. Optional, and the one thing that makes an abandoned token actionable rather than merely visible."
+        hint="Optional. Who to ask about its credentials."
       >
         <TextInput
           id="machine-email"
@@ -510,9 +441,7 @@ function CreateMachineAccountSheet({
       </Field>
 
       <Notice tone="info">
-        A machine account never signs in and holds no password. It can never be an administrator:
-        what it may do is decided entirely by the cluster grant you give it next. Creating it opens
-        that grant, and the credential comes after it.
+        Next you grant it a cluster, then issue its credential.
       </Notice>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
@@ -632,7 +561,6 @@ function MachineAccountSheet({
 
   return (
     <Sheet
-      eyebrow="Machine account"
       width="lg"
       title={<span className="font-data text-accent">{account.username}</span>}
       onClose={onClose}
@@ -652,9 +580,8 @@ function MachineAccountSheet({
       <section className="flex flex-col gap-3">
         <h3 className="label">Cluster access</h3>
         {account.access.length === 0 ? (
-          <p className="text-[13px] text-muted">
-            No access yet. A credential issued before a grant exists authenticates and is then
-            refused by the cluster, so kubemg will not issue one.
+          <p className="text-body text-muted">
+            No access yet. Grant a cluster before issuing a credential.
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -663,9 +590,9 @@ function MachineAccountSheet({
                 key={entry.cluster_id}
                 className="flex items-center gap-3 rounded-control border border-line-soft px-3 py-2"
               >
-                <span className="font-data text-[13px] text-fg">{entry.cluster_name}</span>
+                <span className="font-data text-body text-fg">{entry.cluster_name}</span>
                 <Pill tone="idle" dot={false}>{entry.k8s_role}</Pill>
-                <span className="truncate text-[12.5px] text-muted">
+                <span className="truncate text-meta text-muted">
                   {entry.namespaces.length > 0
                     ? entry.namespaces.join(', ')
                     : 'every namespace the role allows'}
@@ -717,7 +644,7 @@ function MachineAccountSheet({
           <Field
             label="Namespaces"
             htmlFor="machine-namespaces"
-            hint="Comma-separated. Leave empty for every namespace the role allows - a pipeline that deploys one service should name it."
+            hint="Comma-separated. Empty means every namespace."
           >
             <TextInput
               id="machine-namespaces"
@@ -738,10 +665,10 @@ function MachineAccountSheet({
       <section className="flex flex-col gap-3 border-t border-line-soft pt-4">
         <h3 className="label">Credentials</h3>
         {tokens.length === 0 ? (
-          <p className="text-[13px] text-muted">
+          <p className="text-body text-muted">
             {account.access.length === 0
-              ? 'None issued yet, and none can be until this account holds a cluster grant above.'
-              : 'None issued yet. “Issue a credential” hands back a kubeconfig once, for whatever is going to hold it.'}
+              ? 'None issued. Grant a cluster first.'
+              : 'None issued.'}
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -750,19 +677,19 @@ function MachineAccountSheet({
                 key={token.id}
                 className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-control border border-line-soft px-3 py-2"
               >
-                <span className="text-[13px] text-fg">{token.name}</span>
-                <span className="font-data text-[12px] text-faint">{token.hint}…</span>
+                <span className="text-body text-fg">{token.name}</span>
+                <span className="font-data text-meta text-faint">{token.hint}…</span>
                 <Pill tone={token.status === 'active' ? 'ok' : 'idle'}>{token.status}</Pill>
-                <span className="text-[12.5px] text-muted">
+                <span className="text-meta text-muted">
                   {token.cluster_name ?? `cluster ${token.cluster_id}`}
                   {token.namespace ? ` · ${token.namespace}` : ''}
                 </span>
-                <span className="text-[12.5px] text-muted">
+                <span className="text-meta text-muted">
                   {token.expires_at
                     ? `expires ${relativeAge(token.expires_at)}`
                     : 'never expires'}
                 </span>
-                <span className="text-[12.5px] text-muted">
+                <span className="text-meta text-muted">
                   {token.last_used_at ? `used ${relativeAge(token.last_used_at)}` : 'never used'}
                 </span>
                 {token.status === 'active' ? (

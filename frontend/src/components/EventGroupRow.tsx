@@ -49,27 +49,27 @@ export function EventGroupRow({
 
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-[11px] text-faint">{group.object.kind}</span>
-            <span className="truncate font-data text-[13px] text-fg">
+            <span className="text-meta text-faint">{group.object.kind}</span>
+            <span className="truncate font-data text-body text-fg">
               {group.object.namespace ? (
                 <span className="text-faint">{group.object.namespace}/</span>
               ) : null}
               {group.object.name}
             </span>
-            <span className={`text-[12.5px] ${warning ? 'text-warn' : 'text-muted'}`}>
+            <span className={`text-meta ${warning ? 'text-warn' : 'text-muted'}`}>
               {group.reason}
             </span>
           </span>
           {/* The newest message, which is the one describing the state now. */}
-          <span className="truncate text-[12.5px] text-muted">{group.message}</span>
+          <span className="truncate text-meta text-muted">{group.message}</span>
         </span>
 
         {/* A count of firings, not of rows: 41 means the cluster said it 41
             times, which is the number that tells a flake from a loop. */}
         {group.count > 1 ? (
-          <span className="shrink-0 font-data text-[12px] text-faint">×{group.count}</span>
+          <span className="shrink-0 font-data text-meta text-faint">×{group.count}</span>
         ) : null}
-        <span className="shrink-0 text-[12px] text-muted"><Age iso={group.last_seen} /></span>
+        <span className="shrink-0 text-meta text-muted"><Age iso={group.last_seen} /></span>
       </button>
 
       {open ? (
@@ -78,32 +78,32 @@ export function EventGroupRow({
             <div key={`${entry.type}/${entry.reason}`} className="flex flex-col gap-0.5">
               <span className="flex flex-wrap items-baseline gap-x-2">
                 <span
-                  className={`text-[12.5px] font-medium ${
+                  className={`text-body font-medium ${
                     entry.type === 'Warning' ? 'text-warn' : 'text-fg'
                   }`}
                 >
                   {entry.reason}
                 </span>
                 {entry.count > 1 ? (
-                  <span className="font-data text-[11.5px] text-faint">×{entry.count}</span>
+                  <span className="font-data text-meta text-faint">×{entry.count}</span>
                 ) : null}
                 {entry.source ? (
-                  <span className="text-[11.5px] text-faint">{entry.source}</span>
+                  <span className="text-meta text-faint">{entry.source}</span>
                 ) : null}
                 {/* First and last, because "started twenty minutes ago and is
                     still going" is a different problem from "happened once". */}
-                <span className="text-[11.5px] text-faint">
+                <span className="text-meta text-faint">
                   {entry.first_seen && entry.first_seen !== entry.last_seen
                     ? `${relativeAge(entry.first_seen)} → ${relativeAge(entry.last_seen)}`
                     : relativeAge(entry.last_seen)}
                 </span>
               </span>
-              <span className="text-[12.5px] leading-relaxed text-muted">{entry.message}</span>
+              <span className="text-meta text-muted">{entry.message}</span>
             </div>
           ))}
 
           {group.entries_truncated ? (
-            <p className="text-[12px] text-faint">
+            <p className="text-meta text-faint">
               This object produced more distinct reasons than are shown; its own Describe tab reads
               only its events.
             </p>

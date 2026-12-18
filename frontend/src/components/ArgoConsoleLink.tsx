@@ -28,7 +28,7 @@ export function ArgoConsoleLink({
       title={href}
       aria-label={ariaLabel}
       onClick={(event) => event.stopPropagation()}
-      className={`inline-flex max-w-full items-center gap-1.5 text-[12.5px] font-medium text-accent transition-colors hover:text-accent-hover ${className}`}
+      className={`inline-flex max-w-full items-center gap-1.5 text-body font-medium text-accent transition-colors hover:text-accent-hover ${className}`}
     >
       <span className="truncate">{label}</span>
       <ExternalLink aria-hidden="true" className="size-3.5 shrink-0" />

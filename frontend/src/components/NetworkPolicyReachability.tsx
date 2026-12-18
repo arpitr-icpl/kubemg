@@ -53,7 +53,7 @@ export function ReachabilityTab({
     }
   }, [cluster.id, kind, name, namespace])
 
-  if (loading && !result) return <p className="text-[13px] text-muted">Reading NetworkPolicies…</p>
+  if (loading && !result) return <p className="text-body text-muted">Reading NetworkPolicies…</p>
   if (error) return <Notice tone="error">{error}</Notice>
   if (!result) return null
 
@@ -98,23 +98,15 @@ export function ReachabilityTab({
                   .map(([key, value]) => (
                     <li
                       key={key}
-                      className="flex max-w-full min-w-0 items-center gap-1 rounded-chip border border-line bg-raised px-2 py-1 font-data text-[12px]"
+                      className="flex max-w-full min-w-0 items-center gap-1 rounded-chip border border-line bg-raised px-2 py-1 font-data text-meta"
                     >
                       <span className="shrink-0 text-muted">{key}</span>
                       <span className="truncate text-fg">{value}</span>
                     </li>
                   ))}
               </ul>
-              {/* A Deployment's pods can drift from its template after the
-                  fact — a hand-applied patch, a mutating webhook — and a
-                  policy matches whatever labels the running pod actually
-                  carries. Saying which source this came from is what keeps
-                  that gap honest rather than silently assumed away. */}
               {result.label_source === 'pod template' ? (
-                <p className="text-[12px] text-muted">
-                  Read off the pod template. A running pod can carry additional labels a webhook or a
-                  manual change added afterwards - this does not see those.
-                </p>
+                <p className="text-meta text-muted">Labels read from the pod template.</p>
               ) : null}
             </div>
           ) : null}
@@ -159,19 +151,19 @@ function Direction({
 
       {covered ? (
         <>
-          <p className="text-[12px] text-muted">
+          <p className="text-meta text-muted">
             Selected by {policies.length === 1 ? policies[0] : `${policies.length} policies`}
             {policies.length > 1 ? `: ${policies.join(', ')}` : ''}.
           </p>
           {peers.length === 0 ? (
-            <p className="text-[12.5px] text-fg">Denies everything: no rule permits any peer.</p>
+            <p className="text-body text-fg">Denies everything: no rule permits any peer.</p>
           ) : (
             <ul className="flex flex-col gap-1.5">
-              <li className="text-[12px] text-faint">{peerLabel}:</li>
+              <li className="text-meta text-faint">{peerLabel}:</li>
               {peers.map((peer, index) => (
                 <li
                   key={index}
-                  className="rounded-control border border-line bg-raised px-2.5 py-1.5 font-data text-[12.5px] text-fg"
+                  className="rounded-control border border-line bg-raised px-2.5 py-1.5 font-data text-body text-fg"
                 >
                   <PeerText peer={peer} />
                 </li>

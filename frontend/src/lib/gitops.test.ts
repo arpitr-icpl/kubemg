@@ -70,7 +70,7 @@ describe('autoHealSentence', () => {
 
 describe('per-object state', () => {
   it('explains Flux and stays quiet for Argo CD', () => {
-    expect(perObjectNote('flux-kustomization')).toMatch(/corrects drift rather than recording it/)
+    expect(perObjectNote('flux-kustomization')).toMatch(/corrects drift without recording it/)
     expect(perObjectNote('argocd')).toBeNull()
   })
 

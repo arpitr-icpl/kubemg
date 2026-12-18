@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ExternalLink, ScrollText, Search } from 'lucide-react'
+import { ExternalLink, Search } from 'lucide-react'
 import { queryError, queryLogs, unconfigured } from '../api/client'
 import type { Cluster, LogEntry, LogQueryResult } from '../api/types'
 import { queryRangeLabel } from '../lib/timerange'
 import { formatClock } from '../lib/time'
+import { useSource } from '../lib/useSource'
 import { useTimeRange } from '../state/timerange-context'
 import { Button, EmptyState, Notice, TextInput } from './primitives'
 
@@ -61,6 +62,8 @@ export function LogExplorer({
      LogsQL it just ran — see MetricsChart for why it is not built here. */
   const [explore, setExplore] = useState<string | null>(null)
 
+  const source = useSource(cluster.id, 'logs')
+
   const load = useCallback(async () => {
     setLoading(true)
     try {
@@ -86,26 +89,22 @@ export function LogExplorer({
   }, [cluster.id, namespace, pod, container, applied, range])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    if (source === 'on') void load()
+  }, [load, source])
 
-  if (missing) {
+  if (source === 'off' || missing) {
     return (
       <div className="card p-4">
         <EmptyState
-          icon={<ScrollText aria-hidden="true" className="size-5" />}
           title="No logs datasource"
-        >
-          This cluster ships its logs nowhere kubemg knows about, so there is no history
-          to search - a pod&rsquo;s own log is all there is, and it goes when the pod does.
-          {onConfigure ? (
-            <span className="mt-3 block">
+          action={
+            onConfigure ? (
               <Button type="button" onClick={onConfigure}>
                 Configure a datasource
               </Button>
-            </span>
-          ) : null}
-        </EmptyState>
+            ) : undefined
+          }
+        />
       </div>
     )
   }
@@ -144,7 +143,7 @@ export function LogExplorer({
         </Button>
       </form>
 
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+      <div className="flex flex-wrap items-center gap-2 text-meta text-muted">
         <span className="font-data">{entries.length}</span>
         <span>lines</span>
         {/* The window is set in the header now, so the results say which one
@@ -181,8 +180,7 @@ export function LogExplorer({
 
       {result?.limited ? (
         <Notice tone="info">
-          This is the newest page of results and there are more inside this window. Narrow
-          the range or the search to see further back.
+          Showing the newest results. Narrow the range to see more.
         </Notice>
       ) : null}
 
@@ -192,16 +190,16 @@ export function LogExplorer({
 
       {!loading && entries.length === 0 && !error ? (
         <div className="py-6">
-          <p className="text-center text-[13px] text-muted">
+          <p className="text-center text-body text-muted">
             Nothing matched in this window.
           </p>
           <details className="mt-3">
-            <summary className="cursor-pointer text-center text-[12px] text-faint">
+            <summary className="cursor-pointer text-center text-meta text-faint">
               What kubemg asked for
             </summary>
             {/* An empty result is usually a shipper writing different field names
                 than the query expects, which is invisible without the query. */}
-            <pre className="mt-2 overflow-x-auto rounded-control border border-line bg-sunken p-2.5 font-mono text-[11.5px] text-muted">
+            <pre className="mt-2 overflow-x-auto rounded-control border border-line bg-sunken p-2.5 font-mono text-code text-muted">
               {result?.query}
             </pre>
           </details>
@@ -241,7 +239,7 @@ function LogLines({
         {entries.map((entry, index) => (
           <li
             key={`${entry.at}/${entry.pod ?? ''}/${index}`}
-            className="defer-row flex gap-3 px-3 py-1.5 font-mono text-[12px] leading-relaxed [contain-intrinsic-size:auto_28px]"
+            className="defer-row flex gap-3 px-3 py-1.5 font-mono text-code [contain-intrinsic-size:auto_28px]"
           >
             <span className="shrink-0 text-faint tabular-nums">{clockTime(entry.at)}</span>
 

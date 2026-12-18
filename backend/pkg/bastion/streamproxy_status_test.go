@@ -300,3 +300,82 @@ func TestACleanCloseWithNoStatusIsAFailure(t *testing.T) {
 		return false
 	})
 }
+
+// kubectl tries a WebSocket, and on any refusal tries again over SPDY and prints
+// that second answer. It used to be the gateway's own 405, over whatever the
+// cluster had said. This is kubectl's own pair of executors.
+func TestKubectlPrintsWhyTheClusterRefusedAnExec(t *testing.T) {
+	const denied = `pods "web-0" is forbidden: User "kubemg:u:admin" cannot %s resource "pods/exec"`
+	status := func(code int, reason, message string) Response {
+		body, _ := json.Marshal(map[string]any{
+			"kind": "Status", "apiVersion": "v1", "status": "Failure", "message": message, "reason": reason, "code": code,
+		})
+		return Response{Status: code, Header: map[string][]string{"Content-Type": {"application/json"}}, Body: body}
+	}
+	upgrade := status(http.StatusBadRequest, "BadRequest", "Upgrade request required")
+
+	for _, tc := range []struct {
+		name   string
+		answer func(Request) Response
+		want   string
+	}{
+		{"forbidden", func(r Request) Response {
+			return status(http.StatusForbidden, "Forbidden", strings.Replace(denied, "%s", strings.ToLower(r.Method), 1))
+		}, "cannot get resource"},
+		{"forbidden to create only", func(r Request) Response {
+			if r.Method == http.MethodGet {
+				return upgrade
+			}
+			return status(http.StatusForbidden, "Forbidden", strings.Replace(denied, "%s", "create", 1))
+		}, "cannot create resource"},
+		{"no such container", func(Request) Response {
+			return status(http.StatusBadRequest, "BadRequest", "container nope is not valid for pod web-0")
+		}, "container nope is not valid"},
+		{"allowed, over SPDY", func(Request) Response { return upgrade }, "KUBECTL_REMOTE_COMMAND_WEBSOCKETS=true"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newHarness(t)
+			h.addCluster(1, "prod-eu", "kmg_valid")
+			admin := h.addUser(10, "admin", db.SystemRoleAdmin)
+			refuse := func(a *fakeAgent, id string, _ StreamOpen) {
+				_ = a.send(Message{Type: MessageStreamStart, ID: id, StreamStart: &StreamStart{
+					Status: http.StatusForbidden, Error: "refused",
+				}})
+			}
+			answer := func(r Request) Response {
+				for name := range r.Header {
+					if strings.EqualFold(name, "Upgrade") || strings.EqualFold(name, "Connection") {
+						t.Errorf("the question carries %s, which could open a session", name)
+					}
+				}
+				return tc.answer(r)
+			}
+			if _, err := h.dialStreamingAgent("kmg_valid", answer, refuse); err != nil {
+				t.Fatalf("dial agent: %v", err)
+			}
+			waitFor(t, func() bool { return h.gateway.Registry().Connected(1) })
+
+			target, _ := url.Parse(h.server.URL +
+				"/api/v1/clusters/1/proxy/api/v1/namespaces/team-a/pods/web-0/exec?command=sh&stdout=true")
+			config := &rest.Config{Host: h.server.URL, BearerToken: h.token(admin)}
+			ws, err := remotecommand.NewWebSocketExecutor(config, http.MethodGet, target.String())
+			if err != nil {
+				t.Fatal(err)
+			}
+			spdy, err := remotecommand.NewSPDYExecutor(config, http.MethodPost, target)
+			if err != nil {
+				t.Fatal(err)
+			}
+			executor, err := remotecommand.NewFallbackExecutor(ws, spdy, func(error) bool { return true })
+			if err != nil {
+				t.Fatal(err)
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			err = executor.StreamWithContext(ctx, remotecommand.StreamOptions{Stdout: io.Discard})
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want it to say %q", err, tc.want)
+			}
+		})
+	}
+}

@@ -108,7 +108,6 @@ export function AddFactorSheet({
   return (
     <Sheet
       title={status.enrolled ? 'Add another factor' : 'Set up a second factor'}
-      eyebrow="Your account"
       onClose={onClose}
       onSubmit={
         proof || kind === null
@@ -142,16 +141,11 @@ export function AddFactorSheet({
         />
       ) : kind === null ? (
         <>
-          <p className="text-[13px] leading-relaxed text-muted">What will you sign in with?</p>
+          <p className="text-body text-muted">What will you sign in with?</p>
           <FactorKindChoice onChoose={setKind} />
         </>
       ) : (
         <>
-          <p className="text-[13px] leading-relaxed text-muted">
-            {kind === 'webauthn'
-              ? 'A security key or a passkey - a YubiKey, Touch ID, Windows Hello, a phone - then asks for a touch after your password.'
-              : 'An authenticator app - 1Password, Google Authenticator, Microsoft Authenticator, any that speaks TOTP - then asks for its six digits after your password.'}
-          </p>
           {kind === 'totp' && status.webauthn && !status.webauthn.available && status.webauthn.reason ? (
             <Notice tone="info">{status.webauthn.reason}</Notice>
           ) : null}
@@ -214,7 +208,6 @@ export function RemoveFactorSheet({
   return (
     <Sheet
       title={`Remove ${factor.name}`}
-      eyebrow="Your account"
       onClose={onClose}
       onSubmit={(event: FormEvent<HTMLFormElement>) => {
         event.preventDefault()
@@ -283,7 +276,6 @@ export function RecoveryCodesSheet({
   return (
     <Sheet
       title="New recovery codes"
-      eyebrow="Your account"
       onClose={codes ? onReplaced : onClose}
       onSubmit={
         codes
@@ -310,8 +302,8 @@ export function RecoveryCodesSheet({
         <RecoveryCodes codes={codes} account={account} continueLabel="Done" onContinue={onReplaced} />
       ) : (
         <>
-          <p className="text-[13px] leading-relaxed text-muted">
-            Ten new codes replace the ones you have - every old code stops working, used or not.
+          <p className="text-body text-muted">
+            Ten new codes replace the old ones, which stop working.
           </p>
           {error ? <Notice tone="error">{error}</Notice> : null}
           <CurrentProofField

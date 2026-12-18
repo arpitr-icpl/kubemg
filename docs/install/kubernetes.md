@@ -54,11 +54,13 @@ kubectl create secret generic kubemg-keys -n kubemg \
 `KUBEMG_SESSION_RECORDING_KEY` encrypts recordings. **Keep a copy of both
 outside the cluster:** the server will not start without the secret key. The
 Secret may also carry `KUBEMG_ADMIN_PASSWORD` and `JWT_SECRET`; every key is
-optional.
+optional. See [Credentials encrypted at rest](database.md#credentials-encrypted-at-rest)
+for the full impact of losing the key, how to retrieve it from a running
+install for backup, and the step-by-step rotation procedure.
 
 ```bash
 helm install kubemg oci://ghcr.io/kubemg/charts/kubemg \
-  --version 0.17.3 --namespace kubemg \
+  --version 0.17.4 --namespace kubemg \
   --set publicURL=https://kubemg.example.com \
   --set database.host=postgres.example.internal \
   --set database.existingSecret=kubemg-db \
@@ -267,6 +269,7 @@ its explanation. The ones most installs touch:
 | `recordings.persistence.*` | on, `20Gi`, `ReadWriteOnce` | The session-recordings volume. `existingClaim` uses one you made. |
 | `service.type` / `.port` | `ClusterIP` / 443 (80 in edge mode) | What exposes the pod. |
 | `ingress.*` | off | See [Exposing it](#exposing-it). |
+| `agent.tunnelMaxResponseBytes` | - | The most one agent response may be once joined, in whole bytes (16 to 64 MiB; `33554432`, not `32Mi`). Announced to the agents, so it is the only setting. See [Large responses](../clusters/agent.md#large-responses). |
 | `agent.url` / `agent.endpoint.enabled` | - / `false` | A separate address for agents, and a listener and Service that answer only them. See [A separate address for agents](#a-separate-address-for-agents). |
 | `trustedProxies` | - | IPs or CIDRs whose `X-Forwarded-For` is believed (`KUBEMG_TRUSTED_PROXIES`). Unset, every audit row records the connecting peer - in edge mode, the ingress controller. Set it to the controller's pod range to record the real client. |
 | `metrics.enabled` / `.serviceMonitor.enabled` | off / off | [Prometheus metrics](metrics.md) on their own port, behind their own `ClusterIP` Service - never the one agents reach. |
@@ -286,7 +289,7 @@ the certificate is minted by the server and kept in its database.
 So you can also render and apply without Helm on the cluster:
 
 ```bash
-helm template kubemg oci://ghcr.io/kubemg/charts/kubemg --version 0.17.3 \
+helm template kubemg oci://ghcr.io/kubemg/charts/kubemg --version 0.17.4 \
   --namespace kubemg -f values.yaml > kubemg.yaml
 kubectl apply -n kubemg -f kubemg.yaml
 ```

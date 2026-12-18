@@ -97,7 +97,7 @@ describe('the namespace block', () => {
     )
 
     // Replicas are summed into their workload: api is 400m of 1000m.
-    expect(root.textContent).toContain('Consumption by workload')
+    expect(root.textContent).toContain('Usage by workload')
     expect(root.textContent).toContain('1.00')
     const legend = screen.getByTitle('Deployment api - 2 pods')
     expect(legend.textContent).toContain('400m')
@@ -126,7 +126,7 @@ describe('the namespace block', () => {
         history={{ open: false, onToggle }}
       />,
     )
-    const door = screen.getByRole('button', { name: /Show usage history/ })
+    const door = screen.getByRole('button', { name: /Usage history/ })
     expect(door.getAttribute('aria-expanded')).toBe('false')
     fireEvent.click(door)
     expect(onToggle).toHaveBeenCalledTimes(1)
@@ -141,7 +141,7 @@ describe('the namespace block', () => {
       />,
     )
     expect(
-      screen.getByRole('button', { name: /Hide usage history/ }).getAttribute('aria-expanded'),
+      screen.getByRole('button', { name: /Usage history/ }).getAttribute('aria-expanded'),
     ).toBe('true')
   })
 
@@ -154,9 +154,9 @@ describe('the namespace block', () => {
         onOpenPod={() => {}}
       />,
     )
-    expect(root.textContent).toContain('No live sample for this namespace.')
+    expect(root.textContent).toContain('No usage')
     expect(root.textContent).toContain('metrics-server is not installed')
-    expect(root.textContent).toContain('No pod here declares a limit')
+    expect(root.textContent).toContain('No limits set')
     expect(screen.queryByTitle('Show only restarting pods')).toBeNull()
   })
 })

@@ -2,6 +2,7 @@ package bastion
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/kubemg/kubemg/backend/pkg/auditpolicy"
 	"github.com/kubemg/kubemg/backend/pkg/auth"
@@ -111,6 +113,10 @@ type ProxyStore interface {
 	UserByID(ctx context.Context, id uint) (*db.User, error)
 	ClusterByID(ctx context.Context, id uint) (*db.Cluster, error)
 	AccessForUser(ctx context.Context, userID uint) (map[uint]db.UserClusterAccess, error)
+	// ForgetAgentTeamGroup withdraws a team group's confirmation on a cluster,
+	// for the one case where the cluster shows the confirmation was wrong. See
+	// withdrawStaleGroup.
+	ForgetAgentTeamGroup(ctx context.Context, clusterID uint, name string) (bool, error)
 }
 
 // Proxy replays a client's Kubernetes API calls down a cluster's agent tunnel
@@ -275,7 +281,8 @@ func (p *Proxy) Handle(c *gin.Context) {
 		Method:             c.Request.Method,
 		Path:               path,
 		ImpersonatedUser:   ImpersonationUser(user),
-		ImpersonatedGroups: ImpersonationGroups(grant.K8sRole),
+		ImpersonatedGroups: ImpersonationGroups(grant, cluster),
+		WithheldTeamGroups: WithheldTeamGroups(grant, cluster),
 	}
 	parsed := ParsePath(path)
 	event.Namespace = parsed.Namespace
@@ -365,12 +372,15 @@ func (p *Proxy) Handle(c *gin.Context) {
 		return
 	}
 
-	header := forwardHeaders(c.Request.Header, user, grant)
+	header := forwardHeaders(c.Request.Header, user, cluster, grant)
 
 	// exec and attach need a live channel in both directions; a watch or a
 	// followed log needs one that stays open. Both are streams, and neither
 	// fits the request/response pair below.
 	switch {
+	case spdySession(c.Request, parsed, path):
+		p.refuseSPDYSession(c, tunnel, &event, header)
+		return
 	case wantsUpgrade(parsed):
 		event.Streaming = true
 		// One id for the whole session, carried on both of its audit records and
@@ -395,20 +405,64 @@ func (p *Proxy) Handle(c *gin.Context) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), proxyTimeout)
 	defer cancel()
 
-	resp, err := tunnel.Do(ctx, &Request{
-		Method: c.Request.Method,
-		Path:   path,
-		Header: header,
-		Body:   body,
-	})
-	if err != nil {
-		status, message := tunnelFailure(err)
-		p.fail(c, &event, status, message)
-		return
-	}
-	if resp.Error != "" {
-		p.fail(c, &event, http.StatusBadGateway, "the in-cluster agent could not reach the API server: "+resp.Error)
-		return
+	var resp *Response
+	for withdrawn := 0; ; withdrawn++ {
+		resp, err = tunnel.Do(ctx, &Request{
+			Method: c.Request.Method,
+			Path:   path,
+			Header: header,
+			Body:   body,
+		})
+		if err != nil {
+			status, message := tunnelFailure(err)
+			p.fail(c, &event, status, message)
+			return
+		}
+		if resp.Error != "" {
+			p.fail(c, &event, http.StatusBadGateway, "the in-cluster agent could not reach the API server: "+kubectlRefusal(resp.Error))
+			return
+		}
+		// A refusal is small, so reading it decoded costs nothing; anything else is
+		// passed through exactly as the API server sent it.
+		if resp.Status != http.StatusForbidden || decodeBody(resp, maxDecodedBody) != nil {
+			break
+		}
+		group, stale := refusedTeamGroup(resp.Status, resp.Body, event.ImpersonatedGroups)
+		if !stale {
+			break
+		}
+		// A path that relays an upstream body can carry a refusal that is not the
+		// API server's, so it never moves the confirmation: the caller is told why
+		// and the team stays confirmed.
+		if relaysUpstream(path, parsed) {
+			p.fail(c, &event, http.StatusForbidden, staleExplanation(group))
+			return
+		}
+		next, ok := p.withdrawStaleGroup(c.Request.Context(), cluster, group, resp.Status)
+		if !ok {
+			p.fail(c, &event, http.StatusForbidden, staleExplanation(group))
+			return
+		}
+		// Only a read is asked for again. The refusal came before the API server
+		// looked at the request, but a write the caller can simply send again is
+		// theirs to repeat, not ours.
+		if !replayable(c.Request.Method) || withdrawn >= len(event.ImpersonatedGroups) {
+			p.fail(c, &event, http.StatusForbidden, staleWithdrawnMessage(group))
+			return
+		}
+		// The refused attempt is a record of its own, carrying the team group it
+		// asserted; the retry is another call and pays for itself.
+		p.recordRefusedAttempt(c.Request.Context(), event, resp.Status, group)
+		cluster = next
+		header = forwardHeaders(c.Request.Header, user, cluster, grant)
+		event.ImpersonatedGroups = ImpersonationGroups(grant, cluster)
+		event.WithheldTeamGroups = WithheldTeamGroups(grant, cluster)
+		if err := p.limiter.Wait(c.Request.Context(), user.ID, user.Username, cluster.ID, cluster.Name); err != nil {
+			p.failThrottled(c, &event, err)
+			return
+		}
+		started = time.Now()
+		event.At = started.UTC()
 	}
 
 	// The body is already whole here; ObjectName reads a create's name off it
@@ -480,7 +534,8 @@ func (p *Proxy) CallWithHeader(
 		Resource:           parsed.Resource,
 		Name:               ObjectName(parsed, verb, path, nil),
 		ImpersonatedUser:   ImpersonationUser(user),
-		ImpersonatedGroups: ImpersonationGroups(grant.K8sRole),
+		ImpersonatedGroups: ImpersonationGroups(grant, cluster),
+		WithheldTeamGroups: WithheldTeamGroups(grant, cluster),
 	}
 
 	record := func(status int, err error) {
@@ -540,7 +595,7 @@ func (p *Proxy) CallWithHeader(
 		// the bytes. It is undone here, under maxDecodedBody — see decodeBody.
 		"Accept-Encoding":   {"gzip"},
 		"Impersonate-User":  {ImpersonationUser(user)},
-		"Impersonate-Group": ImpersonationGroups(grant.K8sRole),
+		"Impersonate-Group": ImpersonationGroups(grant, cluster),
 	}
 	if len(body) > 0 {
 		header["Content-Type"] = []string{contentTypeFor(method)}
@@ -551,22 +606,68 @@ func (p *Proxy) CallWithHeader(
 		}
 	}
 
-	resp, err := tunnel.Do(ctx, &Request{Method: method, Path: path, Header: header, Body: body})
-	if err != nil {
-		status, message := tunnelFailure(err)
-		record(status, err)
-		return nil, &CallError{Status: status, Message: message}
-	}
-	if resp.Error != "" {
-		record(http.StatusBadGateway, errors.New(resp.Error))
-		return nil, &CallError{
-			Status:  http.StatusBadGateway,
-			Message: "the in-cluster agent could not reach the API server: " + resp.Error,
+	var resp *Response
+	for withdrawn := 0; ; withdrawn++ {
+		var err error
+		resp, err = tunnel.Do(ctx, &Request{Method: method, Path: path, Header: header, Body: body})
+		if err != nil {
+			status, message := tunnelFailure(err)
+			record(status, err)
+			return nil, &CallError{Status: status, Message: message}
 		}
-	}
-	if err := decodeBody(resp, maxDecodedBody); err != nil {
-		record(http.StatusBadGateway, err)
-		return nil, &CallError{Status: http.StatusBadGateway, Message: err.Error()}
+		if resp.Error != "" {
+			record(http.StatusBadGateway, errors.New(resp.Error))
+			// The console keeps the plain text: its reads are held to maxDecodedBody
+			// whatever the ceiling is, so naming the setting would send a person to a
+			// control that cannot help them.
+			return nil, &CallError{
+				Status:   http.StatusBadGateway,
+				Message:  "the in-cluster agent could not reach the API server: " + resp.Error,
+				TooLarge: responseTooLarge(resp.Error),
+			}
+		}
+		if err := decodeBody(resp, maxDecodedBody); err != nil {
+			record(http.StatusBadGateway, err)
+			return nil, &CallError{
+				Status:   http.StatusBadGateway,
+				Message:  err.Error(),
+				TooLarge: errors.Is(err, errDecodedTooLarge),
+			}
+		}
+		group, stale := refusedTeamGroup(resp.Status, resp.Body, event.ImpersonatedGroups)
+		if !stale {
+			break
+		}
+		// See Handle: only the API server's own structured refusal, never one from
+		// a path that relays an upstream body, and only a read is asked for again.
+		message := staleExplanation(group)
+		if relaysUpstream(path, parsed) {
+			record(resp.Status, errors.New(message))
+			return nil, &CallError{Status: resp.Status, Message: message}
+		}
+		next, ok := p.withdrawStaleGroup(ctx, cluster, group, resp.Status)
+		if !ok {
+			record(resp.Status, errors.New(message))
+			return nil, &CallError{Status: resp.Status, Message: message}
+		}
+		if !replayable(method) || withdrawn >= len(event.ImpersonatedGroups) {
+			message = staleWithdrawnMessage(group)
+			record(resp.Status, errors.New(message))
+			return nil, &CallError{Status: resp.Status, Message: message}
+		}
+		p.recordRefusedAttempt(ctx, event, resp.Status, group)
+		cluster = next
+		header["Impersonate-Group"] = ImpersonationGroups(grant, cluster)
+		event.ImpersonatedGroups = ImpersonationGroups(grant, cluster)
+		event.WithheldTeamGroups = WithheldTeamGroups(grant, cluster)
+		if err := p.limiter.Wait(ctx, user.ID, user.Username, cluster.ID, cluster.Name); err != nil {
+			callErr := throttledCallError(err)
+			event.RefusedBy = RefusedByKubeMG
+			record(callErr.Status, errors.New(callErr.Message))
+			return nil, callErr
+		}
+		started = time.Now()
+		event.At = started.UTC()
 	}
 
 	// The diff is attached only once the round trip is known to have
@@ -625,7 +726,8 @@ func (p *Proxy) Watch(
 		Resource:           parsed.Resource,
 		Name:               ObjectName(parsed, verb, path, nil),
 		ImpersonatedUser:   ImpersonationUser(user),
-		ImpersonatedGroups: ImpersonationGroups(grant.K8sRole),
+		ImpersonatedGroups: ImpersonationGroups(grant, cluster),
+		WithheldTeamGroups: WithheldTeamGroups(grant, cluster),
 	}
 
 	record := func(status int, err error) {
@@ -679,7 +781,7 @@ func (p *Proxy) Watch(
 		Header: map[string][]string{
 			"Accept":            {"application/json"},
 			"Impersonate-User":  {ImpersonationUser(user)},
-			"Impersonate-Group": ImpersonationGroups(grant.K8sRole),
+			"Impersonate-Group": ImpersonationGroups(grant, cluster),
 		},
 	})
 	if err != nil {
@@ -732,9 +834,49 @@ type CallError struct {
 	// RetryAfter is set on a call refused by the rate limit: whole seconds
 	// before the caller's budget would take it.
 	RetryAfter int
+	// TooLarge marks an answer refused for its size somewhere on the way: by
+	// the agent's read ceiling, by the joined-parts ceiling here, or by
+	// maxDecodedBody once ungzipped. Nothing was wrong with the request, so a
+	// list read can ask again for fewer objects (see the console's paging).
+	TooLarge bool
 }
 
 func (e *CallError) Error() string { return e.Message }
+
+// IsResponseTooLarge reports whether err is a Call refused only because the
+// answer was too big to carry.
+func IsResponseTooLarge(err error) bool {
+	var callErr *CallError
+	return errors.As(err, &callErr) && callErr.TooLarge
+}
+
+// agentResponseTooLarge is the agent's own refusal of an API-server answer past
+// its read ceiling (kube.ErrResponseTooLarge in the agent module). It arrives as
+// a response error string, so it is matched as one.
+const agentResponseTooLarge = "response from the API server is too large to tunnel"
+
+// responseTooLarge reports whether an agent-delivered error is one of the two
+// size refusals: the agent's, or this side's joined-parts ceiling.
+func responseTooLarge(agentErr string) bool {
+	return agentErr == agentResponseTooLarge || agentErr == errResponseTooLarge.Error()
+}
+
+// kubectlRefusal is what a kubectl or helm caller reads for an agent error. A
+// size refusal gets the setting that raises it, which is the path that setting
+// exists for: those clients ask for everything in one request. The agent sends
+// only its fixed text (compared exactly above), so the setting is added here.
+// The limit is left out on purpose: the server cannot know the agent's number
+// when it announced none, or when the agent's own cap is lower, and a wrong
+// number is worse than none. The server's own joined-parts refusal already names
+// the setting, so it is left as it is.
+func kubectlRefusal(agentErr string) string {
+	if agentErr != agentResponseTooLarge {
+		return agentErr
+	}
+	return agentErr + " (raise KUBEMG_TUNNEL_MAX_RESPONSE_BYTES on the server, up to 64 MiB, " +
+		"or ask for fewer objects at a time; an older agent, or one with its own " +
+		"KUBEMG_MAX_RESPONSE_BYTES, keeps a lower cap)"
+}
 
 // resolve identifies the caller and the cluster, and loads the grant that
 // governs the call. It writes the error response itself when it refuses.
@@ -841,7 +983,45 @@ func (p *Proxy) fail(c *gin.Context, event *Event, status int, message string) {
 	event.Duration = time.Since(event.At)
 	p.auditor.Record(c.Request.Context(), *event)
 
-	c.AbortWithStatusJSON(status, gin.H{"error": message})
+	c.AbortWithStatusJSON(status, refusalBody(status, message))
+}
+
+// refusalBody is a refusal in both shapes its readers know. kubectl and helm
+// print only a Kubernetes Status's message: any other JSON reaches the person
+// at the terminal as `an error on the server ("unknown")`, with the reason
+// dropped. The console reads `error`, which client-go ignores.
+func refusalBody(status int, message string) gin.H {
+	return gin.H{
+		"kind":       "Status",
+		"apiVersion": "v1",
+		"metadata":   gin.H{},
+		"status":     "Failure",
+		"message":    message,
+		"reason":     statusReason(status),
+		"code":       status,
+		"error":      message,
+	}
+}
+
+// statusReason is the reason client-go itself gives a status code whose body is
+// not a Status, so a client that branches on the reason behaves as it did.
+func statusReason(status int) metav1.StatusReason {
+	switch status {
+	case http.StatusBadRequest:
+		return metav1.StatusReasonBadRequest
+	case http.StatusForbidden:
+		return metav1.StatusReasonForbidden
+	case http.StatusRequestEntityTooLarge:
+		return metav1.StatusReasonRequestEntityTooLarge
+	case http.StatusServiceUnavailable:
+		return metav1.StatusReasonServiceUnavailable
+	case http.StatusGatewayTimeout:
+		return metav1.StatusReasonTimeout
+	}
+	if status >= http.StatusInternalServerError {
+		return metav1.StatusReasonInternalError
+	}
+	return metav1.StatusReasonUnknown
 }
 
 // throttleCancelled is a caller that left while its call was being paced. It is
@@ -907,20 +1087,216 @@ func contentTypeFor(method string) string {
 	return "application/json"
 }
 
-// ImpersonationGroups renders the Kubernetes groups asserted for a grant. The
-// role travels as a group rather than as a local allow/deny check on purpose:
-// the target cluster's RBAC stays the authority on what the role can do.
-func ImpersonationGroups(k8sRole string) []string {
-	if k8sRole == "" {
-		k8sRole = db.K8sRoleView
+// ImpersonationGroups renders the Kubernetes groups asserted for a grant on a
+// cluster. The role travels as a group rather than as a local allow/deny check
+// on purpose: the target cluster's RBAC stays the authority on what the role
+// can do.
+//
+// After the role and GroupAllUsers come the caller's team groups on this
+// cluster — see TeamGroups for which of them. Every header, audit row and
+// identity page reads this one function, so what a cluster is told and what
+// KubeMG says it told it cannot drift apart. A nil cluster asserts no team
+// groups; it is how KubeMG's own fixed identities, which belong to no group,
+// call it.
+func ImpersonationGroups(grant db.UserClusterAccess, cluster *db.Cluster) []string {
+	role := grant.K8sRole
+	if role == "" {
+		role = db.K8sRoleView
 	}
-	return []string{GroupPrefix + k8sRole, GroupAllUsers}
+	asserted, _ := TeamGroups(grant, cluster)
+	return append([]string{GroupPrefix + role, GroupAllUsers}, asserted...)
+}
+
+// TeamGroupPrefix namespaces a KubeMG group asserted as a Kubernetes group, so
+// an operator can bind a Role to `kubemg:g:<team>` once per cluster and manage
+// who is in the team from KubeMG.
+const TeamGroupPrefix = GroupPrefix + "g:"
+
+// TeamGroups splits the grant's team groups on a cluster into those asserted
+// and those withheld, both as Kubernetes group names, sorted.
+//
+// A team group is asserted only on an agent cluster, only for a group whose
+// grant on this cluster put it on the grant (AccessForUser), only for a name
+// that is a valid team group name, and only once an administrator confirmed the
+// cluster's agent package allows it. That last condition is what makes it
+// withheld rather than asserted: the agent's ClusterRole names the groups it
+// may impersonate, the API server refuses the whole call when one is not on the
+// list, and a refused call would take the member's base role down with it.
+// Withheld groups are recorded on the audit row and shown on the identity page,
+// so the narrower identity is visible, never silent.
+//
+// A name that is not valid is neither: it can never be asserted, so it is not
+// waiting for anything. Creating such a group is refused; one that predates the
+// rule is flagged where groups are managed.
+func TeamGroups(grant db.UserClusterAccess, cluster *db.Cluster) (asserted, withheld []string) {
+	if cluster == nil || !cluster.UsesAgent() || len(grant.TeamGroups) == 0 {
+		return nil, nil
+	}
+	confirmed := cluster.AgentTeamGroupList()
+	for _, name := range grant.TeamGroups {
+		if !db.ValidTeamGroupName(name) {
+			continue
+		}
+		group := TeamGroupPrefix + name
+		if slices.Contains(confirmed, name) {
+			asserted = append(asserted, group)
+		} else {
+			withheld = append(withheld, group)
+		}
+	}
+	slices.Sort(asserted)
+	slices.Sort(withheld)
+	return slices.Compact(asserted), slices.Compact(withheld)
+}
+
+// WithheldTeamGroups is the withheld half of TeamGroups, for the audit row.
+func WithheldTeamGroups(grant db.UserClusterAccess, cluster *db.Cluster) []string {
+	_, withheld := TeamGroups(grant, cluster)
+	return withheld
+}
+
+// refusedTeamGroup recognises the API server refusing the agent a team group
+// its ClusterRole does not name, and says which group.
+//
+// It is the one way a team group still breaks a call: an administrator
+// confirmed the re-apply, so KubeMG asserts the group, but the package applied
+// on the cluster does not carry it. The API server then refuses the whole
+// impersonation, base role included, before it looks at the request.
+//
+// What is trusted is the structure, never the words: a Status whose reason is
+// Forbidden and whose details name the resource `groups` and one of the groups
+// this call asserted. A message is free text that a pod or a webhook can write
+// to say anything; the details of a Status are the server's own account of what
+// it refused.
+func refusedTeamGroup(status int, body []byte, asserted []string) (string, bool) {
+	if status != http.StatusForbidden {
+		return "", false
+	}
+	var refusal struct {
+		Kind    string `json:"kind"`
+		Reason  string `json:"reason"`
+		Details struct {
+			Kind string `json:"kind"`
+			Name string `json:"name"`
+		} `json:"details"`
+	}
+	if json.Unmarshal(body, &refusal) != nil ||
+		refusal.Kind != "Status" || refusal.Reason != "Forbidden" || refusal.Details.Kind != "groups" {
+		return "", false
+	}
+	for _, group := range asserted {
+		if strings.HasPrefix(group, TeamGroupPrefix) && group == refusal.Details.Name {
+			return group, true
+		}
+	}
+	return "", false
+}
+
+// namedTeamGroup is refusedTeamGroup for a refusal that arrives as text: the
+// upgrade handshake hands over the message, not the Status. It is only ever used
+// to explain a refusal, never to act on one.
+func namedTeamGroup(status int, message string, asserted []string) (string, bool) {
+	if status != http.StatusForbidden || !strings.Contains(message, `cannot impersonate resource "groups"`) {
+		return "", false
+	}
+	for _, group := range asserted {
+		if strings.HasPrefix(group, TeamGroupPrefix) && strings.Contains(message, `groups "`+group+`" is forbidden`) {
+			return group, true
+		}
+	}
+	return "", false
+}
+
+// relaysUpstream reports whether a path may carry a body that is not the API
+// server's own: any subresource (pods/proxy and services/proxy relay a pod's
+// answer, exec and attach a container's) and the legacy /proxy form. On such a
+// path a refusal that looks like the API server's proves nothing.
+func relaysUpstream(path string, parsed APIPath) bool {
+	if parsed.Subresource != "" {
+		return true
+	}
+	bare, _, _ := strings.Cut(path, "?")
+	return slices.Contains(strings.Split(bare, "/"), "proxy")
+}
+
+// replayable reports whether a call may be sent again without asking anybody:
+// a read has no effect to repeat.
+func replayable(method string) bool {
+	return method == http.MethodGet || method == http.MethodHead
+}
+
+// staleExplanation is what a caller reads when the cluster refused a team group
+// its agent may not assert, in terms of the step that fixes it.
+func staleExplanation(group string) string {
+	return "the cluster refused this call because its agent may not assert the team group " + group +
+		": the re-apply was confirmed, but the agent package applied on the cluster does not name the group. " +
+		"Re-apply the package from the cluster's Agent install sheet"
+}
+
+// staleWithdrawnMessage is what a caller reads when the confirmation was also
+// withdrawn but the call cannot be sent again on their behalf: the next attempt
+// is made without the group.
+func staleWithdrawnMessage(group string) string {
+	return "the cluster refused this call because its agent may not assert the team group " + group +
+		": the agent package applied on the cluster does not name it. KubeMG has withdrawn the confirmation, " +
+		"so the team is waiting again and this call will work with the base role if you send it again. " +
+		"Re-apply the package from the cluster's Agent install sheet and confirm it to restore the team's access"
+}
+
+// withdrawStaleGroup is what happens when the cluster shows a confirmation was
+// wrong. The API server refuses an impersonation whose group the agent may not
+// assert before it looks at anything else, so one stale group would otherwise
+// take the cluster away from every member of every confirmed team, base role
+// included, until somebody re-applies the package. Instead the confirmation is
+// withdrawn, which is the visible state a group is in before anyone confirms:
+// the team is withheld and the base role is asserted.
+//
+// It answers the cluster as it now stands. It answers false, and changes
+// nothing, if the group cannot be withdrawn. The withdrawal is recorded on its
+// own audit row, because it changes which identities the cluster is told about,
+// like the confirmation it undoes.
+func (p *Proxy) withdrawStaleGroup(ctx context.Context, cluster *db.Cluster, group string, status int) (*db.Cluster, bool) {
+	name := strings.TrimPrefix(group, TeamGroupPrefix)
+	forgotten, err := p.store.ForgetAgentTeamGroup(ctx, cluster.ID, name)
+	if err != nil {
+		return nil, false
+	}
+	if forgotten {
+		// KubeMG's own act, not the caller's: nobody asked for it, so the row has
+		// no user, and the caller's request is on the row of its own attempt.
+		p.auditor.Record(ctx, Event{
+			At:        time.Now().UTC(),
+			ClusterID: cluster.ID,
+			Cluster:   cluster.Name,
+			Verb:      VerbAgentTeamGroups,
+			Method:    http.MethodDelete,
+			Path:      "/api/v1/clusters/" + strconv.FormatUint(uint64(cluster.ID), 10) + "/agent-team-groups",
+			Resource:  "agent",
+			Name:      group,
+			Status:    status,
+			Error: "withdrawn: the cluster's API server refused the agent the group " + group +
+				", so its confirmation was dropped and the team is waiting again until the package is re-applied and confirmed",
+		})
+	}
+	next := *cluster
+	next.AgentTeamGroups = db.WithoutTeamGroup(cluster.AgentTeamGroups, name)
+	return &next, true
+}
+
+// recordRefusedAttempt writes the audit row of a call the cluster refused for a
+// team group and that is about to be asked for again, so the row that carried
+// the group exists whatever the second attempt does.
+func (p *Proxy) recordRefusedAttempt(ctx context.Context, event Event, status int, group string) {
+	event.Status = status
+	event.Duration = time.Since(event.At)
+	event.Error = "the cluster refused the team group " + group + "; the confirmation was withdrawn and the call asked again without it"
+	p.auditor.Record(ctx, event)
 }
 
 // forwardHeaders builds the header set the agent replays. Client-supplied
 // credentials and impersonation headers are dropped first, then KubeMG asserts
 // the identity it decided on.
-func forwardHeaders(src http.Header, user *db.User, grant db.UserClusterAccess) map[string][]string {
+func forwardHeaders(src http.Header, user *db.User, cluster *db.Cluster, grant db.UserClusterAccess) map[string][]string {
 	out := map[string][]string{}
 	for name, values := range src {
 		if slices.ContainsFunc(hopByHopHeaders, func(h string) bool {
@@ -937,7 +1313,7 @@ func forwardHeaders(src http.Header, user *db.User, grant db.UserClusterAccess) 
 	}
 
 	out["Impersonate-User"] = []string{ImpersonationUser(user)}
-	out["Impersonate-Group"] = ImpersonationGroups(grant.K8sRole)
+	out["Impersonate-Group"] = ImpersonationGroups(grant, cluster)
 	return out
 }
 

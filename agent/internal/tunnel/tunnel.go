@@ -79,6 +79,11 @@ type Client struct {
 	// connected drives the readiness probe: a pod whose tunnel is down should
 	// not report itself ready.
 	connected atomic.Bool
+	// limit is the most a response may be on the current connection: the
+	// agent's own cap or the ceiling the bastion announced, whichever is lower.
+	// It is set from each welcome, so a bastion restarted with another ceiling
+	// is followed on the next connect.
+	limit atomic.Int64
 	// cluster is the name the bastion bound this tunnel to, for logging.
 	mu      sync.Mutex
 	cluster string
@@ -252,7 +257,7 @@ func (c *Client) connectOnce(ctx context.Context) error {
 		ProtocolVersion:   protocol.ProtocolVersion,
 		AgentVersion:      c.version,
 		KubernetesVersion: kubernetesVersion,
-		Capabilities:      []string{protocol.CapabilityResponseParts},
+		Capabilities:      []string{protocol.CapabilityResponseParts, protocol.CapabilityBinaryStreamData},
 	}}
 	if err := writeMessage(conn, hello); err != nil {
 		return fmt.Errorf("send handshake: %w", err)
@@ -266,6 +271,11 @@ func (c *Client) connectOnce(ctx context.Context) error {
 	c.mu.Lock()
 	c.cluster = welcome.ClusterName
 	c.mu.Unlock()
+	limit := kube.EffectiveLimit(c.kube.ResponseLimit(), welcome.MaxResponseBytes)
+	c.limit.Store(int64(limit))
+	if limit != kube.MaxResponseBody {
+		c.logger.Info("response cap for this connection", slog.Int("limit_bytes", limit))
+	}
 	c.connected.Store(true)
 	defer c.connected.Store(false)
 
@@ -278,13 +288,15 @@ func (c *Client) connectOnce(ctx context.Context) error {
 	// A bastion that predates response parts does not name them, and gets
 	// whole responses exactly as before.
 	parts := protocol.Has(welcome.Capabilities, protocol.CapabilityResponseParts)
-	return c.pump(ctx, conn, parts)
+	// Likewise one that predates binary stream frames gets base64 in JSON.
+	binary := protocol.Has(welcome.Capabilities, protocol.CapabilityBinaryStreamData)
+	return c.pump(ctx, conn, parts, binary)
 }
 
 // pump serves proxied requests until the socket dies. Each request is handled
 // in its own goroutine so a slow API call cannot stall the tunnel, and writes
 // are serialised because gorilla permits one writer at a time.
-func (c *Client) pump(ctx context.Context, conn *websocket.Conn, parts bool) error {
+func (c *Client) pump(ctx context.Context, conn *websocket.Conn, parts, binary bool) error {
 	conn.SetReadLimit(maxFrame)
 	if err := conn.SetReadDeadline(time.Now().Add(readTimeout)); err != nil {
 		return err
@@ -296,7 +308,7 @@ func (c *Client) pump(ctx context.Context, conn *websocket.Conn, parts bool) err
 		return conn.WriteControl(websocket.PongMessage, []byte(payload), time.Now().Add(writeTimeout))
 	})
 
-	out := newWriter(conn, c.logger)
+	out := newWriter(conn, c.logger, binary)
 	defer out.stop()
 	var wg sync.WaitGroup
 
@@ -311,12 +323,38 @@ func (c *Client) pump(ctx context.Context, conn *websocket.Conn, parts bool) err
 	defer cancel()
 
 	for {
-		_, payload, err := conn.ReadMessage()
+		kind, payload, err := conn.ReadMessage()
 		if err != nil {
 			if websocket.IsCloseError(err, websocket.CloseNormalClosure, websocket.CloseGoingAway) {
 				return nil
 			}
 			return err
+		}
+
+		if kind == websocket.BinaryMessage {
+			id, chunk, err := protocol.DecodeStreamData(payload)
+			if err == nil && !binary {
+				// A bastion that did not grant the capability sends no binary
+				// frames; one that arrives anyway is read as unreadable.
+				err = errors.New("binary frame without " + protocol.CapabilityBinaryStreamData)
+			}
+			if err != nil {
+				c.logger.Warn("dropping a malformed binary frame", slog.String("error", err.Error()))
+				// Skipping it would leave a silent gap in an exec session's
+				// bytes. Where the frame still names its stream, that stream is
+				// closed instead, and says why.
+				if id, ok := protocol.StreamIDOf(payload); ok {
+					if s, ok := c.streams.get(id); ok {
+						s.close()
+						out.close(id, "the tunnel delivered a malformed frame for this stream")
+					}
+				}
+				continue
+			}
+			if s, ok := c.streams.get(id); ok {
+				s.push(chunk)
+			}
+			continue
 		}
 
 		var msg protocol.Message
@@ -460,7 +498,7 @@ func (c *Client) forwardInParts(ctx context.Context, id string, req protocol.Req
 	relayed := 0
 	for {
 		n, err := io.ReadFull(resp.Body, buf)
-		if relayed+n > kube.MaxResponseBody {
+		if limit := c.responseLimit(); relayed+n > limit {
 			return protocol.Response{Error: kube.ErrResponseTooLarge.Error()}
 		}
 		switch {
@@ -578,4 +616,13 @@ func jitter(d time.Duration) time.Duration {
 		return minBackoff
 	}
 	return d/2 + time.Duration(rand.Int63n(int64(d)))
+}
+
+// responseLimit is the cap on a response relayed in parts on this connection.
+// Before any welcome has set it, it is the default every agent has always had.
+func (c *Client) responseLimit() int {
+	if limit := c.limit.Load(); limit > 0 {
+		return int(limit)
+	}
+	return kube.MaxResponseBody
 }

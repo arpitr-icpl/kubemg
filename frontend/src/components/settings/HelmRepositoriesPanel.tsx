@@ -68,7 +68,7 @@ export function HelmRepositoriesPanel() {
     const confirmed = await confirm({
       eyebrow: 'Chart repository',
       title: `Remove “${repository.name}”?`,
-      body: 'Its cached chart list goes with it, so nothing from this repository can be installed until it is added again. Releases already installed from it keep working.',
+      body: 'Its charts can no longer be installed. Installed releases keep working.',
       confirmLabel: 'Remove',
     })
     if (!confirmed) return
@@ -91,7 +91,6 @@ export function HelmRepositoriesPanel() {
     <>
       <Panel
         title="Chart repositories"
-        description="Where an install or a chart upgrade may pull a chart from. Reading the catalogue is open to anyone signed in; adding a repository is an outbound-egress decision, so only an admin may."
         bodyClassName="flex flex-col"
         actions={
           <Button size="sm" onClick={() => setEditing('new')}>
@@ -106,11 +105,11 @@ export function HelmRepositoriesPanel() {
           </div>
         ) : null}
 
-        {loading ? <p className="px-4 py-6 text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="px-4 py-6 text-body text-muted">Loading…</p> : null}
 
         {!loading && repositories.length === 0 ? (
-          <p className="px-4 py-6 text-[13px] text-muted">
-            No repositories configured. Add one and its charts become installable from Explore.
+          <p className="px-4 py-6 text-body text-muted">
+            No repositories configured.
           </p>
         ) : null}
 
@@ -119,7 +118,7 @@ export function HelmRepositoriesPanel() {
             <li key={repository.name} className="flex flex-wrap items-start gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-[13.5px] font-medium text-fg">
+                  <span className="truncate text-body font-medium text-fg">
                     {repository.name}
                   </span>
                   <StatusPill repository={repository} />
@@ -129,14 +128,14 @@ export function HelmRepositoriesPanel() {
                     {repository.chart_count} chart{repository.chart_count === 1 ? '' : 's'}
                   </Pill>
                 </div>
-                <p className="mt-1 truncate font-data text-[12px] text-muted">{repository.url}</p>
+                <p className="mt-1 truncate font-data text-meta text-muted">{repository.url}</p>
                 {repository.description ? (
-                  <p className="mt-1 text-[12px] text-muted">{repository.description}</p>
+                  <p className="mt-1 text-meta text-muted">{repository.description}</p>
                 ) : null}
                 {repository.status === 'error' && repository.status_message ? (
-                  <p className="mt-1 text-[12px] text-danger">{repository.status_message}</p>
+                  <p className="mt-1 text-meta text-danger">{repository.status_message}</p>
                 ) : null}
-                <p className="mt-1 text-[12px] text-faint">
+                <p className="mt-1 text-meta text-faint">
                   {repository.synced_at
                     ? `Last synced ${relativeAge(repository.synced_at)}`
                     : 'Never synced'}
@@ -260,7 +259,6 @@ function RepositorySheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Helm"
       title={repository ? `Edit ${repository.name}` : 'New chart repository'}
       onClose={onClose}
       footer={
@@ -299,11 +297,10 @@ function RepositorySheet({
         <Field
           label="URL"
           htmlFor="helm_repo_url"
-          hint="The repository's index, read by the bastion on a schedule and on every Sync."
         >
           <TextInput
             id="helm_repo_url"
-            className="font-data text-[12.5px]"
+            className="font-data text-body"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
             placeholder="https://charts.example.com"
@@ -331,15 +328,15 @@ function RepositorySheet({
           htmlFor="helm_repo_credential"
           hint={
             repository?.has_credential
-              ? 'A credential is stored. Leave this empty to keep it - it is never read back out.'
-              : 'Stored and never returned by the API.'
+              ? 'Stored. Empty keeps it.'
+              : 'Never read back.'
           }
         >
           <TextInput
             id="helm_repo_credential"
             type="password"
             autoComplete="new-password"
-            className="font-data text-[12.5px]"
+            className="font-data text-body"
             value={credential}
             disabled={clearCredential}
             onChange={(event) => setCredential(event.target.value)}
@@ -355,7 +352,7 @@ function RepositorySheet({
               checked={clearCredential}
               onChange={(event) => setClearCredential(event.target.checked)}
             />
-            <span className="text-[13px] text-fg">Clear the stored credential</span>
+            <span className="text-body text-fg">Clear the stored credential</span>
           </label>
         ) : null}
       </div>

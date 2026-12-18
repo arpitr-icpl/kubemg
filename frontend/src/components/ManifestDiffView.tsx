@@ -60,13 +60,13 @@ export function ManifestDiffView({
   afterLabel?: string
 }) {
   if (diff.changes.length === 0) {
-    return <p className="text-[13px] text-muted">{emptyLabel}</p>
+    return <p className="text-body text-muted">{emptyLabel}</p>
   }
 
   return (
     <div className="flex flex-col gap-2">
       <div className="max-h-80 overflow-auto rounded-control border border-line-soft">
-        <table className="w-full border-collapse text-[12.5px]">
+        <table className="w-full border-collapse text-body">
           <thead>
             <tr className="border-b border-line-soft bg-raised text-left">
               <th className="px-3 py-2 font-medium text-muted">Field</th>
@@ -77,18 +77,18 @@ export function ManifestDiffView({
           <tbody>
             {diff.changes.map((change) => (
               <tr key={change.path} className="border-b border-line-soft last:border-0">
-                <td className="px-3 py-2 align-top font-data text-[12px] text-fg">
+                <td className="px-3 py-2 align-top font-data text-meta text-fg">
                   <span
-                    className={`mr-1.5 font-sans text-[10.5px] font-semibold uppercase tracking-wide ${KIND_TONE[change.kind]}`}
+                    className={`mr-1.5 font-sans text-meta font-semibold uppercase ${KIND_TONE[change.kind]}`}
                   >
                     {KIND_LABEL[change.kind]}
                   </span>
                   <span className="break-all">{change.path}</span>
                 </td>
-                <td className="max-w-[280px] px-3 py-2 align-top font-mono text-[12px] break-all text-danger/90">
+                <td className="max-w-[280px] px-3 py-2 align-top font-mono text-code break-all text-danger/90">
                   {change.kind === 'added' ? '-' : renderValue(change.old)}
                 </td>
-                <td className="max-w-[280px] px-3 py-2 align-top font-mono text-[12px] break-all text-ok/90">
+                <td className="max-w-[280px] px-3 py-2 align-top font-mono text-code break-all text-ok/90">
                   {change.kind === 'removed' ? '-' : renderValue(change.new)}
                 </td>
               </tr>
@@ -98,8 +98,7 @@ export function ManifestDiffView({
       </div>
       {diff.truncated ? (
         <Notice tone="warn">
-          This object differs in more places than fit here - the list above is a prefix of the real
-          diff, not a sample of it.
+          More differences than fit here. This list is partial.
         </Notice>
       ) : null}
     </div>

@@ -5,7 +5,7 @@ The posture page (`/clusters/:id/posture`) scans a cluster for seven risky manif
 The rules cover a container's `securityContext`, `hostPath` volumes, host namespaces, resource limits, ServiceAccount token automounting, and namespaces without any `NetworkPolicy`. It adds no permission or dependency; it only evaluates fields Explore already reads.
 
 !!! warning "This is not a vulnerability scanner"
-    kubemg holds no registry credential and no CVE feed and does not inspect images. It reads only manifest fields the API server served. Image vulnerabilities belong to a scanner: [vulnerability alerts](vulnerability-alerts.md) connects kubemg to one running in the cluster. If the cluster has a registry console registered, a finding's image links there. This notice (`non_goal_notice`) is on every scan response and on the page.
+    kubemg holds no registry credential and no CVE feed and does not inspect images. It reads only manifest fields the API server served. Image vulnerabilities belong to a scanner: [vulnerability alerts](vulnerability-alerts.md) connects kubemg to one running in the cluster. If the cluster has a registry console registered, a finding's image links there. This notice (`non_goal_notice`) is on every scan response.
 
 ## The seven rules
 
@@ -21,7 +21,7 @@ Findings are ordered by what they **permit**, highest first, never by how often 
 | `no_nonroot_declaration` | No non-root user declared | 30 | `securityContext` | Restricted - Running as Non-root |
 | `no_resource_limits` | No resource limits | 10 | `resources.limits` | not a PSS control |
 
-A clean scan means "clean on the four PSS controls checked", never "baseline- or restricted-compliant". `pss_unchecked` on every response lists the controls not evaluated.
+A clean scan means "clean on the four PSS controls checked", never "baseline- or restricted-compliant". `pss_unchecked` on every response lists the [controls not evaluated](#what-is-not-checked).
 
 | Rule | Fires when | Fix |
 |---|---|---|
@@ -63,14 +63,17 @@ The distribution above the list shows, per band, the total and how many are stil
 
 ### Grouping, filtering and export
 
-- **Group** by severity, namespace or rule. `Ranked` keeps the server's order. Ranking is preserved within a group.
+- **Group** by rule (the default), severity or namespace. Within a group the server's ranking is kept.
 - **Search** matches the object name, namespace, rule title and field. It does not search the message.
 - Acknowledged findings are hidden by default; a checkbox shows them. This is a filter, never a deletion.
 - **Export** writes the rows on screen, filters included, as CSV. It is built in the browser, unlike the [audit trail's export](../audit/trail.md), so it does not scan the cluster a second time and always matches the screen.
 
-### The disclaimers are folded, not cut
+### What is not checked
 
-The scan's limits (the non-goal statement and the list of unchecked Pod Security Standards controls) sit in a **What this checks, and what it does not** disclosure that starts closed.
+These Pod Security Standards controls are not evaluated:
+
+- **Baseline**: HostProcess containers, added capabilities, host ports, host probes and lifecycle hooks (Kubernetes 1.34 and later), AppArmor, SELinux, `/proc` mount type, `Unconfined` seccomp, sysctls.
+- **Restricted**: volume types, privilege escalation, an explicit seccomp profile, dropping all capabilities.
 
 ## Acknowledging a finding
 

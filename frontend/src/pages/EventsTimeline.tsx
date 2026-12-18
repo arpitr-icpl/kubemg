@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { AlertTriangle, Boxes, Siren, X } from 'lucide-react'
 import { errorMessage, fetchClusterEvents, fetchNamespaces } from '../api/client'
 import type { Namespace } from '../api/types'
+import { DOCS } from '../lib/docs'
 import { AppShell } from '../components/AppShell'
+import { ClusterUnavailable } from '../components/ClusterUnavailable'
 import { LiveRefresh } from '../components/LiveRefresh'
 import { EventGroupRow } from '../components/EventGroupRow'
-import { Chip, EmptyState, Notice, SearchInput, Select, StatTile } from '../components/primitives'
+import { Chip, Notice, SearchInput, Select, StatTile } from '../components/primitives'
 import { TableSkeleton } from '../components/SkeletonLoader'
 import { ALL_NAMESPACES } from '../lib/resources'
 import { queryKey, useCachedQuery } from '../lib/query'
@@ -189,27 +191,7 @@ export function EventsTimeline() {
   if (!clustersLoading && !cluster) {
     return (
       <AppShell title="Events">
-        <div className="card">
-          <EmptyState
-            icon={<Siren aria-hidden="true" className="size-5" />}
-            title={
-              unreadable ? `${unreadable.name} has no live connection` : 'That cluster is not registered'
-            }
-          >
-            {unreadable ? (
-              <>
-                Events are read on demand through the agent tunnel, so a cluster without one has
-                nothing to show.{' '}
-                <Link to={`/clusters/${unreadable.id}/summary`} className="text-accent hover:underline">
-                  Open the cluster
-                </Link>{' '}
-                to check its connection.
-              </>
-            ) : (
-              <>Pick a cluster from the fleet list to read its events.</>
-            )}
-          </EmptyState>
-        </div>
+        <ClusterUnavailable cluster={unreadable} />
       </AppShell>
     )
   }
@@ -219,7 +201,7 @@ export function EventsTimeline() {
   return (
     <AppShell
       title="Events"
-      fullWidth
+      docs={DOCS.pages.events}
       timeRange
       scope={
         cluster ? (
@@ -264,8 +246,7 @@ export function EventsTimeline() {
             partial cluster being presented as the whole one. */}
         {loaded?.unreadable_namespaces?.length ? (
           <Notice tone="warn">
-            Events in {loaded.unreadable_namespaces.join(', ')} could not be read, so this timeline
-            is missing whatever happened there.
+            Events in {loaded.unreadable_namespaces.join(', ')} could not be read.
           </Notice>
         ) : null}
 
@@ -279,13 +260,9 @@ export function EventsTimeline() {
          */}
         {loaded?.truncated ? (
           <Notice tone="warn">
-            This is <strong className="font-semibold">part of the cluster, not all of it</strong> -{' '}
-            {loaded.scanned.toLocaleString()}
-            {loaded.available ? ` of about ${loaded.available.toLocaleString()}` : ''} events were
-            read. Kubernetes pages an event list in storage order rather than by time, so what is
-            below is the newest of what was read and not necessarily the newest in the cluster.
-            Narrow to one namespace, to warnings, or to a shorter window for an answer that is
-            complete.
+            This list is partial: {loaded.scanned.toLocaleString()}
+            {loaded.available ? ` of about ${loaded.available.toLocaleString()}` : ''} events, in storage
+            order, not by time. Narrow it.
           </Notice>
         ) : null}
 
@@ -302,7 +279,7 @@ export function EventsTimeline() {
 
         <div className="card min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 className="text-[16px] font-bold text-fg">By object, newest first</h2>
+            <h2 className="text-heading text-fg">Events</h2>
 
             {/* The filter, not the ordering. Newest first stays underneath it. */}
             <Chip
@@ -321,7 +298,7 @@ export function EventsTimeline() {
               </Chip>
             ) : null}
 
-            {loading ? <span className="text-[12px] text-muted">Reading the cluster…</span> : null}
+            {loading ? <span className="text-meta text-muted">Loading…</span> : null}
 
             {totals.objects > 0 ? (
               <SearchInput
@@ -362,41 +339,22 @@ export function EventsTimeline() {
           ) : null}
 
           {!timeline.loading && loaded && groups.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               {needle
-                ? `Nothing matches “${filter}”.`
+                ? `Nothing matches “${filter}”`
                 : warningsOnly
-                  ? 'No warnings in this window. That is the answer you want.'
-                  : 'Nothing has been recorded in this window.'}
+                  ? 'No warnings'
+                  : 'No events'}
             </p>
           ) : null}
 
           {!loading && !namespace ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
-              Select a namespace to read events.
+            <p className="px-4 py-10 text-center text-body text-muted">
+              Pick a namespace
             </p>
           ) : null}
         </div>
 
-        {/* The window is ours; the ceiling is the cluster's, and saying so is the
-            difference between an empty page reading as "nothing happened" and
-            reading as "the cluster no longer has it". */}
-        <p className="text-[12px] text-muted">
-          {loaded?.buffered ? (
-            <>
-              Kept current by a single watch on this cluster, so opening this page costs it nothing
-              and the ordering below is the cluster&rsquo;s rather than a sample&rsquo;s. What you can
-              see is still narrowed to your own granted namespaces.
-            </>
-          ) : (
-            <>
-              Read live through the agent tunnel under your own identity, and grouped by the object
-              each event was about.
-            </>
-          )}{' '}
-          Kubernetes discards events after about an hour by default, so a window wider than that
-          shows what the cluster still holds rather than more history.
-        </p>
       </div>
     </AppShell>
   )

@@ -17,7 +17,7 @@ import { EnvironmentBanner } from './EnvironmentBanner'
 
 function draw(branding: Branding | null) {
   return render(
-    <BrandingContext.Provider value={{ branding, refresh: async () => {} }}>
+    <BrandingContext.Provider value={{ branding, loaded: branding !== null, refresh: async () => {} }}>
       <EnvironmentBanner />
     </BrandingContext.Provider>,
   )

@@ -92,9 +92,51 @@ export function linkState(cluster: Cluster): LinkState {
   return cluster.status === 'unhealthy' ? 'down' : 'idle'
 }
 
+/**
+ * Container states that mean the pod is not going to fix itself. They are the
+ * cluster's own words — kubelet writes the waiting reason into the container
+ * status and the backend passes it through — so an alert can say
+ * `ImagePullBackOff` rather than the useless "not ready", which is the
+ * difference between a header worth reading and a header worth hiding.
+ */
+const CONTAINER_FAILURES = new Set([
+  'CrashLoopBackOff',
+  'ImagePullBackOff',
+  'ErrImagePull',
+  'InvalidImageName',
+  'CreateContainerConfigError',
+  'CreateContainerError',
+  'RunContainerError',
+  'OOMKilled',
+  'Error',
+])
+
+/** The failing container state on a pod, or null when nothing names one. */
+export function podFailureReason(pod: Pod): string | null {
+  // What a pod was failing with stops mattering once it has been told to go.
+  if (pod.phase === 'Terminating') return null
+  for (const container of pod.containers) {
+    if (CONTAINER_FAILURES.has(container.state)) return container.state
+  }
+  return null
+}
+
+/**
+ * The word a pod's state reads as: what its container is failing with before the
+ * phase, because a crash-looping pod is in phase `Running` and one whose image
+ * never arrives is in phase `Pending`.
+ */
+export function podStateWord(pod: Pod): string {
+  const failure = podFailureReason(pod)
+  if (failure) return failure
+  if (pod.phase === 'Running' && pod.ready < pod.total) return 'Not ready'
+  return pod.phase || 'Unknown'
+}
+
 export function podTone(pod: Pod): Tone {
+  if (podFailureReason(pod)) return 'bad'
   if (pod.phase === 'Running' && pod.ready === pod.total) return 'ok'
-  if (pod.phase === 'Succeeded') return 'idle'
+  if (pod.phase === 'Succeeded' || pod.phase === 'Terminating') return 'idle'
   if (pod.phase === 'Failed') return 'bad'
   return 'warn'
 }

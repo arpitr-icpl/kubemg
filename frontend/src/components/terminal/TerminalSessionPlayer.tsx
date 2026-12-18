@@ -130,7 +130,7 @@ export function TerminalSessionPlayer({
 
     const emulator = new Terminal({
       fontFamily: '"Commit Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-      fontSize: 12.5,
+      fontSize: 13,
       lineHeight: 1.35,
       convertEol: true,
       cursorBlink: false,
@@ -265,7 +265,7 @@ export function TerminalSessionPlayer({
   }, [cast])
 
   if (loading) {
-    return <p className="text-[13px] text-muted">Loading the recording…</p>
+    return <p className="text-body text-muted">Loading the recording…</p>
   }
   if (error && !cast) {
     return <Notice tone="warn">{error}</Notice>
@@ -336,13 +336,11 @@ export function TerminalSessionPlayer({
              credentials into interactive tools. Reporting it as "nothing was
              typed" would misrepresent the evidence. */
           <Notice tone="info">
-            Keystrokes were not recorded for this session - this server captures output only. What
-            was typed and echoed back by the shell is still in the replay.
+            Keystrokes were not recorded. Output is in the replay.
           </Notice>
         ) : keystrokes.length === 0 ? (
           <Notice tone="info">
-            Nothing was typed into this session - it was recorded with no stdin, or the operator only
-            watched.
+            Nothing was typed.
           </Notice>
         ) : (
           <Slab className="max-h-[420px]">
@@ -378,7 +376,7 @@ export function TerminalSessionPlayer({
               )}
             </IconButton>
 
-            <span className="font-data text-[12px] text-muted tabular-nums">
+            <span className="font-data text-meta text-muted tabular-nums">
               {clock(position)} / {clock(cast.duration)}
             </span>
 

@@ -6,7 +6,7 @@ import { ACCESS_HOME, ADMIN_HOME, CREDENTIALS_HOME, PROFILE_HOME } from '../lib/
 
 /* A row in the card: the navigation pill, a size down. */
 const ROW =
-  'nav-pill flex h-9 items-center gap-2.5 rounded-control px-2.5 text-left text-[13px] font-medium text-rail-muted'
+  'nav-pill flex h-9 items-center gap-2.5 rounded-control px-2.5 text-left text-body font-medium text-rail-muted'
 
 /**
  * The template's plan card, about the person instead: who is signed in, and
@@ -56,12 +56,12 @@ export function AccountCard({
           title="Your profile"
           className="nav-pill group flex min-w-0 flex-1 items-center gap-2.5 rounded-control px-1.5 pt-1 pb-1.5"
         >
-          <span className="grid size-9 shrink-0 place-items-center rounded-full border border-accent-line bg-rail font-data text-[12px] font-semibold text-rail-fg group-hover:bg-transparent group-focus-visible:bg-transparent group-aria-[current=page]:bg-transparent">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full border border-accent-line bg-rail font-data text-meta font-semibold text-rail-fg group-hover:bg-transparent group-focus-visible:bg-transparent group-aria-[current=page]:bg-transparent">
             {initials}
           </span>
           <span className="min-w-0 flex-1 leading-tight">
-            <span className="block truncate text-[13.5px] font-semibold text-rail-fg">{username}</span>
-            <span className="block truncate text-[12px] text-rail-faint">
+            <span className="block truncate text-body font-semibold text-rail-fg">{username}</span>
+            <span className="block truncate text-meta text-rail-faint">
               {isAdmin ? 'Administrator' : 'Developer'}
             </span>
           </span>

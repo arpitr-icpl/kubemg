@@ -1,12 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ExternalLink, LineChart, RefreshCw } from 'lucide-react'
+import { ExternalLink, RefreshCw, Table2 } from 'lucide-react'
 import type { Cluster, MetricKind, MetricResult, MetricSeries } from '../api/types'
 import { formatCPU, formatMemory } from '../lib/units'
 import { PLOT_FULL, useMetricsQuery } from '../lib/metrics'
 import type { PlotGeometry } from '../lib/metrics'
-import { queryRangeLabel } from '../lib/timerange'
 import { formatClock, formatInstant } from '../lib/time'
-import { Button, EmptyState, Notice } from './primitives'
+import { MetricsMissing } from './MetricsMissing'
+import { Button, Notice } from './primitives'
 
 /*
  * A time-series chart, drawn as SVG against the deck's own tokens.
@@ -75,7 +75,7 @@ export function MetricsChart({
   pod?: string
   onConfigure?: () => void
 }) {
-  const { result, loading, error, missing, explore, range, reload: load } = useMetricsQuery({
+  const { result, loading, error, missing, explore, reload: load } = useMetricsQuery({
     cluster,
     metric,
     namespace,
@@ -83,44 +83,19 @@ export function MetricsChart({
   })
   const [showTable, setShowTable] = useState(false)
 
-  if (missing) {
-    return (
-      <div className="card p-4">
-        <EmptyState
-          icon={<LineChart aria-hidden="true" className="size-5" />}
-          title="No metrics datasource"
-        >
-          This cluster has no metrics backend registered, so there is no history to
-          read - the live meters are all kubemg can show.
-          {onConfigure ? (
-            <span className="mt-3 block">
-              <Button type="button" onClick={onConfigure}>
-                Configure a datasource
-              </Button>
-            </span>
-          ) : null}
-        </EmptyState>
-      </div>
-    )
-  }
+  if (missing) return <MetricsMissing title={title} onConfigure={onConfigure} />
 
   const series = result?.series ?? []
   const empty = !loading && series.every((entry) => entry.points.length === 0)
 
   return (
     <div className="card flex min-w-0 flex-col gap-3 px-5 pt-4 pb-4">
-      <div className="flex flex-wrap items-start gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="min-w-0">
-          <h3 className="text-[16px] font-bold text-fg">{title}</h3>
-          {result?.description ? (
-            <p className="mt-0.5 text-[13px] text-muted">{result.description}</p>
-          ) : null}
+          <h3 className="text-heading text-fg">{title}</h3>
         </div>
 
         <div className="ml-auto flex items-center gap-2">
-          <span className="rounded-full border border-line px-2.5 py-0.5 text-[12px] text-muted">
-            {queryRangeLabel(range)}
-          </span>
           {/* Where the question outgrows the catalogue. It carries this query
               and this window, so the next question starts where this one
               stopped rather than on Grafana's front page. */}
@@ -129,19 +104,34 @@ export function MetricsChart({
               href={explore}
               target="_blank"
               rel="noreferrer noopener"
-              className="inline-flex items-center gap-1.5 text-[12.5px] text-muted transition-colors duration-300 hover:text-accent"
+              className="inline-flex items-center gap-1.5 text-meta text-muted transition-colors duration-300 hover:text-accent"
               title="Open this query in the cluster's Grafana"
             >
               <ExternalLink aria-hidden="true" className="size-3.5" />
               Grafana
             </a>
           ) : null}
+          {/* The table is how every value stays reachable without a pointer,
+              which is what lets the light deck's lower-contrast slots be legal. */}
+          {result && !empty ? (
+            <Button
+              type="button"
+              size="sm"
+              aria-pressed={showTable}
+              onClick={() => setShowTable((open) => !open)}
+              className={`size-8 rounded-full px-0! ${showTable ? 'text-accent' : ''}`}
+              title={showTable ? 'Hide the numbers' : 'Show the numbers'}
+            >
+              <Table2 aria-hidden="true" className="size-3.5" />
+              <span className="sr-only">{showTable ? 'Hide the numbers' : 'Show the numbers'}</span>
+            </Button>
+          ) : null}
           <Button
             type="button"
             size="sm"
             onClick={() => void load()}
             disabled={loading}
-            className="size-8 rounded-full px-0"
+            className="size-8 rounded-full px-0!"
             title="Refresh"
           >
             <RefreshCw aria-hidden="true" className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -162,46 +152,33 @@ export function MetricsChart({
           </div>
 
           {result.truncated ? (
-            <p className="text-[12px] text-warn">
-              Only the first {MAX_SERIES} series are drawn - this query matched more than a
-              chart can show.
+            <p className="text-meta text-warn">
+              Only the first {MAX_SERIES} series are drawn. This list is partial.
             </p>
           ) : null}
 
-          {/* The table is how every value stays reachable without a pointer,
-              which is what lets the light deck's lower-contrast slots be legal. */}
-          <div>
-            <button
-              type="button"
-              aria-expanded={showTable}
-              onClick={() => setShowTable((open) => !open)}
-              className="text-[12.5px] font-medium text-muted underline-offset-2 transition-colors duration-300 hover:text-accent hover:underline"
-            >
-              {showTable ? 'Hide the numbers' : 'Show the numbers'}
-            </button>
-            {showTable ? <SeriesTable result={result} /> : null}
-          </div>
+          {showTable ? <SeriesTable result={result} /> : null}
         </>
       ) : null}
 
       {loading && !result ? (
-        <p className="py-8 text-center text-[13px] text-muted">Reading the series…</p>
+        <p className="py-8 text-center text-body text-muted">Loading…</p>
       ) : null}
 
       {empty ? (
         <div className="py-6">
-          <p className="text-center text-[13px] text-muted">
-            The datasource answered, but has nothing for this window.
+          <p className="text-center text-body text-muted">
+            Nothing in this window.
           </p>
           {/* An empty chart is nearly always a backend that labels its series
               differently, and there is no way to see that without the query. */}
           <details className="mt-3">
-            <summary className="cursor-pointer text-center text-[12px] text-faint">
-              What kubemg asked for
+            <summary className="cursor-pointer text-center text-meta text-faint">
+              Query
             </summary>
             <pre
               translate="no"
-              className="mt-2 overflow-x-auto rounded-control border border-line bg-sunken p-2.5 font-mono text-[11.5px] text-muted"
+              className="mt-2 overflow-x-auto rounded-control border border-line bg-sunken p-2.5 font-mono text-code text-muted"
             >
               {result?.query}
             </pre>
@@ -401,7 +378,7 @@ export function Plot({
             x={geometry.left - 8}
             y={yFor(value) + 3.5}
             textAnchor="end"
-            className="fill-faint font-data text-[10.5px] tabular-nums"
+            className="fill-faint font-data text-meta tabular-nums"
           >
             {tick(value)}
           </text>
@@ -494,7 +471,7 @@ export function Plot({
                 x={xFor(at)}
                 y={geometry.height - 7}
                 textAnchor={index === 0 ? 'start' : index === timeTicks.length - 1 ? 'end' : 'middle'}
-                className="fill-faint font-data text-[10.5px] tabular-nums"
+                className="fill-faint font-data text-meta tabular-nums"
               >
                 {clock.format(at)}
               </text>
@@ -603,7 +580,7 @@ function Readout({
         rightHalf ? 'left-2' : 'right-2'
       }`}
     >
-      <p className="mb-2 text-[12px] font-semibold text-fg">{formatClock(at, { seconds: true })}</p>
+      <p className="mb-2 text-meta font-semibold text-fg">{formatClock(at, { seconds: true })}</p>
       <ul className="flex flex-col gap-1.5">
         {rows.map((row) => (
           <li key={row.name} className="flex items-center gap-2">
@@ -611,10 +588,10 @@ function Readout({
               aria-hidden="true"
               className={`size-2 shrink-0 rounded-full ${SERIES_STROKE[row.slot]} bg-current`}
             />
-            <span className="min-w-0 truncate font-data text-[12px] text-muted" translate="no">
+            <span className="min-w-0 truncate font-data text-meta text-muted" translate="no">
               {row.name}
             </span>
-            <span className="ml-auto pl-3 font-data text-[12.5px] font-bold text-fg tabular-nums">
+            <span className="ml-auto pl-3 font-data text-body font-semibold text-fg tabular-nums">
               {format(row.point!.value)}
             </span>
           </li>
@@ -646,14 +623,14 @@ function Legend({ series, unit }: { series: MetricSeries[]; unit: MetricResult['
               className={`size-2.5 shrink-0 rounded-full ${SERIES_STROKE[index]} bg-current`}
             />
             <span
-              className="max-w-56 truncate font-data text-[12px] text-muted"
+              className="max-w-56 truncate font-data text-meta text-muted"
               translate="no"
               title={entry.name}
             >
               {entry.name}
             </span>
             {last ? (
-              <span className="font-data text-[12.5px] font-bold text-fg tabular-nums">
+              <span className="font-data text-body font-semibold text-fg tabular-nums">
                 {format(last.value)}
               </span>
             ) : null}
@@ -693,18 +670,18 @@ function SeriesTable({ result }: { result: MetricResult }) {
             return (
               <tr key={entry.name} className="border-t border-line-soft">
                 <td
-                  className="max-w-64 truncate px-3 py-1.5 font-data text-[12.5px] text-fg"
+                  className="max-w-64 truncate px-3 py-1.5 font-data text-body text-fg"
                   translate="no"
                 >
                   {entry.name}
                 </td>
-                <td className="px-3 py-1.5 text-right font-data text-[12.5px] text-fg">
+                <td className="px-3 py-1.5 text-right font-data text-body text-fg">
                   {format(latest)}
                 </td>
-                <td className="px-3 py-1.5 text-right font-data text-[12.5px] text-muted">
+                <td className="px-3 py-1.5 text-right font-data text-meta text-muted">
                   {format(peak)}
                 </td>
-                <td className="px-3 py-1.5 text-right font-data text-[12.5px] text-muted">
+                <td className="px-3 py-1.5 text-right font-data text-meta text-muted">
                   {format(mean)}
                 </td>
               </tr>

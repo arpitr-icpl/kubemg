@@ -73,6 +73,78 @@ func clientUpgradeRefusal(r *http.Request, upgrader websocket.Upgrader) (int, st
 	return 0, ""
 }
 
+// spdySession reports an exec or an attach on a pod asked for over SPDY: the
+// transport kubectl used before 1.31, and the one it still falls back to when
+// its WebSocket attempt is refused for any reason at all.
+func spdySession(r *http.Request, parsed APIPath, path string) bool {
+	return r.Method == http.MethodPost && !websocket.IsWebSocketUpgrade(r) &&
+		(parsed.Subresource == "exec" || parsed.Subresource == "attach") &&
+		parsed.Resource == "pods" && strings.HasPrefix(path, "/api/v1/")
+}
+
+// spdyUnsupported is for a caller the cluster would have let in.
+const spdyUnsupported = "exec and attach over this gateway need the WebSocket transport; " +
+	"run kubectl with KUBECTL_REMOTE_COMMAND_WEBSOCKETS=true (default on Kubernetes 1.31 and later). " +
+	"The SPDY transport is not proxied."
+
+// refuseSPDYSession refuses a SPDY exec or attach with the reason that matters.
+//
+// kubectl prints the answer to its last attempt, and this is it: the cluster's
+// "you may not exec here" came back on the WebSocket one and was thrown away.
+// So the cluster is asked the same thing again, as the caller, without an
+// upgrade. No session can open that way. The API server authorizes the call,
+// finds the pod and the container, and ends at "Upgrade request required"; what
+// it refuses before that point is the caller's real answer. Both methods are
+// asked, because GET is what the WebSocket transport is authorized as and POST
+// is what this one is.
+func (p *Proxy) refuseSPDYSession(c *gin.Context, tunnel *Tunnel, event *Event, header map[string][]string) {
+	ctx, cancel := context.WithTimeout(c.Request.Context(), proxyTimeout)
+	defer cancel()
+
+	for _, method := range []string{http.MethodGet, http.MethodPost} {
+		resp, err := tunnel.Do(ctx, &Request{Method: method, Path: event.Path, Header: header})
+		if err != nil {
+			status, message := tunnelFailure(err)
+			p.fail(c, event, status, message)
+			return
+		}
+		if resp.Error != "" {
+			p.fail(c, event, http.StatusBadGateway, "the in-cluster agent could not reach the API server: "+kubectlRefusal(resp.Error))
+			return
+		}
+		message, refused := sessionRefusal(resp)
+		if !refused {
+			continue
+		}
+		if group, ok := namedTeamGroup(resp.Status, message, event.ImpersonatedGroups); ok {
+			message = staleExplanation(group)
+		}
+		p.fail(c, event, resp.Status, message)
+		return
+	}
+
+	event.RefusedBy = RefusedByKubeMG
+	p.fail(c, event, http.StatusNotImplemented, spdyUnsupported)
+}
+
+// sessionRefusal reads why the cluster will not open a session, and reports
+// false where all it wants is the upgrade.
+func sessionRefusal(resp *Response) (string, bool) {
+	if resp.Status < http.StatusBadRequest {
+		return "", false
+	}
+	var status struct {
+		Message string `json:"message"`
+	}
+	if decodeBody(resp, maxDecodedBody) != nil || json.Unmarshal(resp.Body, &status) != nil || status.Message == "" {
+		return fmt.Sprintf("the cluster refused the session with status %d", resp.Status), true
+	}
+	if resp.Status == http.StatusBadRequest && strings.Contains(status.Message, "Upgrade request required") {
+		return "", false
+	}
+	return status.Message, true
+}
+
 // ChannelSubprotocols are the Kubernetes exec/attach channel protocols, newest
 // first. v5 adds a close signal on stdin; v4 is what every current API server
 // speaks.
@@ -221,6 +293,13 @@ func (p *Proxy) serveUpgradeStream(c *gin.Context, tunnel *Tunnel, event *Event,
 	})
 	if err != nil {
 		status, message := tunnelFailure(err)
+		if group, ok := namedTeamGroup(status, message, event.ImpersonatedGroups); ok {
+			// exec, attach and port-forward are subresources, which can carry a
+			// refusal that is not the API server's, so the confirmation is left
+			// alone: the caller is told what the cluster said and what fixes it.
+			p.fail(c, event, http.StatusForbidden, staleExplanation(group))
+			return
+		}
 		p.fail(c, event, status, message)
 		return
 	}

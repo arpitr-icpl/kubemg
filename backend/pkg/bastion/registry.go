@@ -5,6 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -59,7 +62,8 @@ const maxResponseBody = maxFrame
 // errResponseTooLarge is the answer to a response whose parts outgrew
 // maxResponseBody. The caller gets it as an agent error, the same shape as any
 // other response the agent could not deliver.
-var errResponseTooLarge = errors.New("the agent's response was larger than the tunnel accepts")
+var errResponseTooLarge = errors.New("the agent's response was larger than the tunnel accepts; " +
+	"raise KUBEMG_TUNNEL_MAX_RESPONSE_BYTES on the server (up to 64 MiB), or ask for fewer objects at a time")
 
 // assemblyBudget bounds the bytes held across *every* response this tunnel is
 // joining at once. maxResponseBody bounds one; without this, an agent — or
@@ -68,7 +72,41 @@ var errResponseTooLarge = errors.New("the agent's response was larger than the t
 // callers wait. It is what a well-behaved agent can ever have in flight: its 16
 // concurrent calls at its own 8 MB cap. A part that would take the tunnel past
 // it fails the one response it belongs to, never the tunnel.
+//
+// It is a fixed number, whatever the ceiling: raising the ceiling lets one
+// response grow, never the memory one tunnel may hold. At the highest ceiling it
+// is two responses.
 const assemblyBudget = 16 * (8 << 20)
+
+// The one-response ceiling is configurable, for a cluster whose objects are big
+// enough that `helm list` or a Secrets list passes the default. It is announced
+// to the agent, which sends no more than the lower of it and its own cap. It
+// can be no lower than the default, and no higher than the agent will ever send.
+const (
+	MinTunnelResponseLimit = maxResponseBody
+	MaxTunnelResponseLimit = 64 << 20
+)
+
+// ParseTunnelResponseLimit reads the one-response ceiling from its setting
+// (`KUBEMG_TUNNEL_MAX_RESPONSE_BYTES`), boot-time only. Empty is zero, which
+// means unset: the default ceiling, and nothing announced to the agents. A value
+// outside the range is an error and not a fallback, so a raised ceiling that is
+// mistyped does not quietly leave the agents failing at the old one.
+func ParseTunnelResponseLimit(raw string) (int, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0, nil
+	}
+	value, err := strconv.ParseInt(raw, 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("KUBEMG_TUNNEL_MAX_RESPONSE_BYTES %q is not a whole number of bytes", raw)
+	}
+	if value < MinTunnelResponseLimit || value > MaxTunnelResponseLimit {
+		return 0, fmt.Errorf("KUBEMG_TUNNEL_MAX_RESPONSE_BYTES %d is outside %d to %d bytes (%d to %d MiB)",
+			value, MinTunnelResponseLimit, MaxTunnelResponseLimit, MinTunnelResponseLimit>>20, MaxTunnelResponseLimit>>20)
+	}
+	return int(value), nil
+}
 
 // errAssemblyBudget is the answer to a response that arrived while the tunnel
 // was already holding assemblyBudget of other partial responses.
@@ -119,6 +157,15 @@ type Tunnel struct {
 	// queueWait is how long a sender waits for room in that queue before giving
 	// up on its own frame. It is a field only so a test can shorten it.
 	queueWait time.Duration
+	// capabilities are what this server accepted from the agent's hello, the
+	// list its welcome sends back. Negotiated once, here, so the welcome and
+	// the tunnel's own behaviour read one answer and cannot drift apart.
+	capabilities []string
+	// binaryStreams says the agent negotiated CapabilityBinaryStreamData, so
+	// stream_data goes to it as a binary message, and a binary message from it
+	// is a frame it may send. Set at construction and never changed, so
+	// senders read it without a lock.
+	binaryStreams bool
 	// bodyLimit and budget are maxResponseBody and assemblyBudget, as fields
 	// only so a test can shorten them.
 	bodyLimit int
@@ -141,6 +188,12 @@ type Tunnel struct {
 }
 
 func newTunnel(conn *websocket.Conn, clusterID uint, clusterName string, hello Hello) *Tunnel {
+	return newTunnelLimited(conn, clusterID, clusterName, hello, maxResponseBody)
+}
+
+// newTunnelLimited is newTunnel with the one-response ceiling set.
+func newTunnelLimited(conn *websocket.Conn, clusterID uint, clusterName string, hello Hello, limit int) *Tunnel {
+	capabilities := negotiateCapabilities(hello.Capabilities)
 	t := &Tunnel{
 		ClusterID:         clusterID,
 		ClusterName:       clusterName,
@@ -151,7 +204,9 @@ func newTunnel(conn *websocket.Conn, clusterID uint, clusterName string, hello H
 		out:               make(chan []byte, outboundQueue),
 		bulk:              make(chan []byte, outboundQueue),
 		queueWait:         writeTimeout,
-		bodyLimit:         maxResponseBody,
+		capabilities:      capabilities,
+		binaryStreams:     slices.Contains(capabilities, CapabilityBinaryStreamData),
+		bodyLimit:         limit,
 		budget:            assemblyBudget,
 		pending:           map[string]*pendingCall{},
 		streams:           map[string]*Stream{},
@@ -204,7 +259,7 @@ func (t *Tunnel) Do(ctx context.Context, req *Request) (*Response, error) {
 // queued, not once it is on the wire: a write that fails afterwards closes the
 // tunnel, and every caller is already waiting on t.closed for exactly that.
 func (t *Tunnel) send(msg Message) error {
-	payload, err := json.Marshal(msg)
+	payload, err := t.encode(msg)
 	if err != nil {
 		return fmt.Errorf("encode %s frame: %w", msg.Type, err)
 	}
@@ -217,6 +272,17 @@ func (t *Tunnel) send(msg Message) error {
 		return fmt.Errorf("queue %s frame: %w", msg.Type, err)
 	}
 	return nil
+}
+
+// encode renders a frame as it goes on the wire: stream_data as a binary frame
+// when the agent negotiated them, everything else as JSON.
+func (t *Tunnel) encode(msg Message) ([]byte, error) {
+	if t.binaryStreams && msg.Type == MessageStreamData && msg.StreamData != nil {
+		if frame, ok := encodeStreamData(msg.ID, *msg.StreamData); ok {
+			return frame, nil
+		}
+	}
+	return json.Marshal(msg)
 }
 
 // enqueue puts a frame on the urgent queue. See enqueueOn.
@@ -265,7 +331,7 @@ func (t *Tunnel) writeLoop() {
 			t.closeWith(fmt.Errorf("set write deadline: %w", err))
 			return
 		}
-		if err := t.conn.WriteMessage(websocket.TextMessage, payload); err != nil {
+		if err := t.conn.WriteMessage(wireKind(payload), payload); err != nil {
 			t.closeWith(fmt.Errorf("write frame: %w", err))
 			return
 		}
@@ -319,10 +385,30 @@ func (t *Tunnel) serve() error {
 	go t.keepalive()
 
 	for {
-		_, payload, err := t.conn.ReadMessage()
+		kind, payload, err := t.conn.ReadMessage()
 		if err != nil {
 			t.closeWith(err)
 			return err
+		}
+
+		if kind == websocket.BinaryMessage {
+			// An agent that did not name the capability gets v2 exactly, and
+			// v2 has no binary frames: one from it is a protocol violation.
+			if !t.binaryStreams {
+				err = errors.New("binary frame from an agent that did not negotiate " + CapabilityBinaryStreamData)
+				t.closeWith(err)
+				return err
+			}
+			id, chunk, err := decodeStreamData(payload)
+			if err != nil {
+				err = fmt.Errorf("malformed binary frame from agent: %w", err)
+				t.closeWith(err)
+				return err
+			}
+			if stream, ok := t.lookupStream(id); ok {
+				stream.deliver(chunk)
+			}
+			continue
 		}
 
 		var msg Message
