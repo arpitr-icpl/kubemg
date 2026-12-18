@@ -44,6 +44,7 @@ import { podStateWord, podTone, type Tone } from '../lib/status'
 import { NEGATIVE_CONDITIONS, glanceFor } from '../lib/objectGlance'
 import { ConditionTiles, ObjectGlance } from './ObjectGlance'
 import { DebugContainerSheet } from './DebugContainerSheet'
+import { PodContainerSheet } from './PodContainerSheet'
 import { PodResizeSheet } from './PodResizeSheet'
 import { AlarmComposer } from './AlarmComposer'
 import type { AlarmTarget } from './AlarmComposer'
@@ -59,7 +60,7 @@ import { LogExplorer } from './LogExplorer'
 import { ReachabilityTab } from './NetworkPolicyReachability'
 import { TrafficMapPanel } from './TrafficMap'
 import { ConfigDataPanel } from './ConfigDataPanel'
-import { PodLogView, PodOverview } from './PodPanels'
+import { type ContainerChanges, PodLogView, PodOverview } from './PodPanels'
 import { WorkloadActionDialog } from './WorkloadActionDialog'
 import type { WorkloadActionName, WorkloadActionTarget } from './WorkloadActionDialog'
 import {
@@ -245,6 +246,7 @@ export function ResourceDetailDrawer({
     { enabled: changing },
   )
   const [resizing, setResizing] = useState(false)
+  const [adding, setAdding] = useState(false)
   const operations = useCachedQuery(
     target.pod ? queryKey('pod-operations', cluster.id) : null,
     () => fetchPodOperations(cluster.id),
@@ -658,6 +660,10 @@ export function ResourceDetailDrawer({
         <PodResizeSheet cluster={cluster} pod={pod} onClose={() => setResizing(false)} />
       ) : null}
 
+      {adding && pod ? (
+        <PodContainerSheet cluster={cluster} pod={pod} onClose={() => setAdding(false)} />
+      ) : null}
+
       {tab === 'history' && release ? (
         <HelmHistoryPanel cluster={cluster} release={release} onApplied={followWrite} />
       ) : null}
@@ -693,6 +699,17 @@ export function ResourceDetailDrawer({
         <OverviewTab
           cluster={cluster}
           pod={pod}
+          containerChanges={
+            pod?.phase === 'Running' && operations.data?.containers
+              ? {
+                  onAdd: () => {
+                    setAdding(true)
+                    setChanging(true)
+                  },
+                  onRemoving: () => setChanging(true),
+                }
+              : undefined
+          }
           describe={describe}
           loading={loading}
           workloadPods={workloadPods}
@@ -875,6 +892,7 @@ function failing(conditions: ResourceCondition[] | undefined): ResourceCondition
 function OverviewTab({
   cluster,
   pod,
+  containerChanges,
   describe,
   loading,
   workloadPods,
@@ -887,6 +905,7 @@ function OverviewTab({
 }: {
   cluster: Cluster
   pod?: Pod
+  containerChanges?: ContainerChanges
   describe: ResourceDescribeResult | null
   loading: boolean
   /** Whether this kind's pods can be resolved — see `supportsWorkloadPods`. */
@@ -931,7 +950,7 @@ function OverviewTab({
       {/* A pod has more to say than any other kind: what each container is
           using against its own limit, and how often it has restarted. The list
           row already carries all of it. */}
-      {pod ? <PodOverview cluster={cluster} pod={pod} /> : null}
+      {pod ? <PodOverview cluster={cluster} pod={pod} changes={containerChanges} /> : null}
 
       {/* Whether it still matches Git, where its own metadata says a GitOps
           tool tracks it — the question a hand edit raises, so it sits with the

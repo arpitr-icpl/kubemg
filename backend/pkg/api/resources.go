@@ -637,7 +637,16 @@ func (p podObject) view() podView {
 	// Containers come from the spec so a pod that has not started yet still
 	// lists them; status fills in what is known.
 	states := map[string]containerView{}
+	declared := make(map[string]bool, len(p.Spec.Containers))
+	for _, container := range p.Spec.Containers {
+		declared[container.Name] = true
+	}
 	for _, status := range p.Status.ContainerStatuses {
+		// A container taken off a running pod keeps its status until the node has
+		// cleaned up. Counting it would read as three ready out of two.
+		if !declared[status.Name] {
+			continue
+		}
 		state := "unknown"
 		for name, detail := range status.State {
 			state = name

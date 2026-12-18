@@ -9,6 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"k8s.io/apimachinery/pkg/api/resource"
 
+	"github.com/kubemg/kubemg/backend/pkg/db"
 	"github.com/kubemg/kubemg/backend/pkg/objdiff"
 )
 
@@ -31,6 +32,10 @@ import (
 type podOperations struct {
 	// Resize is whether a container's CPU and memory can be changed in place.
 	Resize bool `json:"resize"`
+	// Containers is whether one can be added to or removed from a running pod,
+	// and whether this caller may: Kubernetes 1.38's alpha, off by default and
+	// left out of the edit role, so it is offered to a cluster-admin alone.
+	Containers bool `json:"containers"`
 }
 
 // coreResourceList is the slice of `/api/v1` discovery read here.
@@ -47,8 +52,14 @@ type coreResourceList struct {
 func (l coreResourceList) operations() podOperations {
 	var out podOperations
 	for _, entry := range l.Resources {
-		if entry.Name == "pods/resize" && slices.Contains(entry.Verbs, "update") {
+		if !slices.Contains(entry.Verbs, "update") {
+			continue
+		}
+		switch entry.Name {
+		case "pods/resize":
 			out.Resize = true
+		case "pods/dynamic":
+			out.Containers = true
 		}
 	}
 	return out
@@ -65,7 +76,9 @@ func (s *server) showPodOperations(c *gin.Context) {
 	if !s.fetch(c, user, cluster, grant, "/api/v1", &list) {
 		return
 	}
-	c.JSON(http.StatusOK, list.operations())
+	operations := list.operations()
+	operations.Containers = operations.Containers && grant.K8sRole == db.K8sRoleClusterAdmin
+	c.JSON(http.StatusOK, operations)
 }
 
 // podResizeRequest names one container and the quantities to give it, written
@@ -224,16 +237,12 @@ func (r podResizeRequest) quantities() ([]resourceQuantity, string) {
 // containerNamed finds one of a pod's own containers.
 func containerNamed(spec map[string]any, name string) map[string]any {
 	containers, _ := spec["containers"].([]any)
-	for _, entry := range containers {
-		container, _ := entry.(map[string]any)
-		if container == nil {
-			continue
-		}
-		if containerName, _ := container["name"].(string); containerName == name {
-			return container
-		}
+	index := indexOfContainer(containers, name)
+	if index < 0 {
+		return nil
 	}
-	return nil
+	container, _ := containers[index].(map[string]any)
+	return container
 }
 
 // containerResources copies the requests and limits a container declares, so

@@ -1,18 +1,30 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDownToLine, Container, Pause, Play, RefreshCw, WrapText } from 'lucide-react'
+import {
+  ArrowDownToLine,
+  Container,
+  Pause,
+  Play,
+  Plus,
+  RefreshCw,
+  Trash2,
+  WrapText,
+} from 'lucide-react'
 import {
   errorMessage,
   fetchPodLogs,
   fetchPodMetrics,
   proxyURL,
   readToken,
+  removePodContainer,
 } from '../api/client'
 import type { Cluster, ContainerUsage, Pod, PodContainer, PodResize, PodUsage } from '../api/types'
 import { MetricsChart } from './MetricsChart'
 import { MetricsPair } from './MetricsMissing'
-import { ArcGauge, Button, Chip, Meter, Notice, Panel, Pill, SearchInput } from './primitives'
-import { useLiveTick, useRefusalHold } from '../lib/live'
+import { ArcGauge, Button, Chip, IconButton, Meter, Notice, Panel, Pill, SearchInput } from './primitives'
+import { followWrite, useLiveTick, useRefusalHold } from '../lib/live'
 import { formatCPU, formatMemory, podLimit, ratio } from '../lib/units'
+import { useConfirm } from '../state/confirm-context'
+import { useResult } from '../state/result-context'
 
 /*
  * The two pod-specific panels: what a pod is doing, and what it is saying. They
@@ -89,7 +101,16 @@ function usePodUsage(cluster: Cluster, pod: Pod, enabled: boolean) {
  * drawer's summary card, so they are said once, in the card every kind leads
  * with, rather than in a second grid of their own under it.
  */
-export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
+export function PodOverview({
+  cluster,
+  pod,
+  changes,
+}: {
+  cluster: Cluster
+  pod: Pod
+  /** Set where containers can be added and removed while the pod runs. */
+  changes?: ContainerChanges
+}) {
   // A pod that is not running has nothing to sample, and asking would only
   // spend a round trip to be told so.
   const running = pod.phase === 'Running'
@@ -155,6 +176,14 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
       <Panel
         title="Containers"
         eyebrow={String(pod.containers.length)}
+        actions={
+          changes ? (
+            <Button type="button" size="sm" variant="secondary" onClick={changes.onAdd}>
+              <Plus aria-hidden="true" className="size-4" />
+              Add container
+            </Button>
+          ) : undefined
+        }
       >
         <ul className="flex flex-col divide-y divide-line-soft">
           {pod.containers.map((entry) => (
@@ -180,6 +209,15 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
                   </span>
                 ) : null}
                 <Pill tone={entry.ready ? 'ok' : 'warn'}>{entry.state}</Pill>
+                {/* A pod cannot lose its last container. */}
+                {changes && pod.containers.length > 1 ? (
+                  <RemoveContainer
+                    cluster={cluster}
+                    pod={pod}
+                    container={entry.name}
+                    onRemoving={changes.onRemoving}
+                  />
+                ) : null}
               </div>
               <ContainerUsageBars
                 container={entry}
@@ -190,6 +228,66 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
         </ul>
       </Panel>
     </>
+  )
+}
+
+export interface ContainerChanges {
+  onAdd: () => void
+  /** Called before a container is taken off, so the pod is followed from there. */
+  onRemoving: () => void
+}
+
+function RemoveContainer({
+  cluster,
+  pod,
+  container,
+  onRemoving,
+}: {
+  cluster: Cluster
+  pod: Pod
+  container: string
+  onRemoving: () => void
+}) {
+  const confirm = useConfirm()
+  const report = useResult()
+  const [busy, setBusy] = useState(false)
+
+  async function run() {
+    const agreed = await confirm({
+      title: 'Remove container',
+      eyebrow: container,
+      body: `It is stopped and taken off ${pod.name}. The pod’s other containers keep running.`,
+      confirmLabel: 'Remove',
+      tone: 'danger',
+    })
+    if (!agreed) return
+    setBusy(true)
+    onRemoving()
+    try {
+      const result = await removePodContainer(cluster.id, pod.name, pod.namespace, container)
+      followWrite()
+      report({ tone: 'ok', title: 'Container removed', body: result.message })
+    } catch (err) {
+      report({
+        tone: 'error',
+        title: 'Container not removed',
+        body: errorMessage(err, 'The cluster refused to remove this container.'),
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <IconButton
+      type="button"
+      tone="danger"
+      label={`Remove ${container}`}
+      disabled={busy}
+      onClick={() => void run()}
+    >
+      <Trash2 aria-hidden="true" className="size-4" />
+    </IconButton>
   )
 }
 

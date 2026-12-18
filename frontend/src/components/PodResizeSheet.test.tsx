@@ -13,7 +13,7 @@ import { ResourceDetailDrawer } from './ResourceDetailDrawer'
 
 const sent: unknown[][] = []
 let answer: () => Promise<unknown>
-let operations: { resize: boolean }
+let operations: { resize: boolean; containers: boolean }
 
 vi.mock('../api/client', async (original) => {
   const actual = await original<typeof import('../api/client')>()
@@ -76,7 +76,7 @@ const sheet = (onClose: () => void = () => {}) =>
 
 beforeEach(() => {
   sent.length = 0
-  operations = { resize: true }
+  operations = { resize: true, containers: false }
   answer = async () => ({ message: 'The node was asked to resize app' })
 })
 afterEach(cleanup)
@@ -142,12 +142,12 @@ it('is offered on a running pod of a cluster that serves it', async () => {
 })
 
 it('is absent on a cluster that does not serve it, and on a pod that is not running', async () => {
-  operations = { resize: false }
+  operations = { resize: false, containers: false }
   drawer(22, pod)
   await new Promise((done) => setTimeout(done, 20))
   expect(screen.queryByRole('button', { name: 'Resize' })).toBeNull()
   cleanup()
-  operations = { resize: true }
+  operations = { resize: true, containers: false }
   drawer(23, { ...pod, phase: 'Pending' })
   await new Promise((done) => setTimeout(done, 20))
   expect(screen.queryByRole('button', { name: 'Resize' })).toBeNull()

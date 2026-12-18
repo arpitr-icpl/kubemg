@@ -1399,6 +1399,10 @@ func NewRouter(opts Options) *gin.Engine {
 			// read from discovery, never from its version.
 			resources.GET("/pod-operations", s.showPodOperations)
 			resources.POST("/pods/resize", s.resizePod)
+			// A container added to a running pod, and taken off again: the
+			// `dynamic` subresource, where the cluster has the feature on.
+			resources.POST("/pods/containers", s.addPodContainer)
+			resources.DELETE("/pods/:pod/containers/:container", s.removePodContainer)
 
 			// `kubectl describe`: the same object, addressed the same way, plus
 			// the events the cluster recorded against it. Those events are the

@@ -134,6 +134,8 @@ import type {
   Pod,
   PodDisruptionBudget,
   PodListMetrics,
+  PodContainerDraft,
+  PodContainerResult,
   PodMetrics,
   PodOperations,
   PodResizeResult,
@@ -2089,6 +2091,38 @@ export async function resizePod(
     container,
     ...quantities,
   })
+  return data
+}
+
+/** addPodContainer adds one container to a running pod, without restarting it. */
+export async function addPodContainer(
+  clusterId: number,
+  pod: string,
+  namespace: string,
+  draft: PodContainerDraft,
+): Promise<PodContainerResult> {
+  const { data } = await http.post<PodContainerResult>(resourceURL(clusterId, 'pods/containers'), {
+    pod,
+    namespace,
+    ...draft,
+  })
+  return data
+}
+
+/** removePodContainer stops one container and takes it off a running pod. */
+export async function removePodContainer(
+  clusterId: number,
+  pod: string,
+  namespace: string,
+  container: string,
+): Promise<PodContainerResult> {
+  const { data } = await http.delete<PodContainerResult>(
+    resourceURL(
+      clusterId,
+      `pods/${encodeURIComponent(pod)}/containers/${encodeURIComponent(container)}`,
+    ),
+    { params: { namespace } },
+  )
   return data
 }
 

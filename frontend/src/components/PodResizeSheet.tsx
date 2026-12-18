@@ -5,7 +5,6 @@ import { errorMessage, resizePod } from '../api/client'
 import type { Cluster, Pod } from '../api/types'
 import { followWrite } from '../lib/live'
 import {
-  RESIZE_FIELDS,
   type ResizeForm,
   resizeChanges,
   resizeErrors,
@@ -13,7 +12,8 @@ import {
   resizeRestarts,
 } from '../lib/podResize'
 import { useResult } from '../state/result-context'
-import { Button, Field, Notice, Select, Sheet, TextInput } from './primitives'
+import { ContainerResourceFields } from './ContainerResourceFields'
+import { Button, Field, Notice, Select, Sheet } from './primitives'
 
 /*
  * More CPU or memory for a running container, without restarting it.
@@ -112,20 +112,7 @@ export function PodResizeSheet({
         </Field>
       ) : null}
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        {RESIZE_FIELDS.map(({ field, label }) => (
-          <Field key={field} label={label} htmlFor={`resize-${field}`} error={errors[field]}>
-            <TextInput
-              id={`resize-${field}`}
-              value={now[field]}
-              placeholder="Not set"
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(event) => setNow({ ...now, [field]: event.target.value })}
-            />
-          </Field>
-        ))}
-      </div>
+      <ContainerResourceFields value={now} errors={errors} onChange={setNow} />
 
       {restarts.length > 0 ? (
         <Notice tone="warn">

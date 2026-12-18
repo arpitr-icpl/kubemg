@@ -1,6 +1,6 @@
 # Workload actions
 
-Explore offers these write actions beyond the manifest editor: **scale**, **restart** and **suspend/resume** for workloads, **run now** for CronJobs, and [**resize**](#resizing-a-pod-without-restarting-it) for a running pod. Use them instead of hand-editing a manifest to change one number or trigger a rollout.
+Explore offers these write actions beyond the manifest editor: **scale**, **restart** and **suspend/resume** for workloads, **run now** for CronJobs, and [**resize**](#resizing-a-pod-without-restarting-it) and [**add or remove a container**](#adding-and-removing-containers-on-a-running-pod) for a running pod. Use them instead of hand-editing a manifest to change one number or trigger a rollout.
 
 Each one asks in a dialog in the middle of the screen. Once the cluster has taken the write, the dialog closes, the result shows in the corner and the page behind re-reads itself, so a deleted pod turns to `Terminating` and then goes without a refresh. If the cluster refuses, the dialog stays open with its reason.
 
@@ -80,6 +80,32 @@ The cluster accepting a resize is not the node having applied it. The pod's over
 | The node could not apply the new size | With the node's own reason. |
 
 A size larger than the whole node is refused at once, in the cluster's words. The audit trail records the write as `update` on `pods/resize`.
+
+## Adding and removing containers on a running pod
+
+!!! warning "Experimental"
+    This uses **dynamic containers**, an alpha feature of Kubernetes 1.38 that is off by default. Kubernetes may still change it, and kubemg will follow.
+
+Put a tool beside a running process and take it away again, without restarting the pod. In the pod's overview, **Add container** asks for a name, an image, an optional command and optional CPU and memory. The trash button on a container's row stops it and removes it.
+
+Unlike a [debug container](terminals-and-logs.md#debugging-a-pod-with-no-shell), it has its own CPU and memory and can be removed. It does not see the other containers' processes, so use **Debug** when that is what you need.
+
+Both buttons appear only when all of this is true:
+
+- The cluster runs Kubernetes 1.38 or newer with the `DynamicContainers` feature gate on, in the API server **and** on the nodes. A managed cluster usually does not let you turn on an alpha feature.
+- Your grant on the cluster is `cluster-admin`. Kubernetes leaves this out of its `edit` role on purpose.
+- The pod is running.
+
+What to expect:
+
+- The container is on this pod only. A replacement pod does not have it.
+- It mounts no volumes and cannot gain privileges. A privileged container cannot be added to a running pod at all.
+- The pod's QoS class may not change. A `Guaranteed` pod takes only a container whose requests equal its limits; a pod with no requests or limits takes only one without any.
+- A pod keeps at least one container, so the last one has no trash button.
+- A removed container's name is free again once the node has cleaned up, usually within seconds.
+- If an admission webhook or policy on the cluster checks pods but not `pods/dynamic`, Kubernetes refuses the change. The refusal is shown as the cluster wrote it.
+
+The audit trail records both as `update` on `pods/dynamic`.
 
 ## Running a CronJob now
 
