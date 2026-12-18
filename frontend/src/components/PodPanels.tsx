@@ -9,6 +9,7 @@ import {
 } from '../api/client'
 import type { Cluster, ContainerUsage, Pod, PodContainer, PodUsage } from '../api/types'
 import { MetricsChart } from './MetricsChart'
+import { MetricsPair } from './MetricsMissing'
 import { ArcGauge, Button, Chip, Meter, Notice, Panel, Pill, SearchInput } from './primitives'
 import { useLiveTick, useRefusalHold } from '../lib/live'
 import { formatCPU, formatMemory, podLimit, ratio } from '../lib/units'
@@ -132,7 +133,7 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
           Paired, the way the meters above them are: CPU throttling and a
           working set climbing are the same investigation, and stacked they
           were a scroll apart inside a drawer. Each chart is a card already. */}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <MetricsPair cluster={cluster}>
         <MetricsChart
           cluster={cluster}
           title="CPU per container"
@@ -147,7 +148,7 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
           namespace={pod.namespace}
           pod={pod.name}
         />
-      </div>
+      </MetricsPair>
 
       <Panel
         title="Containers"

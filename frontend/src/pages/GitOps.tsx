@@ -95,7 +95,6 @@ export function GitOps() {
     <AppShell
       title="GitOps"
       docs={DOCS.pages.gitops}
-      fullWidth
       actions={
         <>
           <ArgoConsoleLink href={loaded?.argocd_console_url} label="Argo CD console" />
@@ -140,21 +139,18 @@ export function GitOps() {
                 icon={Layers}
                 label="Records"
                 value={loaded.summary.records}
-                sub="Applications, Kustomizations and HelmReleases you can see"
               />
               <StatTile
                 icon={GitCompareArrows}
                 label="Out of sync"
                 value={loaded.summary.out_of_sync}
                 tone={loaded.summary.out_of_sync > 0 ? 'warn' : 'neutral'}
-                sub="The cluster differs from what Git declares"
               />
               <StatTile
                 icon={HeartPulse}
                 label="Degraded"
                 value={loaded.summary.degraded}
                 tone={loaded.summary.degraded > 0 ? 'danger' : 'neutral'}
-                sub="What they manage is broken or missing"
               />
             </div>
 
@@ -200,9 +196,6 @@ export function RecordsTable({
         <h2 id="gitops-records" className="text-heading text-fg">
           Records
         </h2>
-        <p className="mt-0.5 text-body text-muted">
-          What needs a look comes first: out of sync, then broken
-        </p>
       </div>
       {records.length === 0 ? (
         <p className="px-5 py-10 text-center text-body text-muted">

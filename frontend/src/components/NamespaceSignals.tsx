@@ -50,6 +50,7 @@ import { TONE_TEXT } from '../lib/status'
 import { queryRangeLabel } from '../lib/timerange'
 import { formatCPU, formatMemory, podUsageIndex } from '../lib/units'
 import type { PodUsageIndex } from '../lib/units'
+import { useSource } from '../lib/useSource'
 import { useTimeRange } from '../state/timerange-context'
 import { Button, Segmented } from './primitives'
 
@@ -137,8 +138,9 @@ export function NamespaceSignals({
     { live: true },
   )
 
+  const metrics = useSource(cluster.id, 'metrics')
   const throttling = useCachedQuery(
-    queryKey('metrics-compare', cluster.id, 'cpu_throttling', namespace, range),
+    metrics === 'on' ? queryKey('metrics-compare', cluster.id, 'cpu_throttling', namespace, range) : null,
     () => compareMetrics(cluster.id, 'cpu_throttling', { namespace, topk: 20, range }),
   )
 
@@ -167,7 +169,7 @@ export function NamespaceSignals({
     return pod ? () => onOpenPod(pod) : undefined
   }
 
-  const throttleMissing = unconfigured(throttling.error)
+  const throttleMissing = metrics === 'off' || unconfigured(throttling.error)
 
   return (
     // The composition on the left, the four signals as a 2×2 beside it. Four

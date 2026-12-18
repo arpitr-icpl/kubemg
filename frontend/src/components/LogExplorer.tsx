@@ -4,6 +4,7 @@ import { queryError, queryLogs, unconfigured } from '../api/client'
 import type { Cluster, LogEntry, LogQueryResult } from '../api/types'
 import { queryRangeLabel } from '../lib/timerange'
 import { formatClock } from '../lib/time'
+import { useSource } from '../lib/useSource'
 import { useTimeRange } from '../state/timerange-context'
 import { Button, EmptyState, Notice, TextInput } from './primitives'
 
@@ -61,6 +62,8 @@ export function LogExplorer({
      LogsQL it just ran — see MetricsChart for why it is not built here. */
   const [explore, setExplore] = useState<string | null>(null)
 
+  const source = useSource(cluster.id, 'logs')
+
   const load = useCallback(async () => {
     setLoading(true)
     try {
@@ -86,10 +89,10 @@ export function LogExplorer({
   }, [cluster.id, namespace, pod, container, applied, range])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    if (source === 'on') void load()
+  }, [load, source])
 
-  if (missing) {
+  if (source === 'off' || missing) {
     return (
       <div className="card p-4">
         <EmptyState

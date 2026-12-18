@@ -29,6 +29,7 @@ import { Boxes, Layers } from 'lucide-react'
 import { errorMessage, fetchPods, fetchWorkloads, withReadReport } from '../api/client'
 import type { Cluster, Workload } from '../api/types'
 import { MetricsChart } from './MetricsChart'
+import { MetricsPair } from './MetricsMissing'
 import { EmptyState, Field, Notice, OBJECT_NAME, Panel, Pill, Select, StatTile } from './primitives'
 import { CardSkeleton } from './SkeletonLoader'
 import type { InsightAlert, ResourceInsight } from '../lib/insights'
@@ -318,7 +319,7 @@ function Trend({ cluster, namespace: fixed }: { cluster: Cluster; namespace?: st
 
       {/* Side by side where there is room, for the administrator body's
           reason: the two readings are read against each other. */}
-      <div className="grid gap-3 xl:grid-cols-2">
+      <MetricsPair cluster={cluster}>
         <MetricsChart
           cluster={cluster}
           title={scoped ? `CPU · ${namespace}` : 'Cluster CPU'}
@@ -331,7 +332,7 @@ function Trend({ cluster, namespace: fixed }: { cluster: Cluster; namespace?: st
           metric={scoped ? 'namespace_memory' : 'cluster_memory'}
           namespace={scoped ? namespace : undefined}
         />
-      </div>
+      </MetricsPair>
     </section>
   )
 }

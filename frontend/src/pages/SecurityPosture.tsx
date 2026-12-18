@@ -196,7 +196,6 @@ export function SecurityPosture() {
       title="Security posture"
       docs={DOCS.pages.security}
       info="Read from workload manifests. Images are not scanned."
-      fullWidth
       scope={
         cluster ? (
           <div className="w-56">

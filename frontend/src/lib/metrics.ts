@@ -1,6 +1,7 @@
 import { queryError, queryMetrics, unconfigured } from '../api/client'
 import type { Cluster, MetricKind, MetricQueryResponse } from '../api/types'
 import { queryKey, useCachedQuery } from './query'
+import { useSource } from './useSource'
 import { useTimeRange } from '../state/timerange-context'
 
 /*
@@ -57,6 +58,8 @@ export const PLOT_COMPACT: PlotGeometry = { height: 120, left: 42, right: 10, to
  * The window belongs in it because the same chart over a different range is a
  * different answer — leaving it out is how a cache starts lying about time.
  *
+ * Nothing is asked of a datasource nobody registered (`useSource`).
+ *
  * Failures are deliberately not cached (`useCachedQuery` only stores what
  * succeeded), which is what keeps "no datasource" from sticking: an operator who
  * registers one is answered by the next read rather than having to wait out an
@@ -74,9 +77,10 @@ export function useMetricsQuery({
   pod?: string
 }) {
   const { range } = useTimeRange()
+  const source = useSource(cluster.id, 'metrics')
   const key = queryKey('metrics', cluster.id, metric, namespace ?? '-', pod ?? '-', range)
 
-  const query = useCachedQuery<MetricQueryResponse>(key, () =>
+  const query = useCachedQuery<MetricQueryResponse>(source === 'on' ? key : null, () =>
     queryMetrics(cluster.id, metric, { namespace, pod, range }),
   )
 
@@ -88,10 +92,10 @@ export function useMetricsQuery({
     explore: query.data?.grafana_explore ?? null,
     // Anything in flight reads as loading: a caller uses this to dim a chart it
     // is still showing as well as to say it has nothing yet.
-    loading: query.loading || query.revalidating,
+    loading: source === 'loading' || query.loading || query.revalidating,
     // "No datasource yet" is not a failure, it is a setup step — and it reads
     // completely differently on screen.
-    missing: unconfigured(query.error),
+    missing: source === 'off' || unconfigured(query.error),
     error: query.error ? queryError(query.error, 'Could not read metrics for this window.') : null,
     range,
     reload: query.refresh,

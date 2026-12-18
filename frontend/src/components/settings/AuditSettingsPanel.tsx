@@ -1,4 +1,5 @@
 import type { RuntimeSettings } from '../../api/types'
+import { SettingsGrid } from './SettingsLayout'
 import { Chip, Field, InfoTip, Notice, Panel, TextInput } from '../primitives'
 
 /**
@@ -93,9 +94,10 @@ export function AuditSettingsPanel({
   }
 
   return (
-    <>
+    <SettingsGrid>
       <Panel
         title="What reaches the trail"
+        className="xl:row-span-2"
         bodyClassName="flex flex-col gap-4 p-4"
         actions={
           selecting ? (
@@ -244,6 +246,6 @@ export function AuditSettingsPanel({
           </Notice>
         )}
       </Panel>
-    </>
+    </SettingsGrid>
   )
 }

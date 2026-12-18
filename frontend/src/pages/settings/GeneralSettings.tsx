@@ -4,7 +4,7 @@ import { RotateCcw } from 'lucide-react'
 import { errorMessage, fetchSettings, updateSettings } from '../../api/client'
 import type { KubeconfigIssuance, MFAEnforcement, SettingsResponse } from '../../api/types'
 import { Button, Field, Notice, Panel, Select, TextInput } from '../../components/primitives'
-import { SettingsLayout } from '../../components/settings/SettingsLayout'
+import { SettingsGrid, SettingsLayout } from '../../components/settings/SettingsLayout'
 import { useUnsavedGuard } from '../../lib/unsavedGuard'
 
 /** The ceiling the build refuses to go past, whatever is typed here. It matches
@@ -220,7 +220,7 @@ export function GeneralSettings() {
         {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {settings ? (
-          <>
+          <SettingsGrid>
             <Panel
               title="Server"
               bodyClassName="flex flex-col gap-4 p-4"
@@ -245,6 +245,54 @@ export function GeneralSettings() {
               {publicUrl.trim() !== settings.overrides.public_url ? (
                 <Notice tone="warn">A new host retires every registered security key.</Notice>
               ) : null}
+            </Panel>
+            <Panel
+              title="Sign-in"
+              bodyClassName="grid items-start gap-4 p-4 sm:grid-cols-2"
+            >
+              <Field
+                label="Second factor"
+                htmlFor="mfa_enforcement"
+                info="Required accounts set one up at their next sign-in. Open sessions run to expiry."
+              >
+                <Select
+                  id="mfa_enforcement"
+                  className="w-full"
+                  value={mfaPolicy}
+                  onChange={(event) => {
+                    setMfaPolicy(event.target.value as MFAEnforcement)
+                    setSaved(false)
+                  }}
+                >
+                  {MFA_POLICY.map((policy) => (
+                    <option key={policy.value} value={policy.value}>
+                      {policy.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field
+                label="Passwords expire after (days)"
+                htmlFor="password_max_age_days"
+                info="Local accounts only. A session past due is held at the change screen."
+                error={passwordDaysError}
+              >
+                <TextInput
+                  id="password_max_age_days"
+                  type="number"
+                  min={1}
+                  max={3650}
+                  step={1}
+                  inputMode="numeric"
+                  className="font-data text-body"
+                  placeholder="Never"
+                  value={passwordDays}
+                  onChange={(event) => {
+                    setPasswordDays(event.target.value)
+                    setSaved(false)
+                  }}
+                />
+              </Field>
             </Panel>
             <Panel
               title="Credentials"
@@ -316,54 +364,6 @@ export function GeneralSettings() {
               </Field>
             </Panel>
             <Panel
-              title="Sign-in"
-              bodyClassName="grid items-start gap-4 p-4 sm:grid-cols-2"
-            >
-              <Field
-                label="Second factor"
-                htmlFor="mfa_enforcement"
-                info="Required accounts set one up at their next sign-in. Open sessions run to expiry."
-              >
-                <Select
-                  id="mfa_enforcement"
-                  className="w-full"
-                  value={mfaPolicy}
-                  onChange={(event) => {
-                    setMfaPolicy(event.target.value as MFAEnforcement)
-                    setSaved(false)
-                  }}
-                >
-                  {MFA_POLICY.map((policy) => (
-                    <option key={policy.value} value={policy.value}>
-                      {policy.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              <Field
-                label="Passwords expire after (days)"
-                htmlFor="password_max_age_days"
-                info="Local accounts only. A session past due is held at the change screen."
-                error={passwordDaysError}
-              >
-                <TextInput
-                  id="password_max_age_days"
-                  type="number"
-                  min={1}
-                  max={3650}
-                  step={1}
-                  inputMode="numeric"
-                  className="font-data text-body"
-                  placeholder="Never"
-                  value={passwordDays}
-                  onChange={(event) => {
-                    setPasswordDays(event.target.value)
-                    setSaved(false)
-                  }}
-                />
-              </Field>
-            </Panel>
-            <Panel
               title="Rate limit"
               info="Per account and cluster. A call over budget waits up to two seconds, then gets 429."
               bodyClassName="grid items-start gap-4 p-4 sm:grid-cols-2"
@@ -414,7 +414,7 @@ export function GeneralSettings() {
                 />
               </Field>
             </Panel>
-          </>
+          </SettingsGrid>
         ) : null}
       </form>
     </SettingsLayout>

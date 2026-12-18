@@ -202,7 +202,6 @@ export function EventsTimeline() {
     <AppShell
       title="Events"
       docs={DOCS.pages.events}
-      fullWidth
       timeRange
       scope={
         cluster ? (

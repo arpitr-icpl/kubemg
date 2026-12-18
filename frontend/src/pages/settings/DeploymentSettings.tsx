@@ -52,14 +52,14 @@ export function DeploymentSettings() {
         </Button>
       }
     >
-      <div className="flex min-w-0 max-w-5xl flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
         {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
         {posture ? (
           <Panel
             title="Set at boot"
-            bodyClassName="flex flex-col gap-3 p-4"
+            bodyClassName="grid items-start gap-3 p-4 xl:grid-cols-2"
           >
             <DeploymentCheckList checks={posture.checks} />
           </Panel>

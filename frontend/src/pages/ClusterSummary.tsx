@@ -30,6 +30,7 @@ import { ClusterWorkloadSummary } from '../components/ClusterWorkloadSummary'
 import { MetricComparison } from '../components/MetricComparison'
 import type { ComparisonKind } from '../components/MetricComparison'
 import { MetricsChart } from '../components/MetricsChart'
+import { MetricsPair } from '../components/MetricsMissing'
 import { JitRequestModal } from '../components/jit/JitRequestModal'
 import { KubeconfigDrawer } from '../components/KubeconfigDrawer'
 import {
@@ -459,11 +460,10 @@ function AdminDashboard({
         ) : (
           <>
             <Capacity cluster={cluster} />
-            <div className="grid gap-4 xl:grid-cols-2">
-              <MetricsChart cluster={cluster} title="CPU" metric="cluster_cpu" onConfigure={connect} />
-              {/* suppressMissing: the CPU chart already says "Not connected". */}
-              <MetricsChart cluster={cluster} title="Memory" metric="cluster_memory" suppressMissing />
-            </div>
+            <MetricsPair cluster={cluster} onConfigure={connect}>
+              <MetricsChart cluster={cluster} title="CPU" metric="cluster_cpu" />
+              <MetricsChart cluster={cluster} title="Memory" metric="cluster_memory" />
+            </MetricsPair>
           </>
         )
       ) : null}

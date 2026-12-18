@@ -31,6 +31,10 @@ const BUDGET = {
   paragraph: 20,
   notice: 20,
   empty: 12,
+  /** Under a tile's figure: what the figure is of, never what the label means. */
+  sub: 4,
+  /** A sentence directly under a section's title. The title says it. */
+  caption: 0,
   string: 25,
 } as const
 type Slot = keyof typeof BUDGET
@@ -68,6 +72,21 @@ function cost(node: ts.Node | undefined): number {
   return 0
 }
 
+/** The words written into a paragraph, leaving out the values it is there to show. */
+function literal(node: ts.JsxElement): number {
+  return node.children.reduce((sum, child) => sum + (ts.isJsxText(child) ? words(child.text) : 0), 0)
+}
+
+/** The paragraph directly under a heading, if there is one. */
+function captionOf(heading: ts.JsxElement): ts.JsxElement | undefined {
+  const parent = heading.parent
+  if (!ts.isJsxElement(parent)) return undefined
+  const after = parent.children
+    .slice(parent.children.indexOf(heading) + 1)
+    .find((child) => !(ts.isJsxText(child) && child.text.trim() === ''))
+  return after && ts.isJsxElement(after) && after.openingElement.tagName.getText() === 'p' ? after : undefined
+}
+
 interface Over {
   at: string
   slot: Slot | 'banned'
@@ -103,7 +122,7 @@ function scan(): { over: Over[]; seen: Record<string, number> } {
     const visit = (node: ts.Node) => {
       if (ts.isJsxAttribute(node)) {
         const name = node.name.getText()
-        if (name === 'description' || name === 'hint' || name === 'info' || name === 'tip')
+        if (name === 'description' || name === 'hint' || name === 'info' || name === 'tip' || name === 'sub')
           check(name, node.initializer)
       }
       if (ts.isJsxElement(node)) {
@@ -112,6 +131,10 @@ function scan(): { over: Over[]; seen: Record<string, number> } {
           tag as 'p'
         ]
         if (slot) check(slot, node, node.children.reduce((sum, child) => sum + cost(child), 0))
+        if (tag === 'h2' || tag === 'h3') {
+          const under = captionOf(node)
+          if (under) check('caption', under, literal(under))
+        }
       }
       if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) {
         const name = ts.isJsxAttribute(node.parent) ? node.parent.name.getText() : ''

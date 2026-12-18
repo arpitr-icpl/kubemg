@@ -46,7 +46,7 @@ The page has tabs, and the address keeps the one you are on (`?tab=`).
 | **Namespaces** | A ranked comparison by namespace: CPU, memory, restarts, not-ready containers, CPU throttling | - |
 | **Connection** | How the cluster is reached, its API server, versions, registration and last check, and your own access | The same |
 
-The history charts and the comparison need a [metrics datasource](../observability/datasources.md). Until one is connected they read *Not connected*. The developer's numbers come from the same logic as Explore's pilot header ([Browsing resources](explore.md#the-pilot-header)), so a count here matches the one a click away.
+The history charts and the comparison need a [metrics datasource](../observability/datasources.md). Until one is connected they read *Metrics are not connected*. The developer's numbers come from the same logic as Explore's pilot header ([Browsing resources](explore.md#the-pilot-header)), so a count here matches the one a click away.
 
 ## Integrations
 

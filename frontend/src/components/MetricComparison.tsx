@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Minus, Plus, RefreshCw } from 'lucide-react'
+import { ArrowDown, ArrowUp, Minus, RefreshCw } from 'lucide-react'
 import { compareMetrics, queryError, unconfigured } from '../api/client'
 import type { Cluster, CompareResult, CompareRow, MetricKind, MetricUnit } from '../api/types'
+import { useSource } from '../lib/useSource'
 import { formatMetric } from '../lib/units'
 import { useTimeRange } from '../state/timerange-context'
-import { Button, EmptyState, Notice, Row, Segmented, Table, Td, Th } from './primitives'
+import { MetricsMissing } from './MetricsMissing'
+import { Button, Notice, Row, Segmented, Table, Td, Th } from './primitives'
 
 /*
  * What is worst right now, and is it worse than it was.
@@ -39,20 +41,14 @@ export function MetricComparison({
   namespace,
   /** Rendered instead of the table when the cluster has no metrics datasource. */
   onConfigure,
-  /**
-   * When true and the datasource is absent, renders nothing instead of an empty
-   * state card. Use when a sibling chart on the same page already carries the
-   * "no datasource" message.
-   */
-  suppressMissing,
 }: {
   cluster: Cluster
   kinds: ComparisonKind[]
   namespace?: string
   onConfigure?: () => void
-  suppressMissing?: boolean
 }) {
   const { range } = useTimeRange()
+  const source = useSource(cluster.id, 'metrics')
   const [kind, setKind] = useState<MetricKind>(kinds[0]?.kind ?? 'cluster_cpu_by_namespace')
   const [result, setResult] = useState<CompareResult | null>(null)
   const [loading, setLoading] = useState(true)
@@ -76,27 +72,17 @@ export function MetricComparison({
   }, [cluster.id, kind, namespace, range])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    if (source === 'on') void load()
+  }, [load, source])
 
-  if (missing) {
-    if (suppressMissing) return null
+  if (source === 'off' || missing)
     return (
-      <div className="card p-4">
-        <EmptyState
-          title="Not connected"
-          action={
-            onConfigure ? (
-              <Button type="button" onClick={onConfigure}>
-                Connect
-                <Plus aria-hidden="true" className="size-4" />
-              </Button>
-            ) : undefined
-          }
-        />
-      </div>
+      <MetricsMissing
+        title="Top namespaces"
+        note="CPU, memory and restarts per namespace are read from a metrics datasource."
+        onConfigure={onConfigure}
+      />
     )
-  }
 
   const rows = result?.rows ?? []
   const peak = rows.reduce((top, row) => Math.max(top, row.current, row.previous ?? 0), 0)

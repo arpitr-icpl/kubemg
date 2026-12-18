@@ -214,6 +214,7 @@
      legible against the rail, not against the page. */
   --deck-rail: #ffffff;
   --deck-rail-raised: #eef1f6;
+  --deck-rail-hover: #e6f3c4;
   --deck-rail-border: #dfe3eb;
   --deck-rail-text: #0f131a;
   --deck-rail-muted: #414a58;
@@ -357,6 +358,7 @@
 
   --deck-rail: #101215;
   --deck-rail-raised: #22261e;
+  --deck-rail-hover: #2f3a1a;
   --deck-rail-border: #2e3329;
   --deck-rail-text: #f2f3ef;
   --deck-rail-muted: #adb4a2;
@@ -524,6 +526,8 @@
 @layer base {
   html {
     background: var(--deck-bg);
+    /* A page long enough to scroll must not shift every edge on it sideways. */
+    scrollbar-gutter: stable;
   }
 
   body {
@@ -659,10 +663,15 @@
     transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 
+  /* A row being pointed at is a tint of the pill, not the pill: filled, two
+     rows read as the current one. */
   &:hover,
-  &:focus-visible,
-  &[aria-current='page'] {
-    color: var(--deck-on-accent);
+  &:focus-visible {
+    color: var(--deck-rail-text);
+  }
+
+  &:not([aria-current='page'])::before {
+    background: var(--deck-rail-hover);
   }
 
   &:hover::before,
@@ -671,10 +680,17 @@
     opacity: 1;
   }
 
+  &:hover :is(span, svg),
+  &:focus-visible :is(span, svg) {
+    color: var(--deck-rail-text);
+  }
+
+  &[aria-current='page'] {
+    color: var(--deck-on-accent);
+  }
+
   /* Whatever the row carries — a count, a scope word, a link glyph — goes ink
      with it on the pill; a quiet tone on lime is unreadable. */
-  &:hover :is(span, svg),
-  &:focus-visible :is(span, svg),
   &[aria-current='page'] :is(span, svg) {
     color: var(--deck-on-accent);
   }

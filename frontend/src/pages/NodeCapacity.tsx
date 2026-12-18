@@ -470,7 +470,6 @@ export function NodeCapacity() {
     <AppShell
       title="Capacity"
       docs={DOCS.pages.capacity}
-      fullWidth
       actions={<LiveRefresh query={report} />}
     >
       <div className="flex min-w-0 flex-col gap-4">

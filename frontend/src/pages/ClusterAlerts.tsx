@@ -29,6 +29,7 @@ import {
 } from '../lib/alerting'
 import { resourceHref } from '../lib/navigation'
 import { queryKey, useCachedQuery } from '../lib/query'
+import { useSource } from '../lib/useSource'
 import { useAuth } from '../state/auth-context'
 import { clusterPageHref } from '../lib/navigation'
 import { useClusters } from '../state/clusters-context'
@@ -94,10 +95,11 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
   const report = useResult()
   const tunnel = cluster.connection_mode === 'agent' && cluster.agent_attached
 
-  const alerts = useCachedQuery(queryKey('cluster-alerts', cluster.id), () => fetchFiringAlerts(cluster.id), {
+  const source = useSource(cluster.id, 'alerts')
+  const alerts = useCachedQuery(source === 'on' ? queryKey('cluster-alerts', cluster.id) : null, () => fetchFiringAlerts(cluster.id), {
     live: true,
   })
-  const silences = useCachedQuery(queryKey('cluster-silences', cluster.id), () => fetchSilences(cluster.id), {
+  const silences = useCachedQuery(source === 'on' ? queryKey('cluster-silences', cluster.id) : null, () => fetchSilences(cluster.id), {
     live: true,
   })
   const [revision, setRevision] = useState(0)
@@ -108,7 +110,7 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
   const [editing, setEditing] = useState<Alarm | null>(null)
   const [silencing, setSilencing] = useState<string | null>(null)
 
-  const noAlertmanager = Boolean(alerts.error && unconfigured(alerts.error))
+  const noAlertmanager = source === 'off' || Boolean(alerts.error && unconfigured(alerts.error))
   const firing = alerts.data?.alerts ?? []
   const firingNow = firing.filter((alert) => alert.state === 'firing')
   const own = alarms.data?.items ?? []
@@ -155,7 +157,7 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
   }
 
   return (
-    <AppShell title="Alerts" fullWidth actions={<LiveRefresh query={alerts} />}>
+    <AppShell title="Alerts" actions={noAlertmanager ? undefined : <LiveRefresh query={alerts} />}>
       <div className="flex min-w-0 flex-col gap-4">
         {noAlertmanager ? (
           <div className="card">
@@ -175,6 +177,7 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
           <Notice tone="error">{errorMessage(alerts.error, 'Could not read the Alertmanager.')}</Notice>
         ) : null}
 
+        {noAlertmanager ? null : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StatTile
             icon={Siren}
@@ -185,6 +188,7 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
           <StatTile icon={BellOff} label="Silenced" value={silences.data ? live.length : '-'} />
           <StatTile icon={BellRing} label="Alarms" value={alarms.data?.available ? own.length : '-'} />
         </div>
+        )}
 
         {editing ? (
           <AlarmComposer
@@ -200,14 +204,14 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
           />
         ) : null}
 
+        {/* No source, or one that did not answer: a titled box with nothing in it
+            would say less than the line above already does. */}
+        {noAlertmanager || (alerts.error && !alerts.data) ? null : (
         <section className="card min-w-0 overflow-hidden" aria-label="Firing">
           <header className="border-b border-line-soft px-5 pt-4 pb-3.5">
             <h2 className="text-heading text-fg">Firing</h2>
-            <p className="mt-0.5 text-body text-muted">
-              Everything the Alertmanager holds that your grant covers, worst first.
-            </p>
           </header>
-          {alerts.loading && !alerts.data ? <TableSkeleton columns={4} rows={4} label="Reading alerts" /> : null}
+          {(source === 'loading' || alerts.loading) && !alerts.data ? <TableSkeleton columns={4} rows={4} label="Reading alerts" /> : null}
           {alerts.data && firing.length === 0 ? (
             <p className="px-5 py-8 text-center text-body text-muted">Nothing is firing.</p>
           ) : null}
@@ -264,13 +268,11 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
             </ul>
           ) : null}
         </section>
+        )}
 
         <section className="card min-w-0 overflow-hidden" aria-label="Alarms">
           <header className="border-b border-line-soft px-5 pt-4 pb-3.5">
             <h2 className="text-heading text-fg">Alarms kubemg wrote</h2>
-            <p className="mt-0.5 text-body text-muted">
-              PrometheusRules created from an object&rsquo;s drawer. Open the object to add one.
-            </p>
           </header>
           {!tunnel ? (
             <p className="px-5 py-6 text-body text-muted">
@@ -321,14 +323,12 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
           )}
         </section>
 
+        {noAlertmanager ? null : (
         <section className="card min-w-0 overflow-hidden" aria-label="Silences">
           <header className="border-b border-line-soft px-5 pt-4 pb-3.5">
             <h2 className="text-heading text-fg">Silences</h2>
-            <p className="mt-0.5 text-body text-muted">
-              Active and scheduled silences pinned to a namespace your grant covers.
-            </p>
           </header>
-          {silences.error && !noAlertmanager ? (
+          {silences.error ? (
             <div className="px-5 py-4">
               <Notice tone="warn">{errorMessage(silences.error, 'Could not read the silences.')}</Notice>
             </div>
@@ -360,6 +360,7 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
             </ul>
           ) : null}
         </section>
+        )}
       </div>
     </AppShell>
   )
