@@ -220,7 +220,7 @@ export function Vulnerabilities() {
         />
       ) : null}
       {components && cluster ? (
-        <Sheet title="Kubernetes components" width="xl" onClose={() => setComponents(null)}>
+        <Sheet title="Kubernetes components" beside width="xl" onClose={() => setComponents(null)}>
           <VulnerabilityPanel cluster={cluster} kind="kubernetes" name={components} namespace="" title="Kubernetes components" />
         </Sheet>
       ) : null}

@@ -42,6 +42,7 @@ import type { AlarmTarget } from './AlarmComposer'
 import { KubernetesComponentsPanel, VulnerabilityPanel } from './VulnerabilityPanel'
 import { mayAskForVulns, showsVulnerabilities } from '../lib/vulnFindings'
 import { GitopsObjectPanel } from './GitopsObjectPanel'
+import { ObjectSettings } from './ObjectSettings'
 import { ObjectAlertsPanel } from './ObjectAlertsPanel'
 import { hasAlerting, supportsAlarms } from '../lib/alerting'
 import { HelmHistoryPanel } from './HelmHistoryPanel'
@@ -429,8 +430,21 @@ export function ResourceDetailDrawer({
 
   const state = objectState(describe, pod)
 
+  /*
+   * The drawer belongs to the cluster it was opened on. Back, or a link, can
+   * change the cluster under a page that stays mounted, and everything here that
+   * writes would then write to an object of the same name on the next one.
+   */
+  const [openedOn] = useState(cluster.id)
+  const moved = cluster.id !== openedOn
+  useEffect(() => {
+    if (moved) onClose()
+  }, [moved, onClose])
+  if (moved) return null
+
   return (
     <Sheet
+      beside
       width="wide"
       canvas
       eyebrow={
@@ -967,6 +981,16 @@ function OverviewTab({
             onEdit={alarms.onEdit}
           />
         </>
+      ) : null}
+
+      {/* A kind with no picture of its own above: what it is set to. */}
+      {!pod &&
+      !workloadPods &&
+      !TRAFFIC_KINDS.has(kind) &&
+      kind !== 'configmaps' &&
+      kind !== 'secrets' &&
+      !glanceFor(kind, describe) ? (
+        <ObjectSettings describe={describe} />
       ) : null}
 
       {describe.conditions.length > 0 ? <Conditions conditions={describe.conditions} /> : null}

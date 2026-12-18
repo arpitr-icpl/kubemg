@@ -1713,11 +1713,11 @@ function useOverlay(panel: React.RefObject<HTMLElement | null>, onClose: () => v
 }
 
 /**
- * Sheet is every surface somebody works in over a page. Where it stands follows
- * from its width, so no caller decides it: the narrow one — a confirmation, a
- * replica count, a short form — is a dialog in the middle, where the reader is
- * already looking, and the wider ones open from the right because what they hold
- * is long and is read beside the list it came from.
+ * Sheet is every surface somebody works in over a page. Whatever asks, adds,
+ * changes or removes stands in the middle, where the reader is already looking.
+ * `beside` opens it from the right instead, for the surfaces that are *read*: an
+ * object's details, an audit record, a diff — long, and held next to the list
+ * they came from.
  */
 export function Sheet({
   title,
@@ -1730,6 +1730,7 @@ export function Sheet({
   onSubmit,
   width = 'md',
   canvas = false,
+  beside = false,
 }: {
   title: ReactNode
   eyebrow?: ReactNode
@@ -1749,6 +1750,8 @@ export function Sheet({
    * so each card reads as one on the deck instead of an outline on a sheet.
    */
   canvas?: boolean
+  /** Opens from the right: for what is read next to the page, never for a form. */
+  beside?: boolean
 }) {
   const titleId = useId()
   const panel = useRef<HTMLDivElement | null>(null)
@@ -1767,7 +1770,7 @@ export function Sheet({
    * last. See `useOverlay`, which also keeps focus inside the topmost one.
    */
   useOverlay(panel, onClose)
-  const centred = width === 'md'
+  const centred = !beside
 
   const body = (
     <>
@@ -1810,7 +1813,13 @@ export function Sheet({
         tabIndex={-1}
         className={`relative flex w-full flex-col overflow-hidden rounded-card border border-line bg-surface shadow-lift outline-none ${
           centred
-            ? 'pop-in max-h-[calc(100svh-2rem)]'
+            ? // An editor keeps one height whichever tab it is on; a form is as tall
+              // as what it asks.
+              `pop-in ${
+                width === 'md' || width === 'lg'
+                  ? 'max-h-[calc(100svh-2rem)]'
+                  : 'h-[min(54rem,calc(100svh-2rem))]'
+              }`
             : 'sheet-in my-2 mr-2 h-[calc(100%-1rem)] max-sm:m-0 max-sm:h-full max-sm:rounded-none'
         } ${SHEET_WIDTH[width]}`}
       >

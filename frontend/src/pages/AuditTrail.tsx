@@ -694,6 +694,7 @@ export function AuditTrail() {
 
       {replaying?.session_id ? (
         <Sheet
+          beside
           width="wide"
           eyebrow={`${replaying.cluster} · ${replaying.username} · ${relativeAge(replaying.at)}`}
           title="Session replay"
@@ -707,7 +708,8 @@ export function AuditTrail() {
 
       {viewingDiff?.diff ? (
         <Sheet
-          width="lg"
+          beside
+          width="xl"
           eyebrow={`${viewingDiff.cluster} · ${viewingDiff.username} · ${relativeAge(viewingDiff.at)}`}
           title="Manifest diff"
           onClose={() => setViewingDiff(null)}

@@ -101,11 +101,15 @@ Every editing surface is a `Sheet`. Widths are `md`, `lg`, `xl`, `2xl` and
 `wide` - 520, 680, 900, 1100 pixels and 85vw. A new modal shape is almost always
 a `Sheet` that has not been recognised as one.
 
-**The width decides where it stands.** `md`, the default, is a dialog in the
-middle of the screen: a confirmation, a replica count, a form of a few fields.
-Anything wider opens from the right, because it holds an object, a manifest or a
-long form and is read beside the list it came from. Pick the width by what is
-inside and the place follows; nothing sets it by hand.
+**It stands in the middle of the screen.** Whatever asks, adds, changes or
+removes is a centred dialog, from a replica count to a chart install. `beside`
+opens it from the right instead, for the surfaces that are *read* next to the
+list they came from: an object's details, an audit record, a diff. A form never
+takes it.
+
+**No kind opens on an empty Overview.** One this console has no picture for gets
+`ObjectSettings`, which draws the describe's own spec: its values, and its lists
+of objects (`spec_lists`) as tables. A new CRD needs nothing written for it.
 
 **A dialog that did what it was asked closes.** The result is said by
 `useResult` in the corner, and `followWrite` (`lib/live.ts`) re-reads every live

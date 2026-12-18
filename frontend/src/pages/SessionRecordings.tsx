@@ -446,6 +446,7 @@ export function SessionRecordings() {
 
       {replaying ? (
         <Sheet
+          beside
           width="wide"
           eyebrow={`${replaying.cluster} · ${replaying.username} · ${relativeAge(
             replaying.started_at,

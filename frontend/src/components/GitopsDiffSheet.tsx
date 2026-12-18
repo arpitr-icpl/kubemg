@@ -37,6 +37,7 @@ export function GitopsDiffSheet({
 
   return (
     <Sheet
+      beside
       width="xl"
       title={
         <>

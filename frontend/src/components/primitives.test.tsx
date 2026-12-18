@@ -382,13 +382,12 @@ describe('Select', () => {
 })
 
 describe('Sheet', () => {
-  /** The width decides where it stands, so no caller can open a small one from the edge. */
-  it('puts a narrow one in the middle and a wide one at the edge', () => {
+  it('stands in the middle, and at the edge only for what is read beside the page', () => {
     render(<Sheet title="Scale" onClose={() => {}}>3</Sheet>)
     expect(screen.getByRole('dialog').parentElement?.className).toContain('place-items-center')
     cleanup()
 
-    render(<Sheet title="Pod" width="wide" onClose={() => {}}>3</Sheet>)
+    render(<Sheet title="Pod" beside width="wide" onClose={() => {}}>3</Sheet>)
     expect(screen.getByRole('dialog').parentElement?.className).toContain('justify-end')
   })
 

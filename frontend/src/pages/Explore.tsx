@@ -874,6 +874,13 @@ export function Explore() {
     setCreating(false)
     setInstalling(false)
     setTemplating(false)
+    // Nor does a question about an object outlive its cluster: Back can change
+    // the cluster under an open dialog, and a workload of the same name may be
+    // running on the next one.
+    setActing(null)
+    setBulk(null)
+    setUninstalling(null)
+    setRevealing(null)
   }, [resource, namespace, clusterId])
 
   // Membership is a set because the checkbox column asks about every row it

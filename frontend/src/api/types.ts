@@ -1740,6 +1740,13 @@ export interface ResourceField {
   value: string
 }
 
+/** `rows` is cut on a long list; `total` is how many the object has. */
+export interface ResourceList {
+  path: string
+  rows: ResourceField[][]
+  total: number
+}
+
 /**
  * `kubectl describe`, generically. KubeMG has no per-kind describer — kubectl
  * hand-writes one for every kind, which would be the wrong shape here and
@@ -1760,6 +1767,8 @@ export interface ResourceDescribeResult {
   conditions: ResourceCondition[]
   spec_summary: ResourceField[]
   spec_truncated?: boolean
+  /** The lists of objects `spec_summary` only counts, a row per entry. */
+  spec_lists?: ResourceList[]
   status_summary: ResourceField[]
   status_truncated?: boolean
   events: K8sEvent[]
