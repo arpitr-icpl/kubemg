@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Scaling } from 'lucide-react'
+import { Gauge } from 'lucide-react'
 
 import { errorMessage, resizePod } from '../api/client'
 import type { Cluster, Pod } from '../api/types'
@@ -77,7 +77,7 @@ export function PodResizeSheet({
             Cancel
           </Button>
           <Button type="submit" variant="primary" disabled={busy || !ready}>
-            <Scaling aria-hidden="true" className="size-4" />
+            <Gauge aria-hidden="true" className="size-4" />
             {busy ? 'Working…' : 'Resize'}
           </Button>
         </>

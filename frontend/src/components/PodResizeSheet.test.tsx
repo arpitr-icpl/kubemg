@@ -77,7 +77,7 @@ const sheet = (onClose: () => void = () => {}) =>
 beforeEach(() => {
   sent.length = 0
   operations = { resize: true }
-  answer = async () => ({ message: 'the node was asked to resize app' })
+  answer = async () => ({ message: 'The node was asked to resize app' })
 })
 afterEach(cleanup)
 

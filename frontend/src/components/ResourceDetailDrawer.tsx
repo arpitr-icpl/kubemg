@@ -13,7 +13,6 @@ import {
   Network,
   RefreshCw,
   RotateCcw,
-  Scaling,
   Server,
   SlidersHorizontal,
 } from 'lucide-react'
@@ -539,7 +538,7 @@ export function ResourceDetailDrawer({
                 setChanging(true)
               }}
             >
-              <Scaling aria-hidden="true" className="size-4" />
+              <Gauge aria-hidden="true" className="size-4" />
               Resize
             </Button>
           ) : null}

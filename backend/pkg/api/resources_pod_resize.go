@@ -181,7 +181,7 @@ func (s *server) resizePod(c *gin.Context) {
 
 	c.JSON(http.StatusOK, podResizeResult{
 		Pod: req.Pod, Namespace: req.Namespace, Container: req.Container, Changed: true,
-		Message: "the node was asked to resize " + req.Container + " on " + req.Pod,
+		Message: "The node was asked to resize " + req.Container + " on " + req.Pod,
 	})
 }
 
