@@ -192,6 +192,10 @@ A cluster has one tunnel and the newest connection wins. A rolling Deployment br
 
 A rollover of your own Deployment usually comes from the same network, runs the same version and replaces a connection that was hours old. A new address, a different version, or a takeover seconds after a reconnect is worth a look. To be paged, create an [alarm rule](../audit/alarms.md) on the audit trail with the verb `agent-displaced`.
 
+## How quickly a lost agent is noticed
+
+An agent that leaves in an orderly way shows as disconnected at once. One that vanishes (a power cut, a network that went away) is noticed within **45 seconds** of its last answer, because kubemg pings every 20 seconds and waits for two missed answers. Until then the cluster still reads as healthy. The interval is not configurable today.
+
 ## Air-gapped / mirrored registries
 
 The agent image is public at `ghcr.io/kubemg/kubemg-agent` (amd64 and arm64, no login needed). The **cluster**, not kubemg, must reach wherever it is pulled from. With no route to `ghcr.io`, mirror the image and point `KUBEMG_AGENT_IMAGE` at the mirror:

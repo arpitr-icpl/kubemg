@@ -17,9 +17,13 @@ import (
 // Tunnel lifetimes. The agent pings well inside the read deadline, so a tunnel
 // that a load balancer silently dropped is noticed within a heartbeat rather
 // than hanging until the first proxied request times out.
+//
+// readTimeout is two missed pongs and a margin, so a node that lost power reads
+// as connected for at most that long. The agent applies the same rule to the
+// pings, from the interval the welcome announces.
 const (
 	heartbeatInterval = 20 * time.Second
-	readTimeout       = 60 * time.Second
+	readTimeout       = 45 * time.Second
 	writeTimeout      = 10 * time.Second
 	// maxFrame caps a single frame. Kubernetes objects are small; the ceiling
 	// exists so one agent cannot exhaust the server's memory.
