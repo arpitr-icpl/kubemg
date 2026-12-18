@@ -171,15 +171,5 @@ func (s *server) debugPodContainer(c *gin.Context) {
 // ephemeral container, since debugging a running pod means the workload
 // container running in it right now.
 func hasContainerNamed(spec map[string]any, name string) bool {
-	containers, _ := spec["containers"].([]any)
-	for _, entry := range containers {
-		container, _ := entry.(map[string]any)
-		if container == nil {
-			continue
-		}
-		if containerName, _ := container["name"].(string); containerName == name {
-			return true
-		}
-	}
-	return false
+	return containerNamed(spec, name) != nil
 }

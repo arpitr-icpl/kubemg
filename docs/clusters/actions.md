@@ -1,6 +1,6 @@
 # Workload actions
 
-Explore offers three write actions beyond the manifest editor: **scale**, **restart** and **suspend/resume**, plus **run now** for CronJobs. Use them instead of hand-editing a manifest to change one number or trigger a rollout.
+Explore offers these write actions beyond the manifest editor: **scale**, **restart** and **suspend/resume** for workloads, **run now** for CronJobs, and [**resize**](#resizing-a-pod-without-restarting-it) for a running pod. Use them instead of hand-editing a manifest to change one number or trigger a rollout.
 
 Each one asks in a dialog in the middle of the screen. Once the cluster has taken the write, the dialog closes, the result shows in the corner and the page behind re-reads itself, so a deleted pod turns to `Terminating` and then goes without a refresh. If the cluster refuses, the dialog stays open with its reason.
 
@@ -54,6 +54,32 @@ Each action reads the object first and sends its version back with the write. If
     These are `POST`s, not patches: the tunnel sends bodies as plain `application/json`, which the API server refuses (`415`) for a patch. Scale uses the `scale` subresource, so it cannot disturb the pod template.
 
 The console answers in plain words, for example *"`<name>` scaled to 0 replicas - its pods are being removed"*, *"`<name>` suspended - it will not fire again until it is resumed"*, *"`<name>` is already suspended"*, or *"`<generated name>` started from `<cronjob>`"*.
+
+## Resizing a pod without restarting it
+
+Open a running pod in Explore and choose **Resize** to change a container's CPU and memory requests and limits while it runs. The process keeps running: same container, no restart, no new pod.
+
+| You need | Detail |
+|---|---|
+| Kubernetes 1.33 or newer | In-place resize is on by default from 1.33 and stable from 1.35. The button appears only where the cluster serves it. |
+| An `edit` grant and a current agent package | Kubernetes leaves `pods/resize` out of its built-in `edit` role, so the agent's manifests grant it. Until an existing agent [re-applies them](../install/upgrading.md#when-agents-must-re-apply-their-manifests), only `cluster-admin` can resize. |
+
+Write the values as a manifest does: `250m` or `1` for CPU, `256Mi` or `2Gi` for memory. Only what you change is sent.
+
+- **It is this pod only.** The Deployment, StatefulSet or DaemonSet behind it is not changed, so a replacement pod starts with the old values. To keep the new size, edit the workload too; that rolls its pods.
+- **Some containers do restart.** A container can ask for a restart when its CPU or memory changes (`resizePolicy: RestartContainer`). The form says so before you send it.
+- **A value cannot be removed**, only changed, and the pod's QoS class has to stay the same. A `Guaranteed` pod needs its request and limit changed together.
+
+The cluster accepting a resize is not the node having applied it. The pod's overview says which:
+
+| Shown | Meaning |
+|---|---|
+| The node is applying the new size | In progress. The notice goes away when it is done. |
+| Waiting for room on the node | It fits this node, but not right now. Kubernetes retries by itself. |
+| Does not fit on this node | It never will. Ask for less, or let the pod be scheduled elsewhere. |
+| The node could not apply the new size | With the node's own reason. |
+
+A size larger than the whole node is refused at once, in the cluster's words. The audit trail records the write as `update` on `pods/resize`.
 
 ## Running a CronJob now
 

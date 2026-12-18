@@ -64,6 +64,10 @@ type containerView struct {
 	// enforced by the kernel killing the process, so the evidence is the
 	// previous run's ending, not the current state.
 	LastTerminationReason string `json:"last_termination_reason,omitempty"`
+	// ResizeRestarts names the resources ("cpu", "memory") whose change restarts
+	// this container rather than being applied while it runs, off its own
+	// resizePolicy. Absent when neither does, which is the default.
+	ResizeRestarts []string `json:"resize_restarts,omitempty"`
 }
 
 // podOwnerView names the workload a pod belongs to, so a namespace's usage can
@@ -92,6 +96,9 @@ type podView struct {
 	// Owner is the pod's controlling workload, absent for a bare pod. See
 	// podOwner for the one step it takes past the controller reference.
 	Owner *podOwnerView `json:"owner,omitempty"`
+	// Resize is a change of CPU or memory the node has not finished applying,
+	// absent when there is none. See podResizeOf.
+	Resize *podResizeView `json:"resize,omitempty"`
 }
 
 // ephemeralContainerView reports one debug container's state. Kubernetes
@@ -571,11 +578,16 @@ type podObject struct {
 				Requests map[string]string `json:"requests"`
 				Limits   map[string]string `json:"limits"`
 			} `json:"resources"`
+			ResizePolicy []struct {
+				ResourceName  string `json:"resourceName"`
+				RestartPolicy string `json:"restartPolicy"`
+			} `json:"resizePolicy"`
 		} `json:"containers"`
 	} `json:"spec"`
 	Status struct {
-		Phase             string `json:"phase"`
-		PodIP             string `json:"podIP"`
+		Phase             string         `json:"phase"`
+		PodIP             string         `json:"podIP"`
+		Conditions        []podCondition `json:"conditions"`
 		ContainerStatuses []struct {
 			Name         string `json:"name"`
 			Image        string `json:"image"`
@@ -613,6 +625,7 @@ func (p podObject) view() podView {
 		PodIP:     p.Status.PodIP,
 		Created:   p.Metadata.CreationTimestamp,
 		Owner:     podOwner(p.Metadata.OwnerReferences, p.Metadata.Labels),
+		Resize:    podResizeOf(p.Status.Conditions),
 	}
 	// Terminating is not a phase the API server reports: a deleted pod stays
 	// Running until its grace period is over, and kubectl writes the word off
@@ -664,6 +677,11 @@ func (p podObject) view() podView {
 		view.CPULimitMillicores = parseCPUMillicores(container.Resources.Limits["cpu"])
 		view.MemoryRequestBytes = parseMemoryBytes(container.Resources.Requests["memory"])
 		view.MemoryLimitBytes = parseMemoryBytes(container.Resources.Limits["memory"])
+		for _, policy := range container.ResizePolicy {
+			if policy.RestartPolicy == "RestartContainer" {
+				view.ResizeRestarts = append(view.ResizeRestarts, policy.ResourceName)
+			}
+		}
 		out.Containers = append(out.Containers, view)
 	}
 	out.Total = len(out.Containers)

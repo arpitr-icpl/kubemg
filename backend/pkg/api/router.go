@@ -1394,6 +1394,11 @@ func NewRouter(opts Options) *gin.Engine {
 			// pod rather than a workload — see resources_debug.go. The exec half
 			// that follows is the same terminal route every other container uses.
 			resources.POST("/pods/debug", s.debugPodContainer)
+			// More CPU or memory for a running container, without restarting it:
+			// the pod's own `resize` subresource. Whether a cluster serves it is
+			// read from discovery, never from its version.
+			resources.GET("/pod-operations", s.showPodOperations)
+			resources.POST("/pods/resize", s.resizePod)
 
 			// `kubectl describe`: the same object, addressed the same way, plus
 			// the events the cluster recorded against it. Those events are the

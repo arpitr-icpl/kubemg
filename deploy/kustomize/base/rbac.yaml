@@ -203,6 +203,32 @@ subjects:
     kind: Group
     name: kubemg:edit
 ---
+# Changing a running pod's CPU and memory in place. Kubernetes puts it on a
+# subresource of its own and leaves that out of the built-in edit role, so an
+# "edit" grant that may already replace the pod could not resize it. It is the
+# one subresource, not `pods/*`: that would include `pods/ephemeralcontainers`.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubemg-pod-resize
+rules:
+  - apiGroups: [""]
+    resources: ["pods/resize"]
+    verbs: ["get", "update", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubemg-pod-resize
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubemg-pod-resize
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: kubemg:edit
+---
 # Every proxied call also carries kubemg:users. Discovery is what kubectl needs
 # before it can resolve a single resource, so grant it here rather than leaving
 # a "view" user unable to run `kubectl api-resources`.

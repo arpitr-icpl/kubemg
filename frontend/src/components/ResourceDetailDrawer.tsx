@@ -7,6 +7,7 @@ import {
   ChevronDown,
   CircleCheck,
   ExternalLink,
+  Gauge,
   Layers,
   type LucideIcon,
   Network,
@@ -15,7 +16,13 @@ import {
   Server,
   SlidersHorizontal,
 } from 'lucide-react'
-import { errorMessage, fetchObservability, fetchResourceDescribe } from '../api/client'
+import {
+  errorMessage,
+  fetchObservability,
+  fetchPod,
+  fetchPodOperations,
+  fetchResourceDescribe,
+} from '../api/client'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { followWrite, useLiveTick, useRefusalHold } from '../lib/live'
 import type {
@@ -37,6 +44,7 @@ import { podStateWord, podTone, type Tone } from '../lib/status'
 import { NEGATIVE_CONDITIONS, glanceFor } from '../lib/objectGlance'
 import { ConditionTiles, ObjectGlance } from './ObjectGlance'
 import { DebugContainerSheet } from './DebugContainerSheet'
+import { PodResizeSheet } from './PodResizeSheet'
 import { AlarmComposer } from './AlarmComposer'
 import type { AlarmTarget } from './AlarmComposer'
 import { KubernetesComponentsPanel, VulnerabilityPanel } from './VulnerabilityPanel'
@@ -215,7 +223,32 @@ export function ResourceDetailDrawer({
   const [error, setError] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
 
-  const pod = target.pod
+  /*
+   * The row the drawer was opened from, until something here changes the pod.
+   * From then on it is re-read with everything else on screen: a resize is
+   * accepted long before the node has applied it, and the row cannot say so.
+   */
+  const [reread, setReread] = useState<Pod | null>(null)
+  const [changing, setChanging] = useState(false)
+  const pod = reread ?? target.pod
+  const podName = target.pod?.name
+  const podNamespace = target.pod?.namespace
+  useLiveTick(
+    useCallback(async () => {
+      if (!podName || !podNamespace) return
+      try {
+        setReread(await fetchPod(cluster.id, podNamespace, podName))
+      } catch {
+        // The last reading stays; the describe beside it reports a pod that went.
+      }
+    }, [cluster.id, podName, podNamespace]),
+    { enabled: changing },
+  )
+  const [resizing, setResizing] = useState(false)
+  const operations = useCachedQuery(
+    target.pod ? queryKey('pod-operations', cluster.id) : null,
+    () => fetchPodOperations(cluster.id),
+  )
   const [container, setContainer] = useState(pod?.containers[0]?.name ?? '')
   // Three streams, not two. `logs` tails this pod live through the tunnel;
   // `history` searches what the cluster's aggregator kept, which is the only one
@@ -493,6 +526,23 @@ export function ResourceDetailDrawer({
             </Button>
           ) : null}
 
+          {/* Only where the cluster serves it: an older one would answer with a
+              404 to a form somebody had already filled in. */}
+          {pod?.phase === 'Running' && operations.data?.resize ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setResizing(true)
+                setChanging(true)
+              }}
+            >
+              <Gauge aria-hidden="true" className="size-4" />
+              Resize
+            </Button>
+          ) : null}
+
           {/* A node's own control, and the only one it has: there is no
               replica count to set and no pod template to roll. It opens the
               same confirmation the Nodes list offers from its row menu. */}
@@ -602,6 +652,10 @@ export function ResourceDetailDrawer({
           target={actionTarget}
           onClose={() => setAction(null)}
         />
+      ) : null}
+
+      {resizing && pod ? (
+        <PodResizeSheet cluster={cluster} pod={pod} onClose={() => setResizing(false)} />
       ) : null}
 
       {tab === 'history' && release ? (
