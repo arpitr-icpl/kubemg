@@ -127,6 +127,11 @@ goes unnamed rather than the proxy decoding it for the trail. A refused create
 Streams take the name from the path only. `SlogAuditor` and the forwarder emit it
 as `name`.
 
+A refusal from the proxy is a Kubernetes `Status` (`refusalBody`), because
+client-go prints nothing else: any other JSON reaches the terminal as
+`an error on the server ("unknown")`. The same text is repeated as `error`, which
+is the field the console reads.
+
 ## Revocation
 
 An agent-mode kubeconfig carries a proxy-scoped JWT with a `jti`. Revoking it
