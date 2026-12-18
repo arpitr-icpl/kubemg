@@ -1326,8 +1326,9 @@ export function Explore() {
 
           {/* A column of dashes needs one line saying why, and it is a line
               rather than a notice: metrics-server is missing on plenty of
-              clusters and the pod list is still the thing being read. */}
-          {loaded?.kind === 'pods' && loaded.usageReason && count > 0 ? (
+              clusters and the pod list is still the thing being read. The
+              namespace block above says it already where it is drawn. */}
+          {loaded?.kind === 'pods' && loaded.usageReason && count > 0 && !signals ? (
             <p className="border-b border-line-soft px-4 py-2 text-meta text-muted">
               {loaded.usageReason}
             </p>

@@ -51,7 +51,8 @@ is down. Session affinity does not help, because the tunnel's replica is
 decided by where the agent connected, not where the user did.
 
 Availability comes from restarting quickly. After a restart every agent
-reconnects on its own within a minute (its retry backs off to 60 seconds). On
+reconnects on its own, usually within seconds. One that kept failing while
+kubemg was down waits up to 90 seconds between attempts. On
 Kubernetes use `strategy: Recreate`, see [Kubernetes](kubernetes.md#replicas).
 
 ??? info "What already works with more than one replica"
