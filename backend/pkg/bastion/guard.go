@@ -79,12 +79,11 @@ func (p *Proxy) failGuardrail(c *gin.Context, event *Event, decision *guardrails
 	event.Duration = time.Since(event.At)
 	p.auditor.Record(c.Request.Context(), *event)
 
-	c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-		"error":          message,
-		guardrailBlocked: true,
-		"policy":         decision.Policy,
-		"scope":          decision.Scope,
-	})
+	body := refusalBody(http.StatusForbidden, message)
+	body[guardrailBlocked] = true
+	body["policy"] = decision.Policy
+	body["scope"] = decision.Scope
+	c.AbortWithStatusJSON(http.StatusForbidden, body)
 }
 
 // recordGuardedCommand writes a trail record for one command matched inside a

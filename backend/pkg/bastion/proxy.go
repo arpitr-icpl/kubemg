@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/kubemg/kubemg/backend/pkg/auditpolicy"
 	"github.com/kubemg/kubemg/backend/pkg/auth"
@@ -867,7 +868,8 @@ func kubectlRefusal(agentErr string) string {
 		return agentErr
 	}
 	return agentErr + " (raise KUBEMG_TUNNEL_MAX_RESPONSE_BYTES on the server, up to 64 MiB, " +
-		"or ask for fewer objects at a time)"
+		"or ask for fewer objects at a time; an older agent, or one with its own " +
+		"KUBEMG_MAX_RESPONSE_BYTES, keeps a lower cap)"
 }
 
 // resolve identifies the caller and the cluster, and loads the grant that
@@ -975,7 +977,45 @@ func (p *Proxy) fail(c *gin.Context, event *Event, status int, message string) {
 	event.Duration = time.Since(event.At)
 	p.auditor.Record(c.Request.Context(), *event)
 
-	c.AbortWithStatusJSON(status, gin.H{"error": message})
+	c.AbortWithStatusJSON(status, refusalBody(status, message))
+}
+
+// refusalBody is a refusal in both shapes its readers know. kubectl and helm
+// print only a Kubernetes Status's message: any other JSON reaches the person
+// at the terminal as `an error on the server ("unknown")`, with the reason
+// dropped. The console reads `error`, which client-go ignores.
+func refusalBody(status int, message string) gin.H {
+	return gin.H{
+		"kind":       "Status",
+		"apiVersion": "v1",
+		"metadata":   gin.H{},
+		"status":     "Failure",
+		"message":    message,
+		"reason":     statusReason(status),
+		"code":       status,
+		"error":      message,
+	}
+}
+
+// statusReason is the reason client-go itself gives a status code whose body is
+// not a Status, so a client that branches on the reason behaves as it did.
+func statusReason(status int) metav1.StatusReason {
+	switch status {
+	case http.StatusBadRequest:
+		return metav1.StatusReasonBadRequest
+	case http.StatusForbidden:
+		return metav1.StatusReasonForbidden
+	case http.StatusRequestEntityTooLarge:
+		return metav1.StatusReasonRequestEntityTooLarge
+	case http.StatusServiceUnavailable:
+		return metav1.StatusReasonServiceUnavailable
+	case http.StatusGatewayTimeout:
+		return metav1.StatusReasonTimeout
+	}
+	if status >= http.StatusInternalServerError {
+		return metav1.StatusReasonInternalError
+	}
+	return metav1.StatusReasonUnknown
 }
 
 // throttleCancelled is a caller that left while its call was being paced. It is
