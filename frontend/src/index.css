@@ -876,6 +876,18 @@
   }
 }
 
+/* Most reads answer in about a tenth of a second, and a skeleton drawn for that
+   long is a flash. It holds its place from the first frame and shows itself only
+   once there is a wait to speak of. */
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @utility skeleton {
   background-color: var(--deck-raised);
   background-image: linear-gradient(
@@ -886,7 +898,9 @@
   );
   background-size: 200% 100%;
   background-repeat: no-repeat;
-  animation: skeleton-sweep 1.4s ease-in-out infinite;
+  animation:
+    skeleton-in 160ms ease-out 120ms both,
+    skeleton-sweep 1.4s ease-in-out infinite;
   border-radius: var(--radius-chip);
 }
 

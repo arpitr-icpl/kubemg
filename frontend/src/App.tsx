@@ -1,48 +1,13 @@
 import { useEffect } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactElement } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router'
-import { AccessRequests } from './pages/AccessRequests'
-import { AppTemplates } from './pages/AppTemplates'
-import { AuditTrail } from './pages/AuditTrail'
 import { AuthCallback } from './pages/AuthCallback'
-import { ClusterManagement } from './pages/ClusterManagement'
-import { ClusterIntegrations } from './pages/ClusterIntegrations'
-import { ClusterSummary } from './pages/ClusterSummary'
-import { ClusterWizard } from './pages/ClusterWizard'
-import { EventsTimeline } from './pages/EventsTimeline'
-import { ClusterAlerts } from './pages/ClusterAlerts'
-import { Explore } from './pages/Explore'
-import { GroupManagement } from './pages/GroupManagement'
 import { Login } from './pages/Login'
-import { CliActivate } from './pages/CliActivate'
-import { NamespaceDetail } from './pages/NamespaceDetail'
-import { NodeCapacity } from './pages/NodeCapacity'
-import { Waste } from './pages/Waste'
-import { GitOps } from './pages/GitOps'
-import { Overview } from './pages/Overview'
 import { PasswordExpired } from './pages/PasswordExpired'
-import { IssuedCredentials } from './pages/IssuedCredentials'
-import { MachineAccounts } from './pages/MachineAccounts'
-import { PermissionsMatrix } from './pages/PermissionsMatrix'
-import { Profile } from './pages/Profile'
-import { SecurityPosture } from './pages/SecurityPosture'
-import { Vulnerabilities } from './pages/Vulnerabilities'
-import { SessionRecordings } from './pages/SessionRecordings'
-import { Setup } from './pages/Setup'
-import { AgentSettings } from './pages/settings/AgentSettings'
-import { AlertingSettings } from './pages/settings/AlertingSettings'
-import { AuditSettings } from './pages/settings/AuditSettings'
-import { BrandingSettings } from './pages/settings/BrandingSettings'
-import { DeploymentSettings } from './pages/settings/DeploymentSettings'
-import { EmailSettings } from './pages/settings/EmailSettings'
-import { GeneralSettings } from './pages/settings/GeneralSettings'
-import { GuardrailsSettings } from './pages/settings/GuardrailsSettings'
-import { HelmSettings } from './pages/settings/HelmSettings'
-import { SsoSettings } from './pages/settings/SsoSettings'
-import { UserDetail } from './pages/UserDetail'
-import { UserManagement } from './pages/UserManagement'
+import { adminPages, pages, rarePages } from './pages/registry'
 import type { ClusterPage } from './lib/navigation'
 import { DEFAULT_RESOURCE } from './lib/navigation'
+import type { LazyPage } from './lib/lazyPage'
 import { forgetReturnTo, rememberReturnTo, returnTo } from './lib/returnTo'
 import { AuthProvider } from './state/AuthProvider'
 import { BrandingProvider } from './state/BrandingProvider'
@@ -52,10 +17,58 @@ import { ConfirmProvider } from './state/ConfirmProvider'
 import { ResultProvider } from './state/ResultProvider'
 import { ShellDockProvider } from './state/ShellDockProvider'
 import { TimeRangeProvider } from './state/TimeRangeProvider'
+import { Deck } from './components/Deck'
 import { Lockup } from './components/Mark'
+import { PageBoundary } from './components/PageBoundary'
 import { ShellDock } from './components/ShellDock'
 import { useAuth } from './state/auth-context'
 import { useClusters } from './state/clusters-context'
+
+const {
+  AccessRequests,
+  AuditTrail,
+  ClusterAlerts,
+  ClusterIntegrations,
+  ClusterSummary,
+  EventsTimeline,
+  Explore,
+  GitOps,
+  IssuedCredentials,
+  NamespaceDetail,
+  NodeCapacity,
+  Overview,
+  Profile,
+  SecurityPosture,
+  Vulnerabilities,
+  Waste,
+} = pages
+
+const {
+  AgentSettings,
+  AlertingSettings,
+  AppTemplates,
+  AuditSettings,
+  BrandingSettings,
+  ClusterManagement,
+  ClusterWizard,
+  DeploymentSettings,
+  EmailSettings,
+  GeneralSettings,
+  GroupManagement,
+  GuardrailsSettings,
+  HelmSettings,
+  MachineAccounts,
+  PermissionsMatrix,
+  SessionRecordings,
+  SsoSettings,
+  UserDetail,
+  UserManagement,
+} = adminPages
+
+const {
+  CliActivate,
+  Setup,
+} = rarePages
 
 function RestoringSession() {
   return (
@@ -75,8 +88,19 @@ function RestoringSession() {
  * be about a fleet that cannot exist yet. A non-admin is shown why instead:
  * there is nothing for them to do about it, and a redirect loop into a page they
  * may not open would be worse than an explanation.
+ *
+ * And it draws the deck, so that one sidebar stays on screen from page to page.
+ * `bare` is the one signed-in page drawn without it.
  */
-function RequireAuth({ children, adminOnly = false }: { children: ReactNode; adminOnly?: boolean }) {
+function RequireAuth({
+  children,
+  adminOnly = false,
+  bare = false,
+}: {
+  children: ReactElement
+  adminOnly?: boolean
+  bare?: boolean
+}) {
   const { user, loading, setupRequired, setupLoading } = useAuth()
   const location = useLocation()
 
@@ -84,6 +108,12 @@ function RequireAuth({ children, adminOnly = false }: { children: ReactNode; adm
   useEffect(() => {
     if (user) forgetReturnTo()
   }, [user])
+
+  // Fetch the page while the session is being restored, not after it.
+  const { preload } = children.type as Partial<LazyPage<object>>
+  useEffect(() => {
+    void preload?.()
+  }, [preload])
 
   if (loading || setupLoading) return <RestoringSession />
   if (!user) {
@@ -104,7 +134,15 @@ function RequireAuth({ children, adminOnly = false }: { children: ReactNode; adm
       {/* The tree is drawn on every one of a cluster's pages, so what a cluster
           can browse is read here rather than by whichever page happens to be
           open. */}
-      <InventoryProvider>{children}</InventoryProvider>
+      <InventoryProvider>
+        {bare ? (
+          children
+        ) : (
+          <Deck>
+            <PageBoundary at={location.pathname}>{children}</PageBoundary>
+          </Deck>
+        )}
+      </InventoryProvider>
     </ClustersProvider>
   )
 }
@@ -216,6 +254,16 @@ function ExploreLanding() {
   return <Explore />
 }
 
+/** What a page drawn without the deck waits behind, and fails into. */
+function Outermost({ children }: { children: ReactElement }) {
+  const { pathname } = useLocation()
+  return (
+    <PageBoundary at={pathname} fallback={<RestoringSession />}>
+      {children}
+    </PageBoundary>
+  )
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -238,6 +286,7 @@ export default function App() {
         <ResultProvider>
         <ShellDockProvider>
         <TimeRangeProvider>
+          <Outermost>
           <Routes>
             <Route path="/login" element={<LoginRoute />} />
             {/* Where an interactive SSO sign-in comes back to. It is outside
@@ -489,7 +538,7 @@ export default function App() {
             <Route
               path="/cli/activate"
               element={
-                <RequireAuth>
+                <RequireAuth bare>
                   <CliActivate />
                 </RequireAuth>
               }
@@ -788,6 +837,7 @@ export default function App() {
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </Outermost>
         </TimeRangeProvider>
         <SessionShellDock />
         </ShellDockProvider>

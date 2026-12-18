@@ -97,6 +97,16 @@ func Handler(assets fs.FS) gin.HandlerFunc {
 		// Anything that is not a file the build produced is a client-side route:
 		// /clusters/3/explore exists in the browser's router and nowhere on disk,
 		// so a deep link or a refresh has to land on index.html rather than 404.
+		//
+		// A fingerprinted file is not one of those. A tab left open across an
+		// upgrade asks for a page of the release it was loaded from, and handing
+		// it the shell would be HTML where it expected a script: the answer is
+		// that the file is gone, and it must not be remembered.
+		if err != nil && fingerprinted(name) {
+			c.Header("Cache-Control", "no-store")
+			c.JSON(http.StatusNotFound, gin.H{"error": "not found"})
+			return
+		}
 		if name == "" || name == "." || err != nil || info.IsDir() {
 			serveIndex(c, assets)
 			return
@@ -106,12 +116,18 @@ func Handler(assets fs.FS) gin.HandlerFunc {
 		// year — the name changes when the content does. index.html is the one
 		// that must not be, or a browser keeps loading the previous release's
 		// asset names after an upgrade.
-		if strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, "fonts/") {
+		if fingerprinted(name) {
 			c.Header("Cache-Control", "public, max-age=31536000, immutable")
 		}
 
 		files.ServeHTTP(c.Writer, request)
 	}
+}
+
+// fingerprinted reports whether a path is under one of the directories Vite's
+// build writes, where a name is never a client-side route.
+func fingerprinted(name string) bool {
+	return strings.HasPrefix(name, "assets/") || strings.HasPrefix(name, "fonts/")
 }
 
 // serveIndex answers with the SPA shell. It is explicitly uncacheable: it is
