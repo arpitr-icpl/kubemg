@@ -104,8 +104,9 @@ Migrations run at boot (see [Database](database.md)). Keep the `tls-certs`
 volume and agents reconnect without re-installing. See
 [Upgrading](upgrading.md) for management-plane and agent compatibility.
 
-`docker compose restart kubemg` picks up a certificate you just dropped into
-`ssl/`; that directory is read once at boot.
+`docker compose restart kubemg` picks up the first certificate you drop into
+`ssl/`. A renewal that replaces those files is picked up within 5 minutes,
+without a restart.
 
 ## Backup
 

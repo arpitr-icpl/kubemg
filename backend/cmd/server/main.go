@@ -393,7 +393,7 @@ func main() {
 			slog.String("addr", cfg.ListenAddr),
 			slog.String("certificate", tlsMaterial.certFile),
 		)
-		if err := serveTLS(newHTTPServer(cfg.ListenAddr, router.Handler()), tlsMaterial.certFile, tlsMaterial.keyFile); err != nil {
+		if err := serveTLS(newHTTPServer(cfg.ListenAddr, router.Handler()), tlsMaterial.certFile, tlsMaterial.keyFile, logger); err != nil {
 			log.Fatalf("server exited: %v", err)
 		}
 		return
@@ -488,7 +488,7 @@ func serveAgentListener(cfg config.Config, router http.Handler, material tlsMate
 	server := newHTTPServer(cfg.AgentListenAddr, api.AgentListenerHandler(router))
 	if cfg.TLS.Enabled {
 		logger.Info("serving the agent endpoint over https", slog.String("addr", cfg.AgentListenAddr))
-		if err := serveTLS(server, material.certFile, material.keyFile); err != nil {
+		if err := serveTLS(server, material.certFile, material.keyFile, logger); err != nil {
 			log.Fatalf("agent listener exited: %v", err)
 		}
 		return
@@ -523,13 +523,14 @@ func newHTTPServer(addr string, handler http.Handler) *http.Server {
 	return &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: headerTimeout}
 }
 
-// serveTLS starts srv over TLS, picking up renewed certificates without a
-// restart. It uses certs.Reloader as the GetCertificate callback so Go re-reads
-// certFile and keyFile within reloadTTL of a renewal landing on disk, rather
-// than holding the certificate that was current at boot for the life of the
-// process.
-func serveTLS(srv *http.Server, certFile, keyFile string) error {
-	srv.TLSConfig = &tls.Config{GetCertificate: certs.Reloader(certFile, keyFile)}
+// serveTLS starts srv over TLS, picking up a renewed certificate without a
+// restart. A pair that cannot be loaded at boot is still refused.
+func serveTLS(srv *http.Server, certFile, keyFile string, logger *slog.Logger) error {
+	reloader, err := certs.NewReloader(certFile, keyFile, logger)
+	if err != nil {
+		return err
+	}
+	srv.TLSConfig = &tls.Config{GetCertificate: reloader.GetCertificate}
 	// Empty strings: the certificate comes from TLSConfig.GetCertificate.
 	return srv.ListenAndServeTLS("", "")
 }

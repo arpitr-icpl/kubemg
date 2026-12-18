@@ -124,7 +124,7 @@ Only these two pairs are recognised, in this order:
     ```
 
     `./ssl` is a plain bind mount so dropping a file in from the host is a
-    `cp` and a restart - see [Docker Compose](docker-compose.md#using-a-real-certificate).
+    `cp`, and a restart the first time - see [Docker Compose](docker-compose.md#using-a-real-certificate).
 
 === "Kubernetes"
 
@@ -176,7 +176,9 @@ The bundle is **validated at boot**: kubemg refuses to start if the file holds n
 
 ## Renewal
 
-An existing certificate is never overwritten, minted or supplied. A new supplied certificate is picked up **when the container next starts**; the directory is read once at boot, so a certbot renewal hook must restart the container.
+An existing certificate is never overwritten, minted or supplied. A renewed supplied certificate is picked up **within 5 minutes, without a restart**: replace the files in place and tunnels and sessions stay up. With cert-manager nothing else is needed. If the new files cannot be read, kubemg logs a warning and keeps serving the previous certificate.
+
+Two changes still need a restart: supplying a certificate for the first time, and replacing a **self-signed** one. Agents pin a self-signed certificate, so after that restart re-apply every agent's install package too.
 
 The minted pair is valid for 365 days and nothing rotates it. To replace it, delete the stored copy **and** the files, then restart. This mints a different certificate, so re-apply every agent's install package. Deleting only the files restores the old pair from the database.
 
