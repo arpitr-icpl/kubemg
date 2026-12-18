@@ -33,8 +33,8 @@ const stateTimeout = 5 * time.Second
 // was deleted, without waiting for the agent to reconnect of its own accord.
 const credentialSweepInterval = 30 * time.Second
 
-// Verbs KubeMG records about an agent's own connection. Neither is a Kubernetes
-// verb and neither is suppressible — see auditpolicy.
+// Verbs KubeMG records about an agent's own connection. None is a Kubernetes
+// verb and none is suppressible — see auditpolicy.
 const (
 	// VerbAgentConnected is written when an agent tunnel is first established.
 	VerbAgentConnected = "agent-connected"
@@ -381,9 +381,6 @@ func (s *Server) recordDisconnect(cluster *db.Cluster, tunnel *Tunnel, cause err
 	query.Set("agent_version", tunnel.AgentVersion)
 	query.Set("connected_at", tunnel.ConnectedAt.Format(time.RFC3339))
 	query.Set("duration", at.Sub(tunnel.ConnectedAt).Truncate(time.Second).String())
-	if cause != nil && !websocket.IsCloseError(cause, websocket.CloseNormalClosure, websocket.CloseGoingAway) {
-		query.Set("reason", cause.Error())
-	}
 
 	status := http.StatusOK
 	var errMsg string

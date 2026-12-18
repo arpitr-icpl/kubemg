@@ -1045,6 +1045,8 @@ const AUDIT_VERBS = [
   'portforward',
   'replay',
   'recording-delete',
+  'agent-connected',
+  'agent-disconnected',
   'agent-displaced',
   'agent-token-rotate',
   'agent-team-groups',

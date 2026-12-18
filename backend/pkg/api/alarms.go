@@ -699,6 +699,7 @@ func (s *server) ruleFrom(c *gin.Context, req alarmRuleRequest) (*db.AlarmRule, 
 var auditVerbVocabulary = append(
 	append([]string{}, auditpolicy.Verbs...),
 	"replay", "recording-get", "recording-delete",
+	bastion.VerbAgentConnected, bastion.VerbAgentDisconnected,
 	bastion.VerbAgentDisplaced, bastion.VerbAgentTokenRotate, bastion.VerbAgentTeamGroups, bastion.VerbGroupK8sName,
 	verbMFAReset, verbMFARemove, verbMFARecoveryUsed,
 	verbCLILogin, verbCLISessionRevoke,

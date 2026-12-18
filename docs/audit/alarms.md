@@ -134,13 +134,15 @@ Every rule may narrow by `cluster_id` (0 means every cluster, including ones reg
 
 `agent-displaced` fires whenever a new connection takes over a cluster's agent tunnel. Every agent rollout does this once per cluster, so expect it after each re-apply. Outside a rollout it means someone else holding the registration token has become the agent. The message names the new and previous addresses and versions. `agent-token-rotate` fires on each rotation, and `agent-team-groups` fires when an administrator confirms a team group on a cluster, and when kubemg withdraws a confirmation the cluster's API server showed to be wrong (that message says kubemg did it; no person is named).
 
+To be told when a cluster goes offline, name `agent-disconnected`. A `denied_only` rule does not match it, since a lost connection is not a refusal; a rule with `min_status` of 500 or below does match a tunnel that dropped.
+
 The rule form suggests common reasons (`OOMKilled`, `FailedScheduling`, `BackOff`, `CrashLoopBackOff`, `Failed`, `FailedMount`, `FailedCreatePodSandBox`, `Evicted`, `NodeNotReady`, `Unhealthy`, `FailedAttachVolume`, `ImagePullBackOff`, `ErrImagePull`). It is a suggestion, not an allow-list, so your own CRDs' reasons work.
 
 ### Refusals at save time
 
 - A `cluster_event` rule with **neither** an `event_type` nor any `event_reasons` is refused, since it would match every event the cluster emits.
 - A `gitops_drift` rule naming an unknown tool, or an application name that is not a valid Kubernetes name, is refused. Drift matchers sent with another trigger are dropped.
-- An `audit` rule naming a verb the trail never records is refused, since it could never fire. Valid verbs are the suppressible verbs, `replay`, `recording-get`, `recording-delete`, `agent-displaced`, `agent-token-rotate`, `agent-team-groups`, `group-k8s-name`, `mfa-reset`, `mfa-remove`, `mfa-recovery-used`, `cli-login`, `cli-session-revoke`, `password-expire`, `risk-accept` and `risk-withdraw`.
+- An `audit` rule naming a verb the trail never records is refused, since it could never fire. Valid verbs are the suppressible verbs, `replay`, `recording-get`, `recording-delete`, `agent-connected`, `agent-disconnected`, `agent-displaced`, `agent-token-rotate`, `agent-team-groups`, `group-k8s-name`, `mfa-reset`, `mfa-remove`, `mfa-recovery-used`, `cli-login`, `cli-session-revoke`, `password-expire`, `risk-accept` and `risk-withdraw`.
 
 ## Testing a channel
 

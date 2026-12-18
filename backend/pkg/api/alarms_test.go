@@ -337,6 +337,41 @@ func TestAlarmRuleCanNameTheAgentCredentialVerbs(t *testing.T) {
 	}
 }
 
+// "This cluster went offline" is a rule on the disconnect, and a network drop is
+// not a refusal: a "refusals only" rule must not start paging for it.
+func TestAlarmRuleCanNameTheAgentLifecycleVerbs(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.store.addUser("admin", "pw", db.RoleAdmin)
+	channel := env.store.addAlarmChannel(db.AlarmChannel{
+		Name: "am", Kind: db.ChannelAlertmanager, URL: "https://am.example.com/x", Enabled: true,
+	})
+	rec := env.do(t, http.MethodPost, "/api/v1/alarms/rules", env.tokenFor(t, admin), map[string]any{
+		"name":       "agent offline",
+		"trigger":    db.TriggerAudit,
+		"channel_id": channel.ID,
+		"verbs":      []string{bastion.VerbAgentConnected, bastion.VerbAgentDisconnected},
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected %d, got %d (%s)", http.StatusCreated, rec.Code, rec.Body.String())
+	}
+
+	drop := bastion.Event{
+		Verb: bastion.VerbAgentDisconnected, Cluster: "prod-eu", Method: http.MethodGet,
+		Path: "/agent/v1/tunnel?duration=3h0m0s", Status: http.StatusInternalServerError, Error: "i/o timeout",
+	}
+	message := auditMessage(drop, false)
+	if strings.Contains(message, "proxied") || !strings.Contains(message, "prod-eu") ||
+		!strings.Contains(message, "i/o timeout") {
+		t.Fatalf("unexpected disconnect alarm message: %q", message)
+	}
+	if auditDenied(drop) {
+		t.Fatal("a lost connection is not a refusal")
+	}
+	if !auditDenied(bastion.Event{Verb: "get", Status: http.StatusForbidden}) {
+		t.Fatal("a 403 is")
+	}
+}
+
 // Confirming a team group changes which identities a cluster is told about, so
 // an alarm rule must be able to name it, and its message must say what was
 // confirmed rather than describing a proxied call.

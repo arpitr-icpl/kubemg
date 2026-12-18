@@ -80,7 +80,14 @@ const VERB_GROUPS: readonly VerbGroup[] = [
   { label: 'Sessions', verbs: ['exec', 'replay', 'recording-delete'] },
   {
     label: 'Agents',
-    verbs: ['agent-displaced', 'agent-token-rotate', 'agent-team-groups', 'group-k8s-name'],
+    verbs: [
+      'agent-connected',
+      'agent-disconnected',
+      'agent-displaced',
+      'agent-token-rotate',
+      'agent-team-groups',
+      'group-k8s-name',
+    ],
   },
   {
     label: 'Account and security',

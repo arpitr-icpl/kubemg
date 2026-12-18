@@ -58,6 +58,13 @@ displaces too, and is recorded identically - nothing can tell the two apart
 that an impostor cannot imitate. Both agent verbs are on `auditpolicy`'s
 unsuppressible floor and in the alarm verb vocabulary.
 
+**Connects and disconnects** (`recordConnect`, `recordDisconnect`) write
+`agent-connected` and `agent-disconnected`, also on the unsuppressible floor. A
+displaced tunnel writes no disconnect: `Registry.Remove` answers false for it, and
+`agent-displaced` already says what became of it. A drop carries status 500 and
+its cause, but `alarmAuditor` does not count it as denied, so a "refusals only"
+rule does not page for a network blip.
+
 `ProtocolVersion` is checked at the handshake and a mismatch is refused. Bumping
 it is a breaking change that requires every agent to be upgraded, so it is a
 decision rather than a bump. What can be added without one is negotiated as a

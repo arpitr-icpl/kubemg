@@ -456,7 +456,7 @@ func (a *alarmAuditor) Record(_ context.Context, event bastion.Event) {
 		return
 	}
 
-	denied := event.Error != "" || event.Status >= 400
+	denied := auditDenied(event)
 
 	object := event.Resource
 	if object != "" && event.Name != "" {
@@ -496,6 +496,16 @@ func (a *alarmAuditor) Record(_ context.Context, event bastion.Event) {
 	})
 }
 
+// auditDenied is whether a record is one a "refusals only" rule wants. A tunnel
+// that dropped refused nobody: counting it would page every such rule for each
+// network blip in the fleet, and a rule that wants them names the verb.
+func auditDenied(event bastion.Event) bool {
+	if event.Verb == bastion.VerbAgentDisconnected {
+		return false
+	}
+	return event.Error != "" || event.Status >= 400
+}
+
 func deniedLabel(denied bool) string {
 	if denied {
 		return "denied"
@@ -513,6 +523,17 @@ func auditMessage(event bastion.Event, denied bool) string {
 	case bastion.VerbAgentDisplaced:
 		fmt.Fprintf(&b, "The agent tunnel for %s was taken over by a newer connection (%s)",
 			event.Cluster, strings.TrimPrefix(event.Path, "/agent/v1/tunnel?"))
+		return b.String()
+	case bastion.VerbAgentConnected:
+		fmt.Fprintf(&b, "The agent for %s connected (%s)",
+			event.Cluster, strings.TrimPrefix(event.Path, "/agent/v1/tunnel?"))
+		return b.String()
+	case bastion.VerbAgentDisconnected:
+		fmt.Fprintf(&b, "The agent for %s disconnected (%s)",
+			event.Cluster, strings.TrimPrefix(event.Path, "/agent/v1/tunnel?"))
+		if event.Error != "" {
+			fmt.Fprintf(&b, ": %s", event.Error)
+		}
 		return b.String()
 	case bastion.VerbAgentTokenRotate:
 		fmt.Fprintf(&b, "%s rotated the agent registration token for %s", event.Username, event.Cluster)
