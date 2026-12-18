@@ -181,3 +181,46 @@ func TestTeamGroupPrefixMatchesTheGateway(t *testing.T) {
 		t.Fatalf("agentpkg allows %q, the gateway asserts %q", agentpkg.TeamGroupPrefix, bastion.TeamGroupPrefix)
 	}
 }
+
+// Resizing a pod is granted to edit as the one subresource it is. `pods/*`
+// would carry ephemeralcontainers with it, and a view grant gets none of it.
+func TestPodResizeIsGrantedToEditAlone(t *testing.T) {
+	files, err := agentpkg.Render(agentpkg.Options{
+		BastionURL: "https://kubemg.example.com/", ClusterToken: "kmg_test-token",
+	})
+	if err != nil {
+		t.Fatalf("render: %v", err)
+	}
+	var rules []policyRule
+	var bound []string
+	for _, doc := range strings.Split(files["rbac.yaml"], "\n---") {
+		var object struct {
+			Kind     string `json:"kind"`
+			Metadata struct {
+				Name string `json:"name"`
+			} `json:"metadata"`
+			Rules    []policyRule `json:"rules"`
+			Subjects []struct {
+				Kind string `json:"kind"`
+				Name string `json:"name"`
+			} `json:"subjects"`
+		}
+		if err := yaml.Unmarshal([]byte(doc), &object); err != nil {
+			t.Fatalf("rbac.yaml does not parse: %v", err)
+		}
+		if object.Metadata.Name != "kubemg-pod-resize" {
+			continue
+		}
+		rules = append(rules, object.Rules...)
+		for _, subject := range object.Subjects {
+			bound = append(bound, subject.Kind+"/"+subject.Name)
+		}
+	}
+	if len(rules) != 1 || !slices.Equal(rules[0].APIGroups, []string{""}) ||
+		!slices.Equal(rules[0].Resources, []string{"pods/resize"}) {
+		t.Fatalf("the role grants %+v, want pods/resize alone", rules)
+	}
+	if !slices.Equal(bound, []string{"Group/kubemg:edit"}) {
+		t.Fatalf("the role is bound to %v, want the edit group alone", bound)
+	}
+}

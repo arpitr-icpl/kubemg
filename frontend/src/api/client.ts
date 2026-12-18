@@ -135,6 +135,8 @@ import type {
   PodDisruptionBudget,
   PodListMetrics,
   PodMetrics,
+  PodOperations,
+  PodResizeResult,
   PostureAcknowledgement,
   PostureRule,
   PostureScan,
@@ -184,6 +186,7 @@ import type {
   VulnIntel,
   VulnIntelKind,
 } from './types'
+import type { ResizeForm } from '../lib/podResize'
 import { completeCapacity } from './capacity'
 import { completeWaste, type ClusterWaste, type CostRates, type WasteSpan } from './waste'
 import {
@@ -2058,6 +2061,33 @@ export async function debugPodContainer(
     pod,
     namespace,
     container,
+  })
+  return data
+}
+
+/** fetchPodOperations asks which in-place pod changes this cluster serves. */
+export async function fetchPodOperations(clusterId: number): Promise<PodOperations> {
+  const { data } = await http.get<PodOperations>(resourceURL(clusterId, 'pod-operations'))
+  return data
+}
+
+/**
+ * resizePod changes one container's CPU and memory on a running pod. Only the
+ * quantities named are written; the answer says the node was asked, and the
+ * pod's own `resize` says what came of it.
+ */
+export async function resizePod(
+  clusterId: number,
+  pod: string,
+  namespace: string,
+  container: string,
+  quantities: Partial<ResizeForm>,
+): Promise<PodResizeResult> {
+  const { data } = await http.post<PodResizeResult>(resourceURL(clusterId, 'pods/resize'), {
+    pod,
+    namespace,
+    container,
+    ...quantities,
   })
   return data
 }

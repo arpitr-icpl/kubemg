@@ -168,6 +168,14 @@ image, minus the shell's separate enable switch. The exec that follows
 addresses the ephemeral container's own generated name, never the target
 container it shares a process namespace with.
 
+`resizePod` (`pkg/api/resources_pod_resize.go`) is that shape again, on the pod's
+`resize` subresource, which drops every change but the containers' resources.
+Whether a cluster serves it is read from `/api/v1` discovery
+(`showPodOperations`), **never from the version**: a feature gate decides, not
+the number. The write being accepted is not the resize having happened, so the
+pod's row carries `resize` (`podResizeOf`, off the `PodResizePending` and
+`PodResizeInProgress` conditions) until the node is done.
+
 ## The observability query path
 
 `pkg/observability/query.go` is the one read where authorisation cannot be

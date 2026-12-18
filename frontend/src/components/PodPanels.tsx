@@ -7,7 +7,7 @@ import {
   proxyURL,
   readToken,
 } from '../api/client'
-import type { Cluster, ContainerUsage, Pod, PodContainer, PodUsage } from '../api/types'
+import type { Cluster, ContainerUsage, Pod, PodContainer, PodResize, PodUsage } from '../api/types'
 import { MetricsChart } from './MetricsChart'
 import { MetricsPair } from './MetricsMissing'
 import { ArcGauge, Button, Chip, Meter, Notice, Panel, Pill, SearchInput } from './primitives'
@@ -97,6 +97,8 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
 
   return (
     <>
+      {pod.resize ? <ResizeNotice resize={pod.resize} /> : null}
+
       {running ? (
         <Panel
           title="Usage"
@@ -189,6 +191,19 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
       </Panel>
     </>
   )
+}
+
+const RESIZE_SAYS: Record<PodResize['state'], { tone: 'info' | 'warn' | 'error'; text: string }> = {
+  in_progress: { tone: 'info', text: 'The node is applying the new size' },
+  deferred: { tone: 'warn', text: 'The new size is waiting for room on the node' },
+  infeasible: { tone: 'error', text: 'The new size does not fit on this node' },
+  failed: { tone: 'error', text: 'The node could not apply the new size' },
+}
+
+/** A resize the node has not finished, in its own words where it gave any. */
+function ResizeNotice({ resize }: { resize: PodResize }) {
+  const { tone, text } = RESIZE_SAYS[resize.state]
+  return <Notice tone={tone}>{resize.message ? `${text}: ${resize.message}` : `${text}.`}</Notice>
 }
 
 type Reading = { label: string; value: string; percent?: number; capacity?: string }

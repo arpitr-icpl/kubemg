@@ -96,6 +96,7 @@ A static binary of about 7–10 MB with a single dependency (`gorilla/websocket`
 | `kubemg-crd-discovery` | `get`/`list`/`watch` on `customresourcedefinitions` | group `kubemg:users` |
 | `kubemg-custom-resource-view` | `get`/`list`/`watch` on Gateway API and the five Istio API groups | group `kubemg:users` |
 | `kubemg-custom-resource-edit` | `create`/`update`/`patch`/`delete`/`deletecollection` on the same groups | group `kubemg:edit` |
+| `kubemg-pod-resize` | `get`/`update`/`patch` on `pods/resize`, which the built-in `edit` role leaves out | group `kubemg:edit` |
 | `kubemg-users-discovery` → built-in `system:discovery` | lets `kubectl api-resources` resolve | group `kubemg:users` |
 
 The agent holds almost nothing itself: its only privilege is to *impersonate*. What a caller may do is decided by these bindings and the cluster's own RBAC. Groups are named one by one, so the agent cannot claim `system:masters`, and ServiceAccounts are absent entirely. Users cannot be listed that way, so every account is impersonated as `kubemg:u:<username>`; see [Why the username is prefixed](../access/model.md#why-the-username-is-prefixed).

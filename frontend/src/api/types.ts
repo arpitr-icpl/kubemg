@@ -853,6 +853,9 @@ export interface PodContainer {
       that has never restarted. A memory limit is enforced by the kernel killing
       the process, so this is where "reached its limit" is read from. */
   last_termination_reason?: string
+  /** The resources ("cpu", "memory") whose change restarts this container, off
+      its own resizePolicy. Absent when neither does. */
+  resize_restarts?: string[]
 }
 
 /**
@@ -886,6 +889,27 @@ export interface Pod {
   /** The controlling workload, absent for a bare pod. A Deployment's
       ReplicaSet is resolved up to the Deployment by the server. */
   owner?: PodOwner
+  /** A change of CPU or memory the node has not finished applying. */
+  resize?: PodResize
+}
+
+export interface PodResize {
+  /** `deferred` waits for room, `infeasible` will never fit on this node. */
+  state: 'in_progress' | 'deferred' | 'infeasible' | 'failed'
+  message?: string
+}
+
+/** What this cluster's API server can do to a running pod, off its discovery. */
+export interface PodOperations {
+  resize: boolean
+}
+
+export interface PodResizeResult {
+  pod: string
+  namespace: string
+  container: string
+  changed: boolean
+  message: string
 }
 
 export interface PodOwner {
