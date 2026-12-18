@@ -161,6 +161,8 @@ The image is set by `KUBEMG_AGENT_IMAGE` (default `ghcr.io/kubemg/kubemg-agent:0
 
 A tunnel drop ends every session open through it: shells, `kubectl exec` and `attach`, `logs -f`, port-forwards. An `exec` or `attach` ended this way fails rather than looking finished - kubectl prints `error: kubemg lost the session before the command finished: …` and exits non-zero, and the console's terminals show the same line. A script can tell a command that finished from one whose tunnel went away by its exit code. Run it again once the agent has reconnected.
 
+A node whose address changes (a new DHCP lease, a mobile link that failed over) loses its tunnel the same way. The agent notices within 45 seconds and redials a second or two later; an agent older than 0.18.0 can take two and a half minutes.
+
 !!! danger "Re-apply after any kubemg upgrade that touches RBAC"
     When kubemg adds a ClusterRole the agent depends on (as it did for `kubemg-crd-discovery` and the custom-resource roles), existing installs **must re-apply their manifests**. Until then, CRD discovery answers 403 and Explore shows no custom resources, with no other symptom: the tunnel stays up and pods, services and nodes keep working. If custom-resource sections are unexpectedly empty, re-apply first.
 

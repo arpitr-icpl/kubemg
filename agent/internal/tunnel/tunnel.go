@@ -32,10 +32,10 @@ import (
 // Connection lifetimes, matched to the server's side of the protocol.
 const (
 	writeTimeout = 10 * time.Second
-	// readTimeout must exceed the server's ping interval, or a healthy but idle
-	// tunnel would tear itself down.
-	readTimeout = 90 * time.Second
-	maxFrame    = 16 << 20
+	// defaultReadTimeout is how long the agent waits for a ping from a server
+	// that does not say how often it sends one. See readTimeoutFor.
+	defaultReadTimeout = 90 * time.Second
+	maxFrame           = 16 << 20
 	// handshakeTimeout bounds the dial and the welcome.
 	handshakeTimeout = 20 * time.Second
 )
@@ -58,6 +58,18 @@ const maxConcurrentRequests = 16
 const (
 	minBackoff = 1 * time.Second
 	maxBackoff = 60 * time.Second
+	// stableAfter is how long a tunnel must have been up for its loss to count
+	// as a first failure. It is past the longest jittered delay (90s) on
+	// purpose: two agents holding one token displace each other, each up only
+	// as long as the other waits, and that contest must keep backing off.
+	stableAfter = 2 * time.Minute
+)
+
+// Stopping. The sessions the shutdown ends say so on their own frames first, so
+// the goodbye waits for them, and the server gets a moment to answer it.
+const (
+	stopDrain = 500 * time.Millisecond
+	stopClose = 1 * time.Second
 )
 
 // Client maintains one tunnel to the bastion, reconnecting for the life of the
@@ -179,7 +191,7 @@ func (c *Client) Run(ctx context.Context) error {
 	backoff := minBackoff
 
 	for {
-		err := c.connectOnce(ctx)
+		up, err := c.connectOnce(ctx)
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
@@ -188,9 +200,8 @@ func (c *Client) Run(ctx context.Context) error {
 			c.logger.Warn("tunnel closed", slog.String("error", err.Error()))
 		} else {
 			c.logger.Info("tunnel closed by the bastion")
-			// A clean close usually means the bastion is redeploying, so it is
-			// worth trying again promptly rather than waiting out a backoff
-			// earned by earlier failures.
+		}
+		if startsOver(up, err) {
 			backoff = minBackoff
 		}
 
@@ -209,11 +220,33 @@ func (c *Client) Run(ctx context.Context) error {
 	}
 }
 
-// connectOnce holds one tunnel from dial to close.
-func (c *Client) connectOnce(ctx context.Context) error {
+// startsOver reports whether the next redial is a first attempt rather than one
+// more in a run of failures. A clean close usually means the bastion is
+// redeploying. A tunnel that worked for a while and then broke is a network
+// that changed under it — a node whose address moved, a mobile link that
+// dropped — and without this every such loss over the life of the pod added to
+// the same delay, until an agent that had been healthy for days waited a minute
+// and a half to redial.
+func startsOver(up time.Duration, err error) bool {
+	return err == nil || up >= stableAfter
+}
+
+// readTimeoutFor is how long the tunnel may be silent before the agent gives up
+// on it: two missed pings and a margin, from the interval the server announced.
+// The server applies the same rule to the agent's pongs.
+func readTimeoutFor(heartbeatSeconds int) time.Duration {
+	if heartbeatSeconds <= 0 {
+		return defaultReadTimeout
+	}
+	return 2*time.Duration(heartbeatSeconds)*time.Second + 5*time.Second
+}
+
+// connectOnce holds one tunnel from dial to close, and reports how long it was
+// up: zero when it was never established.
+func (c *Client) connectOnce(ctx context.Context) (time.Duration, error) {
 	endpoint, err := c.wsURL()
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	dialer := &websocket.Dialer{
@@ -240,9 +273,9 @@ func (c *Client) connectOnce(ctx context.Context) error {
 		if resp != nil {
 			// The bastion's refusals are actionable — a revoked cluster, a
 			// wrong token — so surface the status rather than "bad handshake".
-			return fmt.Errorf("dial bastion: %w (%s)", err, resp.Status)
+			return 0, fmt.Errorf("dial bastion: %w (%s)", err, resp.Status)
 		}
-		return fmt.Errorf("dial bastion: %w", err)
+		return 0, fmt.Errorf("dial bastion: %w", err)
 	}
 	defer conn.Close()
 
@@ -260,12 +293,12 @@ func (c *Client) connectOnce(ctx context.Context) error {
 		Capabilities:      []string{protocol.CapabilityResponseParts, protocol.CapabilityBinaryStreamData},
 	}}
 	if err := writeMessage(conn, hello); err != nil {
-		return fmt.Errorf("send handshake: %w", err)
+		return 0, fmt.Errorf("send handshake: %w", err)
 	}
 
 	welcome, err := readWelcome(conn)
 	if err != nil {
-		return err
+		return 0, err
 	}
 
 	c.mu.Lock()
@@ -290,13 +323,15 @@ func (c *Client) connectOnce(ctx context.Context) error {
 	parts := protocol.Has(welcome.Capabilities, protocol.CapabilityResponseParts)
 	// Likewise one that predates binary stream frames gets base64 in JSON.
 	binary := protocol.Has(welcome.Capabilities, protocol.CapabilityBinaryStreamData)
-	return c.pump(ctx, conn, parts, binary)
+	established := time.Now()
+	err = c.pump(ctx, conn, parts, binary, readTimeoutFor(welcome.HeartbeatSeconds))
+	return time.Since(established), err
 }
 
 // pump serves proxied requests until the socket dies. Each request is handled
 // in its own goroutine so a slow API call cannot stall the tunnel, and writes
 // are serialised because gorilla permits one writer at a time.
-func (c *Client) pump(ctx context.Context, conn *websocket.Conn, parts, binary bool) error {
+func (c *Client) pump(ctx context.Context, conn *websocket.Conn, parts, binary bool, readTimeout time.Duration) error {
 	conn.SetReadLimit(maxFrame)
 	if err := conn.SetReadDeadline(time.Now().Add(readTimeout)); err != nil {
 		return err
@@ -317,6 +352,13 @@ func (c *Client) pump(ctx context.Context, conn *websocket.Conn, parts, binary b
 	// went away.
 	defer wg.Wait()
 	defer c.streams.closeAll()
+
+	// A read does not return because the context ended, so something has to end
+	// it. Without this a stopping agent held its tunnel until the kubelet killed
+	// it, and the server saw a dropped connection rather than an agent that left.
+	returned := make(chan struct{})
+	defer close(returned)
+	go hangUp(ctx, conn, returned)
 
 	// Cancelling on return stops in-flight handlers from outliving the socket.
 	ctx, cancel := context.WithCancel(ctx)
@@ -399,6 +441,28 @@ func (c *Client) pump(ctx context.Context, conn *websocket.Conn, parts, binary b
 				s.close()
 			}
 		}
+	}
+}
+
+// hangUp closes the tunnel politely when the agent is asked to stop.
+func hangUp(ctx context.Context, conn *websocket.Conn, returned <-chan struct{}) {
+	select {
+	case <-returned:
+		return
+	case <-ctx.Done():
+	}
+
+	time.Sleep(stopDrain)
+	_ = conn.WriteControl(websocket.CloseMessage,
+		websocket.FormatCloseMessage(websocket.CloseGoingAway, "the agent is stopping"),
+		time.Now().Add(stopClose))
+
+	// The server's answer ends the read, and the pump with it. One that never
+	// answers does not keep the pod alive.
+	select {
+	case <-returned:
+	case <-time.After(stopClose):
+		_ = conn.Close()
 	}
 }
 
