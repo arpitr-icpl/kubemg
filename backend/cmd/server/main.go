@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -392,7 +393,7 @@ func main() {
 			slog.String("addr", cfg.ListenAddr),
 			slog.String("certificate", tlsMaterial.certFile),
 		)
-		if err := newHTTPServer(cfg.ListenAddr, router.Handler()).ListenAndServeTLS(tlsMaterial.certFile, tlsMaterial.keyFile); err != nil {
+		if err := serveTLS(newHTTPServer(cfg.ListenAddr, router.Handler()), tlsMaterial.certFile, tlsMaterial.keyFile, logger); err != nil {
 			log.Fatalf("server exited: %v", err)
 		}
 		return
@@ -487,7 +488,7 @@ func serveAgentListener(cfg config.Config, router http.Handler, material tlsMate
 	server := newHTTPServer(cfg.AgentListenAddr, api.AgentListenerHandler(router))
 	if cfg.TLS.Enabled {
 		logger.Info("serving the agent endpoint over https", slog.String("addr", cfg.AgentListenAddr))
-		if err := server.ListenAndServeTLS(material.certFile, material.keyFile); err != nil {
+		if err := serveTLS(server, material.certFile, material.keyFile, logger); err != nil {
 			log.Fatalf("agent listener exited: %v", err)
 		}
 		return
@@ -520,6 +521,18 @@ const headerTimeout = 10 * time.Second
 // or not) and the metrics port.
 func newHTTPServer(addr string, handler http.Handler) *http.Server {
 	return &http.Server{Addr: addr, Handler: handler, ReadHeaderTimeout: headerTimeout}
+}
+
+// serveTLS starts srv over TLS, picking up a renewed certificate without a
+// restart. A pair that cannot be loaded at boot is still refused.
+func serveTLS(srv *http.Server, certFile, keyFile string, logger *slog.Logger) error {
+	reloader, err := certs.NewReloader(certFile, keyFile, logger)
+	if err != nil {
+		return err
+	}
+	srv.TLSConfig = &tls.Config{GetCertificate: reloader.GetCertificate}
+	// Empty strings: the certificate comes from TLSConfig.GetCertificate.
+	return srv.ListenAndServeTLS("", "")
 }
 
 // The metrics listener can bound the whole request where the API cannot: a
