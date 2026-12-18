@@ -902,6 +902,28 @@ export interface PodResize {
 /** What this cluster's API server can do to a running pod, off its discovery. */
 export interface PodOperations {
   resize: boolean
+  /** Adding and removing containers: Kubernetes 1.38's alpha, where it is on
+      and this caller is a cluster-admin. */
+  containers: boolean
+}
+
+/** One container to add to a running pod. Quantities are written as a manifest
+    writes them; a command is one argument per entry. */
+export interface PodContainerDraft {
+  container: string
+  image: string
+  command?: string[]
+  cpu_request?: string
+  cpu_limit?: string
+  memory_request?: string
+  memory_limit?: string
+}
+
+export interface PodContainerResult {
+  pod: string
+  namespace: string
+  container: string
+  message: string
 }
 
 export interface PodResizeResult {

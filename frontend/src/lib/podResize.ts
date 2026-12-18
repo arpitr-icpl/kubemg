@@ -55,6 +55,14 @@ function memoryText(bytes: number): string {
   return unit ? `${bytes / unit[1]}${unit[0]}` : String(bytes)
 }
 
+/** A container that does not exist yet declares nothing. */
+export const EMPTY_RESOURCES: ResizeForm = {
+  cpu_request: '',
+  cpu_limit: '',
+  memory_request: '',
+  memory_limit: '',
+}
+
 export function resizeForm(container: PodContainer): ResizeForm {
   return {
     cpu_request: cpuText(container.cpu_request_millicores),

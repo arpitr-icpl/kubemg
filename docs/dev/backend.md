@@ -176,6 +176,15 @@ the number. The write being accepted is not the resize having happened, so the
 pod's row carries `resize` (`podResizeOf`, off the `PodResizePending` and
 `PodResizeInProgress` conditions) until the node is done.
 
+`addPodContainer` and `removePodContainer`
+(`pkg/api/resources_pod_containers.go`) write the pod's `dynamic` subresource,
+Kubernetes 1.38's alpha. Two things differ from the actions above. A 409 is
+retried against a fresh read, because the kubelet rewrites the pod's status on
+every container change and each write names one container. And only
+`managedFields` is stripped, since this subresource keeps the metadata it is
+sent. `showPodOperations` offers it to a `cluster-admin` grant alone; the agent's
+manifests deliberately do not grant `pods/dynamic` to `kubemg:edit`.
+
 ## The observability query path
 
 `pkg/observability/query.go` is the one read where authorisation cannot be
