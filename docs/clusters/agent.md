@@ -192,20 +192,9 @@ A cluster has one tunnel and the newest connection wins. A rolling Deployment br
 
 A rollover of your own Deployment usually comes from the same network, runs the same version and replaces a connection that was hours old. A new address, a different version, or a takeover seconds after a reconnect is worth a look. To be paged, create an [alarm rule](../audit/alarms.md) on the audit trail with the verb `agent-displaced`.
 
-## Failure detection after a node power-off
+## How quickly a lost agent is noticed
 
-The bastion and the agent exchange a WebSocket ping every **20 seconds**. The read deadline is 45 seconds and is reset on every pong. After a hard power-off — no clean TCP close, no graceful pod termination — the bastion notices within **at most 45 seconds** of the last pong it received:
-
-| Event | Typical time |
-|---|---|
-| Node powered off | T = 0 |
-| Last pong already received | T ≤ 0 |
-| Read deadline expires | T ≤ 45 s |
-| Cluster status flips to unhealthy | Within a second of the deadline |
-
-A clean disconnect (agent pod evicted, Deployment rolled, `kubectl delete`) is detected immediately — the WebSocket close frame arrives before the TCP connection goes away.
-
-If your site requires faster detection — for example, an edge cluster where operators need a page within 15 seconds — reduce the heartbeat interval and read deadline in the agent configuration. This is not a runtime setting today; it requires rebuilding with changed constants (`heartbeatInterval`, `readTimeout` in `pkg/bastion/registry.go`). Track the feature request in [#386](https://github.com/kubemg/kubemg/issues/386).
+An agent that leaves in an orderly way shows as disconnected at once. One that vanishes (a power cut, a network that went away) is noticed within **45 seconds** of its last answer, because kubemg pings every 20 seconds and waits for two missed answers. Until then the cluster still reads as healthy. The interval is not configurable today.
 
 ## Air-gapped / mirrored registries
 

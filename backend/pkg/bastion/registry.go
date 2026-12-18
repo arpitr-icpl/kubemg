@@ -18,10 +18,9 @@ import (
 // that a load balancer silently dropped is noticed within a heartbeat rather
 // than hanging until the first proxied request times out.
 //
-// Detection window after a hard node power-off: the read deadline is reset on
-// every pong, so the worst case is readTimeout from the last pong — at most
-// 45 s, since the agent pongs every heartbeatInterval (20 s) and two missed
-// pongs plus a small buffer comfortably fits inside that window.
+// readTimeout is two missed pongs and a margin, so a node that lost power reads
+// as connected for at most that long. The agent applies the same rule to the
+// pings, from the interval the welcome announces.
 const (
 	heartbeatInterval = 20 * time.Second
 	readTimeout       = 45 * time.Second
