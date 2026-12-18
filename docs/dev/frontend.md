@@ -150,10 +150,10 @@ pointer takes a tint of it (`rail-hover`), so only one row reads as current. The
 rail's current cluster carries the `rail-arc` corner.
 
 A page's body has one of two widths, and the address decides which
-(`lib/pageWidth.ts`), never the page. Inside a cluster it is **wide**, because
-those pages are lists short of room for columns. Everything else is **centred**
-at 1440px: the fleet, Administration and its settings, your own pages, and a
-cluster's dashboard and integrations. No page caps itself narrower than its
+(`lib/pageWidth.ts`), never the page. A cluster's resource lists, Workloads and
+everything under it in the sidebar, are **wide**: they are short of room for
+columns. Everything else is **centred** at 1440px: the fleet, Administration and
+its settings, your own pages, and the sidebar's Cluster and Insights groups. No page caps itself narrower than its
 column; a settings form puts its panels two to a row with `SettingsGrid`.
 
 A dashboard opens on a `slab` - the one dark plate on a page, ink into moss on

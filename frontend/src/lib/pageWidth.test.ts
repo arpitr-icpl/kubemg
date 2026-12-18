@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { CLUSTER_PAGES } from './navigation'
 import { pageWidth } from './pageWidth'
 
 const sources = import.meta.glob('../{pages,components/settings}/**/*.tsx', {
@@ -9,17 +10,20 @@ const sources = import.meta.glob('../{pages,components/settings}/**/*.tsx', {
 }) as Record<string, string>
 
 describe('pageWidth', () => {
-  it('is wide where a cluster is listed', () => {
-    for (const path of ['explore/pods', 'events', 'alerts', 'capacity', 'waste', 'gitops', 'security', 'audit', 'vulnerabilities', 'namespaces/shop'])
+  it('is wide for the resource lists', () => {
+    for (const path of ['pods', 'deployments', 'helmreleases', 'secrets', 'crd:acme.io/v1/widgets'])
       expect(pageWidth(`/clusters/3/${path}`), path).toBe('wide')
+  })
+
+  it('is centred for the Cluster and Insights groups', () => {
+    for (const path of [...CLUSTER_PAGES, 'nodes', 'namespaces', 'namespaces/shop'])
+      expect(pageWidth(`/clusters/3/${path}`), path).toBe('centred')
   })
 
   it('is centred everywhere else', () => {
     for (const path of [
       '/',
       '/clusters/3',
-      '/clusters/3/dashboard',
-      '/clusters/3/integrations',
       '/clusters/new',
       '/admin/audit',
       '/admin/users/4',
