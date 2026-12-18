@@ -177,7 +177,8 @@ describe('AgentInstallSheet', () => {
 
     // What is confirmed is exactly the list this package carries.
     await waitFor(() => expect(confirmed).toEqual([{ id: 7, teams: ['payments'] }]))
-    await waitFor(() => expect(screen.getByText(/Every team group in this package is asserted/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/^Active:/).textContent).toBe('Active: kubemg:g:payments'))
+    expect(screen.queryByText(/Waiting for the agent re-apply/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'I re-applied this package' })).toBeNull()
   })
 

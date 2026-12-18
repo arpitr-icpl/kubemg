@@ -3,7 +3,7 @@ import { AlertTriangle, Download } from 'lucide-react'
 import { confirmAgentTeamGroups, errorMessage, fetchAgentInstall } from '../api/client'
 import type { AgentInstall, AgentTeamGroups, Cluster } from '../api/types'
 import { downloadLinkState, saveManifest } from '../lib/agentInstall'
-import { Button, CodeBlock, DetailList, Notice, Sheet } from './primitives'
+import { Button, CodeBlock, DetailList, InfoTip, Notice, Sheet } from './primitives'
 import { CardSkeleton } from './SkeletonLoader'
 import { YamlView } from './YamlView'
 
@@ -207,7 +207,7 @@ function GroupList({ names }: { names: string[] }) {
       {names.map((name, i) => (
         <span key={name}>
           {i > 0 ? ', ' : null}
-          <code>kubemg:g:{name}</code>
+          <code className="font-data">kubemg:g:{name}</code>
         </span>
       ))}
     </>
@@ -253,25 +253,23 @@ export function TeamGroupsPanel({
 
   return (
     <section className="flex flex-col gap-2.5 border-t border-line-soft pt-4">
-      <h3 className="text-[13px] font-medium text-fg">Team groups</h3>
-      <p className="text-[12px] leading-snug text-muted">
-        Members of a KubeMG group granted {cluster.name} are also told to it as{' '}
-        <code>kubemg:g:&lt;group&gt;</code>, so a Role bound to that group once applies to whoever is
-        in the team. This package lets the agent assert <GroupList names={teams} />.
-      </p>
+      <h3 className="flex items-center gap-1 text-heading text-fg">
+        Team groups
+        <InfoTip
+          label="About Team groups"
+          tip="The cluster sees a group's members under this name, so a Role bound to it applies to the whole team."
+        />
+      </h3>
+      {confirmed.length > 0 ? (
+        <p className="text-body text-muted">
+          Active: <GroupList names={confirmed} />
+        </p>
+      ) : null}
       {waiting.length > 0 ? (
         <Notice tone="warn">
-          Waiting for the agent re-apply: <GroupList names={waiting} />. KubeMG does not send these
-          groups yet - the cluster would refuse every call their members make. Members keep their
-          role meanwhile. Apply this package to {cluster.name}, then confirm.
+          Waiting for the agent re-apply: <GroupList names={waiting} />. Apply this package, then
+          confirm. Members keep their role meanwhile.
         </Notice>
-      ) : (
-        <Notice tone="ok">Every team group in this package is asserted on {cluster.name}.</Notice>
-      )}
-      {confirmed.length > 0 && waiting.length > 0 ? (
-        <p className="text-[12px] leading-snug text-muted">
-          Already asserted: <GroupList names={confirmed} />.
-        </p>
       ) : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {waiting.length > 0 ? (

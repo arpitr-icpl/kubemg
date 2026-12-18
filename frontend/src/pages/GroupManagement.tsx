@@ -19,6 +19,7 @@ import {
   EmptyState,
   Field,
   IconButton,
+  InfoTip,
   Notice,
   Panel,
   Pill,
@@ -112,9 +113,7 @@ export function GroupManagement() {
       () => updateGroupK8sName(group.id, k8sName),
       {
         title: `Set the Kubernetes name of ${group.name}`,
-        body: k8sName
-          ? `Clusters this group is granted will see it as kubemg:g:${k8sName} once an administrator confirms it there.`
-          : 'The group has no Kubernetes name, so clusters are not told about it.',
+        body: `Clusters see it as kubemg:g:${k8sName} once the agent re-apply is confirmed there.`,
       },
     )
   }
@@ -251,7 +250,6 @@ function GroupCard({
   onRename: (k8sName: string) => Promise<void>
 }) {
   const [pending, setPending] = useState('')
-  const [naming, setNaming] = useState(group.k8s_name)
 
   const members = group.member_ids
     .map((id) => usersById.get(id))
@@ -275,69 +273,7 @@ function GroupCard({
         </IconButton>
       }
     >
-      {/* The name a cluster is told, so an operator binding a Role to this team
-          can copy it. It can be set until a cluster has confirmed it; after that
-          it is fixed, because Role bindings there are bound to it. */}
-      <div className="flex flex-col gap-2 border-b border-line-soft px-5 py-3">
-        {group.k8s_name_locked ? (
-          <p className="text-[12px] text-muted">
-            Clusters this group is granted see it as{' '}
-            <code className="font-data text-fg">{group.team_group}</code>. The name is fixed: a
-            cluster confirmed it, so Role bindings may be bound to it.
-          </p>
-        ) : (
-          <>
-            {group.team_group ? (
-              <p className="text-[12px] text-muted">
-                Clusters this group is granted see it as{' '}
-                <code className="font-data text-fg">{group.team_group}</code>. You can change the
-                name until a cluster confirms it.
-              </p>
-            ) : (
-              <Notice tone="warn">
-                Clusters are never told about this group: it has no Kubernetes name. Give it one
-                below.
-              </Notice>
-            )}
-            <form
-              className="flex items-end gap-2"
-              onSubmit={(event) => {
-                event.preventDefault()
-                void onRename(naming.trim())
-              }}
-            >
-              <div className="flex-1">
-                <Field
-                  label="Kubernetes name"
-                  htmlFor={`k8s-name-${group.id}`}
-                  error={
-                    naming && !validTeamGroupName(naming.trim())
-                      ? "Lowercase letters, digits and '-', at most 63."
-                      : undefined
-                  }
-                >
-                  <TextInput
-                    id={`k8s-name-${group.id}`}
-                    value={naming}
-                    onChange={(event) => setNaming(event.target.value)}
-                  />
-                </Field>
-              </div>
-              <Button
-                type="submit"
-                variant="ghost"
-                disabled={
-                  busy ||
-                  naming.trim() === group.k8s_name ||
-                  (naming.trim() !== '' && !validTeamGroupName(naming.trim()))
-                }
-              >
-                Save name
-              </Button>
-            </form>
-          </>
-        )}
-      </div>
+      <KubernetesName group={group} busy={busy} onRename={onRename} />
       <ul className="flex flex-col">
         {members.map((member) => (
           <li
@@ -394,6 +330,69 @@ function GroupCard({
   )
 }
 
+const K8S_NAME_INFO =
+  'Clusters see the group under this name, so a Role can be bound to the team. It is fixed once a cluster confirms it.'
+
+/**
+ * The name a cluster is told, so an operator binding a Role to this team can
+ * copy it. It can be set until a cluster has confirmed it; after that it is
+ * fixed, because Role bindings there are bound to it.
+ */
+function KubernetesName({
+  group,
+  busy,
+  onRename,
+}: {
+  group: Group
+  busy: boolean
+  onRename: (k8sName: string) => Promise<void>
+}) {
+  const [draft, setDraft] = useState(group.k8s_name)
+  const name = draft.trim()
+  const valid = validTeamGroupName(name)
+  const id = `k8s-name-${group.id}`
+
+  if (group.k8s_name_locked) {
+    return (
+      <div className="border-b border-line-soft px-5 py-3">
+        <span className="flex min-h-5 items-center gap-1">
+          <span className="label">Kubernetes name</span>
+          <InfoTip
+            label="About Kubernetes name"
+            tip="Fixed, because a cluster confirmed it and Role bindings may be bound to it."
+          />
+        </span>
+        <code className="font-data text-body break-all text-fg">{group.team_group}</code>
+      </div>
+    )
+  }
+
+  return (
+    <form
+      className="border-b border-line-soft px-5 py-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void onRename(name)
+      }}
+    >
+      <Field
+        label="Kubernetes name"
+        htmlFor={id}
+        info={K8S_NAME_INFO}
+        hint={group.team_group || 'Not set, so clusters do not see this group.'}
+        error={name && !valid ? "Lowercase letters, digits and '-', at most 63." : undefined}
+      >
+        <div className="flex items-center gap-2">
+          <TextInput id={id} value={draft} onChange={(event) => setDraft(event.target.value)} />
+          <Button type="submit" disabled={busy || !valid || name === group.k8s_name}>
+            Save
+          </Button>
+        </div>
+      </Field>
+    </form>
+  )
+}
+
 function CreateGroupSheet({
   onClose,
   onCreated,
@@ -403,8 +402,7 @@ function CreateGroupSheet({
 }) {
   const [name, setName] = useState('')
   // The Kubernetes name follows the display name until somebody types one: it is
-  // what Role bindings on the clusters are bound to, and it cannot be changed
-  // after the group is created.
+  // what Role bindings on the clusters are bound to.
   const [k8sName, setK8sName] = useState('')
   const [k8sNameEdited, setK8sNameEdited] = useState(false)
   const [description, setDescription] = useState('')
@@ -447,7 +445,7 @@ function CreateGroupSheet({
         </>
       }
     >
-      <Field label="Name" htmlFor="group_name" hint="What the console shows. Any text.">
+      <Field label="Name" htmlFor="group_name">
         <TextInput
           id="group_name"
           required
@@ -461,7 +459,8 @@ function CreateGroupSheet({
       <Field
         label="Kubernetes name"
         htmlFor="group_k8s_name"
-        hint={`Clusters this group is granted see it as kubemg:g:${kubernetesName || '<name>'}. Lowercase letters, digits and '-'. It cannot be changed once the group exists.`}
+        info={K8S_NAME_INFO}
+        hint={`kubemg:g:${kubernetesName || '<name>'}`}
       >
         <TextInput
           id="group_k8s_name"

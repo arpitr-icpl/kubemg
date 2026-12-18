@@ -432,19 +432,19 @@ func (p *Proxy) Handle(c *gin.Context) {
 		// API server's, so it never moves the confirmation: the caller is told why
 		// and the team stays confirmed.
 		if relaysUpstream(path, parsed) {
-			p.failStaleAgent(c, &event, staleExplanation(group))
+			p.fail(c, &event, http.StatusForbidden, staleExplanation(group))
 			return
 		}
 		next, ok := p.withdrawStaleGroup(c.Request.Context(), cluster, group, resp.Status)
 		if !ok {
-			p.failStaleAgent(c, &event, staleExplanation(group))
+			p.fail(c, &event, http.StatusForbidden, staleExplanation(group))
 			return
 		}
 		// Only a read is asked for again. The refusal came before the API server
 		// looked at the request, but a write the caller can simply send again is
 		// theirs to repeat, not ours.
 		if !replayable(c.Request.Method) || withdrawn >= len(event.ImpersonatedGroups) {
-			p.failStaleAgent(c, &event, staleWithdrawnMessage(group))
+			p.fail(c, &event, http.StatusForbidden, staleWithdrawnMessage(group))
 			return
 		}
 		// The refused attempt is a record of its own, carrying the team group it
@@ -614,6 +614,9 @@ func (p *Proxy) CallWithHeader(
 		}
 		if resp.Error != "" {
 			record(http.StatusBadGateway, errors.New(resp.Error))
+			// The console keeps the plain text: its reads are held to maxDecodedBody
+			// whatever the ceiling is, so naming the setting would send a person to a
+			// control that cannot help them.
 			return nil, &CallError{
 				Status:   http.StatusBadGateway,
 				Message:  "the in-cluster agent could not reach the API server: " + resp.Error,
@@ -1285,27 +1288,6 @@ func (p *Proxy) recordRefusedAttempt(ctx context.Context, event Event, status in
 	event.Duration = time.Since(event.At)
 	event.Error = "the cluster refused the team group " + group + "; the confirmation was withdrawn and the call asked again without it"
 	p.auditor.Record(ctx, event)
-}
-
-// failStaleAgent answers a call whose team group the cluster refused (see
-// refusedTeamGroup), as the Kubernetes
-// Status a client reads a refusal from, so kubectl prints the reason rather
-// than an empty "Error from server". It is recorded as the cluster's refusal,
-// which it is, with the explanation on the audit row.
-func (p *Proxy) failStaleAgent(c *gin.Context, event *Event, message string) {
-	event.Status = http.StatusForbidden
-	event.Error = message
-	event.Duration = time.Since(event.At)
-	p.auditor.Record(c.Request.Context(), *event)
-	c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
-		"kind":       "Status",
-		"apiVersion": "v1",
-		"metadata":   gin.H{},
-		"status":     "Failure",
-		"message":    message,
-		"reason":     "Forbidden",
-		"code":       http.StatusForbidden,
-	})
 }
 
 // forwardHeaders builds the header set the agent replays. Client-supplied

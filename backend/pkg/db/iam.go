@@ -242,7 +242,7 @@ var ErrNameLocked = errors.New("the group's Kubernetes name is fixed")
 // SetGroupK8sName sets a group's Kubernetes name, and returns the one it had. It
 // refuses once the name has been confirmed on any cluster (ErrNameLocked), under
 // the row lock a confirmation takes, so a confirmation and a rename are applied
-// one after the other. An empty name clears it.
+// one after the other.
 func (s *Store) SetGroupK8sName(ctx context.Context, id uint, name string) (string, error) {
 	var previous string
 	err := s.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {

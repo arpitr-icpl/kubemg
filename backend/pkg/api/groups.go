@@ -22,7 +22,7 @@ type groupResponse struct {
 	CreatedAt   string `json:"created_at"`
 	// K8sName is the name clusters know the group by, and TeamGroup the
 	// Kubernetes group it is asserted as on the agent clusters it is granted:
-	// kubemg:g:<k8s_name>. Both are empty only for a group not yet migrated.
+	// kubemg:g:<k8s_name>. Both are empty for a group the migration could not name.
 	K8sName string `json:"k8s_name"`
 	// K8sNameLocked is true once a cluster has confirmed the name: from then on
 	// it cannot be changed, because RoleBindings may be bound to it.
@@ -59,7 +59,7 @@ func teamGroupFor(k8sName string) string {
 type createGroupRequest struct {
 	Name string `json:"name" binding:"required"`
 	// K8sName is the name clusters know the group by. Left out, it is the slug
-	// of Name. It cannot be changed once the group exists.
+	// of Name. It can be changed until a cluster has confirmed it.
 	K8sName     string `json:"k8s_name"`
 	Description string `json:"description"`
 }
@@ -100,8 +100,7 @@ func (s *server) createGroup(c *gin.Context) {
 	// name, kubemg:g:<k8s_name>, so that is the one held to the rule that keeps
 	// it inert: no colon to forge another kubemg: segment with, no case for two
 	// teams to differ by alone, nothing the agent's ClusterRole would have to
-	// quote. A group's Kubernetes name is not changed once it exists, because
-	// RoleBindings on the clusters are bound to it.
+	// quote.
 	k8sName := strings.TrimSpace(req.K8sName)
 	if k8sName == "" {
 		k8sName = db.TeamGroupSlug(name)
@@ -131,7 +130,8 @@ func (s *server) createGroup(c *gin.Context) {
 
 type updateGroupRequest struct {
 	// K8sName is the Kubernetes name, kubemg:g:<k8s_name> on the clusters the
-	// group is granted. Empty clears it, and the group is then not asserted.
+	// group is granted. It cannot be cleared: a name is not asserted anywhere
+	// until it is confirmed, and the next start would derive one again.
 	K8sName *string `json:"k8s_name"`
 }
 
@@ -149,7 +149,7 @@ func (s *server) updateGroup(c *gin.Context) {
 		return
 	}
 	name := strings.TrimSpace(*req.K8sName)
-	if name != "" && !db.ValidTeamGroupName(name) {
+	if !db.ValidTeamGroupName(name) {
 		c.JSON(http.StatusBadRequest, gin.H{
 			"error": "k8s_name must be at most 63 lowercase letters, digits and '-', starting and " +
 				"ending with a letter or digit, because clusters see the group as kubemg:g:<k8s_name>",

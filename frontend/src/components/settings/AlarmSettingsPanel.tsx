@@ -1048,6 +1048,7 @@ const AUDIT_VERBS = [
   'agent-displaced',
   'agent-token-rotate',
   'agent-team-groups',
+  'group-k8s-name',
   'mfa-reset',
   'mfa-remove',
   'mfa-recovery-used',

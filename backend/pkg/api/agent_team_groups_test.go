@@ -284,6 +284,10 @@ func TestAGroupsKubernetesNameCanBeSetUntilItIsConfirmed(t *testing.T) {
 		t.Fatalf("an invalid name: %d, want 400", rec.Code)
 	}
 
+	if rec := patch(""); rec.Code != http.StatusBadRequest {
+		t.Fatalf("clearing a name, which the next start would derive again: %d, want 400", rec.Code)
+	}
+
 	other := env.store.addGroup("other")
 	if rec := env.do(t, http.MethodPatch, "/api/v1/groups/"+itoa(other.ID), token, map[string]any{"k8s_name": "payments-eu"}); rec.Code != http.StatusConflict {
 		t.Fatalf("a name another group has: %d, want 409", rec.Code)
