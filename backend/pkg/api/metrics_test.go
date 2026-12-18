@@ -124,3 +124,28 @@ func TestMetricsRoutesShareTheResourceGuards(t *testing.T) {
 		}
 	})
 }
+
+// A pod with no sample and a cluster with no metrics-server are both a 404, and
+// telling somebody to install what they already run is the wrong half of it.
+func TestSampleMissingTellsTheTwo404sApart(t *testing.T) {
+	cases := []struct {
+		name   string
+		status int
+		body   string
+		want   bool
+	}{
+		{"metrics-server names the pod", http.StatusNotFound,
+			`{"kind":"Status","reason":"NotFound","details":{"name":"shop/web-1","group":"metrics.k8s.io","kind":"pods"}}`, true},
+		{"unqualified name", http.StatusNotFound, `{"details":{"name":"web-1"}}`, true},
+		{"group not served, status object", http.StatusNotFound,
+			`{"kind":"Status","message":"the server could not find the requested resource","details":{}}`, false},
+		{"group not served, plain text", http.StatusNotFound, "404 page not found", false},
+		{"another object", http.StatusNotFound, `{"details":{"name":"shop"}}`, false},
+		{"backend down", http.StatusServiceUnavailable, `{"details":{"name":"web-1"}}`, false},
+	}
+	for _, tc := range cases {
+		if got := sampleMissing(tc.status, []byte(tc.body), "web-1"); got != tc.want {
+			t.Errorf("%s: got %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

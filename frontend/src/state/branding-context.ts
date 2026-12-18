@@ -7,6 +7,10 @@ export interface BrandingState {
       appears a beat after the page it belongs to — a strip that arrives late
       pushes the whole console down under the operator's cursor. */
   branding: Branding | null
+  /** Whether the last read answered. A failed read still leaves `branding` as
+      an empty object, so that decoration fails open; a switch that turns
+      something off has to fail closed, and reads this instead. */
+  loaded: boolean
   /** Called by the settings form so a save shows up everywhere at once, rather
       than only after a reload. */
   refresh: () => Promise<void>

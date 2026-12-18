@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -9,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"k8s.io/apimachinery/pkg/api/resource"
 
+	"github.com/kubemg/kubemg/backend/pkg/bastion"
 	"github.com/kubemg/kubemg/backend/pkg/db"
 )
 
@@ -257,14 +259,24 @@ func (s *server) showPodMetrics(c *gin.Context) {
 
 	path := fmt.Sprintf("%s/namespaces/%s/pods/%s",
 		metricsAPIGroup, url.PathEscape(namespace), url.PathEscape(name))
-	found, ok := s.fetchMetrics(c, user, cluster, grant, path, &pod)
+	resp, ok := s.callResource(c, user, cluster, grant, path)
+	if !ok {
+		return
+	}
+	notSampled := sampleMissing(resp.Status, resp.Body, name)
+	found, ok := s.readMetrics(c, resp, &pod)
 	if !ok {
 		return
 	}
 	if !found {
-		c.JSON(http.StatusOK, unavailableMetrics(gin.H{
-			"pod": podUsage{Name: name, Namespace: namespace, Containers: []containerUsage{}},
-		}))
+		empty := podUsage{Name: name, Namespace: namespace, Containers: []containerUsage{}}
+		if notSampled {
+			c.JSON(http.StatusOK, gin.H{
+				"available": false, "reason": podNotSampledReason, "pod": empty,
+			})
+			return
+		}
+		c.JSON(http.StatusOK, unavailableMetrics(gin.H{"pod": empty}))
 		return
 	}
 
@@ -295,6 +307,28 @@ func podUsageOf(name, namespace string, containers []metricsContainer) podUsage 
 const metricsUnavailableReason = "This cluster does not serve the Kubernetes Metrics API. " +
 	"Install metrics-server to see live CPU and memory usage."
 
+// podNotSampledReason is the other absence: metrics-server is there and holds no
+// sample for this one pod, which is every pod that just started or keeps crashing.
+const podNotSampledReason = "No usage has been sampled for this pod yet."
+
+// sampleMissing tells the two 404s apart. metrics-server names the pod it has no
+// sample for; an API server that does not serve the group at all names nothing.
+func sampleMissing(status int, body []byte, pod string) bool {
+	if status != http.StatusNotFound {
+		return false
+	}
+	var answer struct {
+		Details struct {
+			Name string `json:"name"`
+		} `json:"details"`
+	}
+	if err := json.Unmarshal(body, &answer); err != nil {
+		return false
+	}
+	name := answer.Details.Name
+	return name != "" && (name == pod || strings.HasSuffix(name, "/"+pod))
+}
+
 // unavailableMetrics decorates an empty payload with why it is empty.
 func unavailableMetrics(payload gin.H) gin.H {
 	payload["available"] = false
@@ -314,6 +348,12 @@ func (s *server) fetchMetrics(c *gin.Context, user *db.User, cluster *db.Cluster
 	if !callOK {
 		return false, false
 	}
+	return s.readMetrics(c, resp, out)
+}
+
+// readMetrics is fetchMetrics' second half, for a caller that needs the raw
+// answer too.
+func (s *server) readMetrics(c *gin.Context, resp *bastion.Response, out any) (found bool, ok bool) {
 	if resp.Status == http.StatusNotFound || resp.Status == http.StatusServiceUnavailable {
 		return false, true
 	}

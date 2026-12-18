@@ -558,6 +558,7 @@ type podObject struct {
 		Name              string            `json:"name"`
 		Namespace         string            `json:"namespace"`
 		CreationTimestamp time.Time         `json:"creationTimestamp"`
+		DeletionTimestamp *time.Time        `json:"deletionTimestamp"`
 		Labels            map[string]string `json:"labels"`
 		OwnerReferences   []ownerRef        `json:"ownerReferences"`
 	} `json:"metadata"`
@@ -612,6 +613,12 @@ func (p podObject) view() podView {
 		PodIP:     p.Status.PodIP,
 		Created:   p.Metadata.CreationTimestamp,
 		Owner:     podOwner(p.Metadata.OwnerReferences, p.Metadata.Labels),
+	}
+	// Terminating is not a phase the API server reports: a deleted pod stays
+	// Running until its grace period is over, and kubectl writes the word off
+	// this same timestamp. Without it a delete looks as if nothing happened.
+	if p.Metadata.DeletionTimestamp != nil {
+		out.Phase = "Terminating"
 	}
 
 	// Containers come from the spec so a pod that has not started yet still

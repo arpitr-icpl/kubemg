@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Download } from 'lucide-react'
-import { errorMessage, fetchAgentInstall } from '../api/client'
-import type { AgentInstall, Cluster } from '../api/types'
+import { confirmAgentTeamGroups, errorMessage, fetchAgentInstall } from '../api/client'
+import type { AgentInstall, AgentTeamGroups, Cluster } from '../api/types'
 import { downloadLinkState, saveManifest } from '../lib/agentInstall'
-import { Button, CodeBlock, DetailList, Notice, Sheet } from './primitives'
+import { Button, CodeBlock, DetailList, InfoTip, Notice, Sheet } from './primitives'
 import { CardSkeleton } from './SkeletonLoader'
 import { YamlView } from './YamlView'
 
@@ -36,18 +36,15 @@ export function AgentInstallBody({
       {install.pull_secret_command ? (
         <>
           <CodeBlock label="First, the pull secret" value={install.pull_secret_command} />
-          <p className="text-[12px] leading-snug text-muted">
-            The agent image comes from a registry that needs credentials. The package names the
-            Secret <code>{install.image_pull_secret}</code> and KubeMG never holds what is in it:
-            create it once on this cluster, from <code>REGISTRY_USERNAME</code> and{' '}
-            <code>REGISTRY_PASSWORD</code> in your shell, before the install command. The browser
-            shell pulls with it too.
+          <p className="text-meta text-muted">
+            Create <code>{install.image_pull_secret}</code> from <code>REGISTRY_USERNAME</code> and{' '}
+            <code>REGISTRY_PASSWORD</code> before the install command.
           </p>
         </>
       ) : null}
       <CodeBlock label="Install command" value={install.apply_command} />
       <p
-        className={`flex flex-wrap items-baseline gap-x-2 text-[12px] leading-snug ${link.expired ? 'text-warn' : 'text-muted'}`}
+        className={`flex flex-wrap items-baseline gap-x-2 text-meta ${link.expired ? 'text-warn' : 'text-muted'}`}
       >
         <span>{link.note}</span>
         {onRenew ? (
@@ -62,11 +59,11 @@ export function AgentInstallBody({
       </p>
 
       <details className="group">
-        <summary className="cursor-pointer text-[12.5px] text-muted transition-colors hover:text-fg">
+        <summary className="cursor-pointer text-meta text-muted transition-colors hover:text-fg">
           Prefer Kustomize?
         </summary>
         <div className="mt-2.5 flex flex-col gap-2">
-          <p className="text-[12px] leading-snug text-muted">
+          <p className="text-meta text-muted">
             Kustomize only accepts local paths and Git specs as remote targets, so the package is
             fetched and extracted first.
           </p>
@@ -86,17 +83,16 @@ export function AgentInstallBody({
       </div>
 
       <CodeBlock label="Registration token" value={install.agent_token} secret />
-      <p className="flex items-start gap-1.5 text-[12px] leading-snug text-warn">
+      <p className="flex items-start gap-1.5 text-meta text-warn">
         <AlertTriangle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-        This token authenticates the tunnel for this cluster. It is not in the URL above; it is inside
-        the package that URL downloads - treat the package like a credential.
+        The package contains this cluster's token. Keep it secret.
       </p>
 
       <div>
         <button
           type="button"
           onClick={() => setShowManifest((current) => !current)}
-          className="text-[12.5px] text-muted transition-colors hover:text-fg"
+          className="text-meta text-muted transition-colors hover:text-fg"
         >
           {showManifest ? 'Hide' : 'Review'} the manifest before applying
         </button>
@@ -160,7 +156,6 @@ export function AgentInstallSheet({
 
   return (
     <Sheet
-      eyebrow="Agent"
       title={`Install or upgrade the agent on ${cluster.name}`}
       onClose={onClose}
       width="lg"
@@ -173,7 +168,7 @@ export function AgentInstallSheet({
             <button
               type="button"
               onClick={() => saveManifest(install)}
-              className="inline-flex h-9 items-center gap-2 rounded-control border border-line px-3 text-[13px] text-muted transition-colors hover:text-fg"
+              className="inline-flex h-9 items-center gap-2 rounded-control border border-line px-3 text-body text-muted transition-colors hover:text-fg"
             >
               <Download aria-hidden="true" className="size-4" />
               Download YAML
@@ -185,22 +180,106 @@ export function AgentInstallSheet({
     >
       {rotated ? (
         <Notice tone="warn">
-          The registration token was rotated. The old one is refused and the agent stays disconnected
-          until this package is applied to {cluster.name}.
+          Token rotated. The agent stays disconnected until you apply this package.
         </Notice>
       ) : null}
-      <p className="text-[13px] leading-relaxed text-muted">
-        Run this against {cluster.name} with a kubeconfig that can create resources in{' '}
-        {install?.namespace ?? 'the agent namespace'}. Applying it again is also how the agent is
-        upgraded - the manifests are rendered from this cluster's current registration token, so
-        re-applying them replaces the workload without re-registering the cluster or invalidating
-        anything already issued.
+      <p className="text-body text-muted">
+        Run with write access to {install?.namespace ?? 'the agent namespace'}. Run again to upgrade.
       </p>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!install && !error ? <CardSkeleton lines={4} label="Rendering the install package" /> : null}
       {install ? <AgentInstallBody install={install} onRenew={renew} /> : null}
+      {install ? (
+        <TeamGroupsPanel
+          cluster={cluster}
+          install={install}
+          onConfirmed={(state) => setInstall({ ...install, ...state })}
+        />
+      ) : null}
     </Sheet>
+  )
+}
+
+function GroupList({ names }: { names: string[] }) {
+  return (
+    <>
+      {names.map((name, i) => (
+        <span key={name}>
+          {i > 0 ? ', ' : null}
+          <code className="font-data">kubemg:g:{name}</code>
+        </span>
+      ))}
+    </>
+  )
+}
+
+/**
+ * TeamGroupsPanel says which KubeMG groups this package lets the agent assert,
+ * and which of them KubeMG actually asserts yet.
+ *
+ * The agent may only impersonate groups its ClusterRole names, so a group's
+ * first grant on a cluster needs this package re-applied there. Until then the
+ * group is *waiting*: KubeMG leaves it off every call, because the cluster would
+ * refuse the whole call - base role included - for a group the agent may not
+ * claim. Nothing can observe the re-apply from here (the agent may not read its
+ * own ClusterRole), so the administrator who ran it says so. What is confirmed
+ * is the list this package shows, never more.
+ */
+export function TeamGroupsPanel({
+  cluster,
+  install,
+  onConfirmed,
+}: {
+  cluster: Cluster
+  install: AgentInstall
+  onConfirmed: (state: AgentTeamGroups) => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const teams = install.team_groups ?? []
+  const waiting = install.waiting_team_groups ?? []
+  const confirmed = install.confirmed_team_groups ?? []
+  if (teams.length === 0) return null
+
+  const confirm = () => {
+    setBusy(true)
+    setError(null)
+    confirmAgentTeamGroups(cluster.id, teams)
+      .then(onConfirmed)
+      .catch((err) => setError(errorMessage(err, 'Could not record the re-apply.')))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <section className="flex flex-col gap-2.5 border-t border-line-soft pt-4">
+      <h3 className="flex items-center gap-1 text-heading text-fg">
+        Team groups
+        <InfoTip
+          label="About Team groups"
+          tip="The cluster sees a group's members under this name, so a Role bound to it applies to the whole team."
+        />
+      </h3>
+      {confirmed.length > 0 ? (
+        <p className="text-body text-muted">
+          Active: <GroupList names={confirmed} />
+        </p>
+      ) : null}
+      {waiting.length > 0 ? (
+        <Notice tone="warn">
+          Waiting for the agent re-apply: <GroupList names={waiting} />. Apply this package, then
+          confirm. Members keep their role meanwhile.
+        </Notice>
+      ) : null}
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {waiting.length > 0 ? (
+        <div>
+          <Button variant="primary" onClick={confirm} disabled={busy}>
+            {busy ? 'Recording...' : 'I re-applied this package'}
+          </Button>
+        </div>
+      ) : null}
+    </section>
   )
 }
 

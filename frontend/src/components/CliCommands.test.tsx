@@ -27,7 +27,7 @@ describe('the CLI commands', () => {
   it('without a cluster, run the command that asks which ones to add', async () => {
     await draw({ serverURL: 'https://kubemg.example.com' })
     expect(screen.getByText('kubemg update-kubeconfig')).toBeTruthy()
-    expect(screen.getByText(/asks which to add/)).toBeTruthy()
+    expect(screen.getByText(/skip the question/)).toBeTruthy()
   })
 
   it('show the certificate fingerprint the first sign-in asks about, and none when there is none', async () => {

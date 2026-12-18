@@ -214,6 +214,7 @@
      legible against the rail, not against the page. */
   --deck-rail: #ffffff;
   --deck-rail-raised: #eef1f6;
+  --deck-rail-hover: #e6f3c4;
   --deck-rail-border: #dfe3eb;
   --deck-rail-text: #0f131a;
   --deck-rail-muted: #414a58;
@@ -255,8 +256,9 @@
   --deck-slab-end: #3a4033;
   --deck-slab-text: #f2f3ef;
   --deck-slab-muted: #c4c9bb;
-  /* State on the slab: the dark deck's amber and rust, on both decks, because
+  /* State on the slab: the dark deck's sage, amber and rust, on both decks, because
      the plate is dark on both. */
+  --deck-slab-ok: #7fb069;
   --deck-slab-warn: #e8a33d;
   --deck-slab-danger: #e4735c;
 
@@ -356,6 +358,7 @@
 
   --deck-rail: #101215;
   --deck-rail-raised: #22261e;
+  --deck-rail-hover: #2f3a1a;
   --deck-rail-border: #2e3329;
   --deck-rail-text: #f2f3ef;
   --deck-rail-muted: #adb4a2;
@@ -372,6 +375,7 @@
   --deck-slab-end: #3a4033;
   --deck-slab-text: #f2f3ef;
   --deck-slab-muted: #c4c9bb;
+  --deck-slab-ok: #7fb069;
   --deck-slab-warn: #e8a33d;
   --deck-slab-danger: #e4735c;
 
@@ -443,6 +447,7 @@
   --color-mark-chip: var(--deck-mark-chip);
   --color-slab-text: var(--deck-slab-text);
   --color-slab-muted: var(--deck-slab-muted);
+  --color-slab-ok: var(--deck-slab-ok);
   --color-slab-warn: var(--deck-slab-warn);
   --color-slab-danger: var(--deck-slab-danger);
   --color-accent-fill: var(--deck-accent-fill);
@@ -486,6 +491,32 @@
   --shadow-deck: var(--deck-shadow);
   --shadow-lift: var(--deck-shadow-lift);
 
+  /*
+   * Type: seven roles and no others. The console had grown twenty-one sizes,
+   * eleven to fourteen pixels in half-pixel steps, and at that spacing a size
+   * says nothing. A role carries its line height and, where it is a heading or
+   * a figure, its weight. `typeScale.test.ts` keeps arbitrary sizes out.
+   */
+  --text-*: initial;
+  --text-meta: 0.75rem;
+  --text-meta--line-height: 1rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-heading: 1rem;
+  --text-heading--line-height: 1.5rem;
+  --text-heading--font-weight: 600;
+  --text-title: 1.25rem;
+  --text-title--line-height: 1.75rem;
+  --text-title--font-weight: 600;
+  --text-figure: 1.5rem;
+  --text-figure--line-height: 1.75rem;
+  --text-figure--font-weight: 600;
+  --text-display: 1.75rem;
+  --text-display--line-height: 2rem;
+  --text-display--font-weight: 600;
+  --text-code: 0.8125rem;
+  --text-code--line-height: 1.25rem;
+
   --font-sans: 'Inter', ui-sans-serif, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-brand: 'Archivo', ui-sans-serif, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-data: 'Inter', ui-sans-serif, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
@@ -495,6 +526,8 @@
 @layer base {
   html {
     background: var(--deck-bg);
+    /* A page long enough to scroll must not shift every edge on it sideways. */
+    scrollbar-gutter: stable;
   }
 
   body {
@@ -503,8 +536,8 @@
     background: var(--deck-bg);
     color: var(--deck-text);
     font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 1.5;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     touch-action: manipulation;
@@ -601,7 +634,8 @@
  */
 @utility label {
   font-family: var(--font-sans);
-  font-size: 12px;
+  font-size: var(--text-meta);
+  line-height: var(--text-meta--line-height);
   font-weight: 600;
   letter-spacing: 0;
   color: var(--deck-faint);
@@ -629,10 +663,15 @@
     transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1);
   }
 
+  /* A row being pointed at is a tint of the pill, not the pill: filled, two
+     rows read as the current one. */
   &:hover,
-  &:focus-visible,
-  &[aria-current='page'] {
-    color: var(--deck-on-accent);
+  &:focus-visible {
+    color: var(--deck-rail-text);
+  }
+
+  &:not([aria-current='page'])::before {
+    background: var(--deck-rail-hover);
   }
 
   &:hover::before,
@@ -641,10 +680,17 @@
     opacity: 1;
   }
 
+  &:hover :is(span, svg),
+  &:focus-visible :is(span, svg) {
+    color: var(--deck-rail-text);
+  }
+
+  &[aria-current='page'] {
+    color: var(--deck-on-accent);
+  }
+
   /* Whatever the row carries — a count, a scope word, a link glyph — goes ink
      with it on the pill; a quiet tone on lime is unreadable. */
-  &:hover :is(span, svg),
-  &:focus-visible :is(span, svg),
   &[aria-current='page'] :is(span, svg) {
     color: var(--deck-on-accent);
   }
@@ -664,7 +710,8 @@
 
 /* A group heading in the navigation: the name of the rows under it. */
 @utility nav-title {
-  font-size: 13px;
+  font-size: var(--text-body);
+  line-height: var(--text-body--line-height);
   font-weight: 600;
   color: var(--deck-rail-text);
 }
@@ -829,6 +876,18 @@
   }
 }
 
+/* Most reads answer in about a tenth of a second, and a skeleton drawn for that
+   long is a flash. It holds its place from the first frame and shows itself only
+   once there is a wait to speak of. */
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 @utility skeleton {
   background-color: var(--deck-raised);
   background-image: linear-gradient(
@@ -839,7 +898,9 @@
   );
   background-size: 200% 100%;
   background-repeat: no-repeat;
-  animation: skeleton-sweep 1.4s ease-in-out infinite;
+  animation:
+    skeleton-in 160ms ease-out 120ms both,
+    skeleton-sweep 1.4s ease-in-out infinite;
   border-radius: var(--radius-chip);
 }
 

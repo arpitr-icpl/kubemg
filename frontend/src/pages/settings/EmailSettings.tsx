@@ -10,7 +10,7 @@ import {
 } from '../../api/client'
 import type { SMTPRelay, SMTPSecurity } from '../../api/types'
 import { Button, Field, Notice, Panel, Select, TextInput } from '../../components/primitives'
-import { SettingsAside, SettingsLayout } from '../../components/settings/SettingsLayout'
+import { SettingsGrid, SettingsLayout } from '../../components/settings/SettingsLayout'
 import { useUnsavedGuard } from '../../lib/unsavedGuard'
 import { useAuth } from '../../state/auth-context'
 import { useConfirm } from '../../state/confirm-context'
@@ -22,13 +22,13 @@ const SECURITY: { value: SMTPSecurity; label: string; hint: string }[] = [
   {
     value: 'starttls',
     label: 'STARTTLS',
-    hint: 'Connects in plain text and upgrades to TLS before anything is sent. A relay that does not offer the upgrade is refused, never used unencrypted.',
+    hint: 'A relay that does not offer the upgrade is refused.',
   },
-  { value: 'tls', label: 'TLS', hint: 'TLS from the first byte, usually on port 465.' },
+  { value: 'tls', label: 'TLS', hint: 'Usually port 465.' },
   {
     value: 'none',
     label: 'None',
-    hint: 'Plain text. Only for a relay that needs no login; a password is never sent this way except to this host.',
+    hint: 'Plain text. A login is refused unless the relay is this host.',
   },
 ]
 
@@ -194,25 +194,6 @@ export function EmailSettings() {
   return (
     <SettingsLayout
       title="Email"
-      description="The SMTP relay KubeMG sends its own mail through - today, reminders before a password expires."
-      aside={
-        relay ? (
-          <>
-            <SettingsAside
-              label="Relay in force"
-              value={stored ? `${stored.host}:${stored.port}` : 'None - no mail is sent'}
-              reach="Reminders go 14, 7, 3 and 1 days before a password expires, and once when it has, to the account's own email address. An account with no address gets none."
-            />
-            {stored ? (
-              <SettingsAside
-                label="Sends as"
-                value={stored.from}
-                reach={stored.username ? `Signs in to the relay as ${stored.username}.` : 'Sends without a login.'}
-              />
-            ) : null}
-          </>
-        ) : null
-      }
       actions={
         relay ? (
           <>
@@ -238,20 +219,21 @@ export function EmailSettings() {
       <form id="email-settings-form" onSubmit={save} className="flex min-w-0 flex-col gap-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
         {notice && !dirty ? <Notice tone="ok">{notice}</Notice> : null}
-        {loading ? <p className="text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
+        <SettingsGrid>
         {relay ? (
           <Panel
-            eyebrow="Outgoing mail"
             title="SMTP relay"
-            description="Where KubeMG hands its mail over. The relay delivers it; KubeMG never connects to a recipient's server itself."
+            className={stored ? undefined : 'xl:col-span-2'}
+            info="Password reminders go out 14, 7, 3, 1 and 0 days before expiry. Without a relay no mail is sent."
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <div className="grid gap-4 sm:grid-cols-[1fr_8rem]">
               <Field label="Host" htmlFor="smtp-host" hint="A host name or address, without a scheme or port.">
                 <TextInput
                   id="smtp-host"
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   placeholder="smtp.example.com"
                   value={draft.host}
                   onChange={(event) => update({ host: event.target.value })}
@@ -264,7 +246,7 @@ export function EmailSettings() {
                   min={1}
                   max={65535}
                   inputMode="numeric"
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   value={draft.port}
                   onChange={(event) => update({ port: event.target.value })}
                 />
@@ -277,7 +259,7 @@ export function EmailSettings() {
             >
               <Select
                 id="smtp-security"
-                className="max-w-60"
+                className="w-full max-w-60"
                 value={draft.security}
                 onChange={(event) => {
                   const security = event.target.value as SMTPSecurity
@@ -296,11 +278,11 @@ export function EmailSettings() {
             <Field
               label="Sender address"
               htmlFor="smtp-from"
-              hint="The From of every message, for example KubeMG <kubemg@example.com>."
+              hint="The From of every message, for example kubemg <kubemg@example.com>."
             >
               <TextInput
                 id="smtp-from"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder="kubemg@example.com"
                 value={draft.from}
                 onChange={(event) => update({ from: event.target.value })}
@@ -311,7 +293,7 @@ export function EmailSettings() {
                 <TextInput
                   id="smtp-username"
                   autoComplete="off"
-                  className="font-data text-[12.5px]"
+                  className="font-data text-body"
                   value={draft.username}
                   onChange={(event) => update({ username: event.target.value })}
                 />
@@ -345,7 +327,7 @@ export function EmailSettings() {
               <button
                 type="button"
                 onClick={() => update({ keepPassword: false, password: '' })}
-                className="self-start text-[12.5px] text-muted transition-colors hover:text-fg hover:underline"
+                className="self-start text-meta text-muted transition-colors hover:text-fg hover:underline"
               >
                 Clear the stored password
               </button>
@@ -355,9 +337,8 @@ export function EmailSettings() {
 
         {stored ? (
           <Panel
-            eyebrow="Check"
             title="Send a test message"
-            description="Sends one message through the saved relay - save changes first. A refusal is shown in the relay's own words."
+            className="self-start"
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <Field
@@ -367,7 +348,7 @@ export function EmailSettings() {
             >
               <TextInput
                 id="smtp-test-to"
-                className="font-data text-[12.5px]"
+                className="font-data text-body"
                 placeholder={user?.email ?? 'you@example.com'}
                 value={testTo}
                 onChange={(event) => setTestTo(event.target.value)}
@@ -385,6 +366,7 @@ export function EmailSettings() {
             </div>
           </Panel>
         ) : null}
+        </SettingsGrid>
       </form>
     </SettingsLayout>
   )

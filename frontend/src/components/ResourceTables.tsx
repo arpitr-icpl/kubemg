@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { VulnBadge } from './VulnBadge'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -21,7 +21,6 @@ import type {
   PersistentVolumeClaim,
   Pod,
   PodDisruptionBudget,
-  PodUsage,
   ReplicaSet,
   ResourceQuota,
   RoleBindingEntry,
@@ -60,13 +59,13 @@ import {
   Th,
 } from './primitives'
 import type { DetailTab } from './ResourceDetailDrawer'
-import type { WorkloadActionName } from './WorkloadActionPanel'
+import type { WorkloadActionName } from './WorkloadActionDialog'
 import { namespaceHref } from '../lib/navigation'
 import { workloadCapability, workloadKeyFor } from '../lib/workloads'
 import type { SelectedRow } from '../lib/selection'
 import { selectionKey } from '../lib/selection'
 import type { Tone } from '../lib/status'
-import { TONE_FILL, phaseTone, podTone, workloadTone } from '../lib/status'
+import { TONE_FILL, phaseTone, podStateWord, podTone, workloadTone } from '../lib/status'
 import { formatCountdown, formatInstant, secondsUntil, useTicker } from '../lib/time'
 import { formatCPU, formatMemory, podLimit, ratio, usageTone } from '../lib/units'
 import type { PodUsageIndex } from '../lib/units'
@@ -502,7 +501,7 @@ function NamespaceHead({ show }: { show: boolean }) {
 function NamespaceCell({ show, namespace }: { show: boolean; namespace?: string }) {
   if (!show) return null
   return (
-    <Td className="truncate font-data text-[12.5px] text-muted" title={namespace}>
+    <Td className="truncate font-data text-meta text-muted" title={namespace}>
       {namespace || '-'}
     </Td>
   )
@@ -532,8 +531,8 @@ function List({ values, empty = '-' }: { values: string[] | undefined; empty?: s
   )
 }
 
-const DATA = 'truncate font-data text-[12.5px] text-muted'
-const AGE = 'text-[12.5px] text-muted'
+const DATA = 'truncate font-data text-meta text-muted'
+const AGE = 'text-meta text-muted'
 
 /**
  * The width the row actions actually need. A `table-fixed` table hands a column
@@ -645,18 +644,56 @@ function SelectHead({
  */
 function SelectCell({ row, selection }: { row?: SelectedRow; selection?: RowSelection }) {
   if (!selection) return null
+  return (
+    <SelectToggle row={row} selected={row ? selection.has(row.key) : false} onToggle={selection.toggle} />
+  )
+}
+
+/**
+ * SelectToggle is SelectCell taking the answer rather than the selection, which
+ * is what lets a memoized row skip redrawing when a box on another row is
+ * ticked: the selection object is new on every tick, a row's own `selected` is
+ * not.
+ */
+function SelectToggle({
+  row,
+  selected,
+  onToggle,
+}: {
+  row?: SelectedRow
+  selected: boolean
+  onToggle: (row: SelectedRow) => void
+}) {
   if (!row) return <Td />
   return (
     <Td>
       <input
         type="checkbox"
         className={CHECKBOX}
-        checked={selection.has(row.key)}
-        onChange={() => selection.toggle(row)}
+        checked={selected}
+        onChange={() => onToggle(row)}
         aria-label={`Select ${row.name}`}
       />
     </Td>
   )
+}
+
+/**
+ * useStable gives a memoized row a handler that keeps one identity across
+ * renders and always calls the latest one the page passed. The page writes its
+ * handlers inline, so they are new on every render, and a row that compared
+ * them would redraw on every render all the same. Absent stays absent: a row
+ * reads a missing handler as a control it should not draw.
+ */
+function useStable<A extends unknown[], R>(
+  handler: ((...args: A) => R) | undefined,
+): ((...args: A) => R) | undefined {
+  const latest = useRef(handler)
+  useLayoutEffect(() => {
+    latest.current = handler
+  })
+  const stable = useCallback((...args: A) => latest.current!(...args), [])
+  return handler ? stable : undefined
 }
 
 /*
@@ -926,7 +963,7 @@ function HelmReleaseTable({
             <Td className={`hidden md:table-cell ${DATA}`}>{release.chart_name || '-'}</Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>{release.chart_version || '-'}</Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>{release.app_version || '-'}</Td>
-            <Td className="font-data text-[12.5px] text-muted">{release.revision}</Td>
+            <Td className="font-data text-meta text-muted">{release.revision}</Td>
             <Td>
               <Pill tone={helmTone(release.status)}>{release.status || 'unknown'}</Pill>
             </Td>
@@ -950,7 +987,7 @@ function HelmReleaseTable({
                   </IconButton>
                   <IconButton
                     type="button"
-                    className="hidden md:inline-grid"
+                    className="max-md:hidden"
                     label={`Revision history of ${release.name}`}
                     onClick={() => onValues(release, 'history')}
                   >
@@ -1026,7 +1063,7 @@ function podSortValue(pod: Pod, usage: PodUsageIndex | null, key: PodSortKey): s
     case 'namespace':
       return pod.namespace
     case 'phase':
-      return pod.phase
+      return podStateWord(pod)
     case 'cpu':
       return sample ? sample.cpu_millicores : -1
     case 'memory':
@@ -1087,6 +1124,10 @@ function PodTable({
   const [sort, setSort] = useState<PodSort | null>(null)
   const rows = useMemo(() => sortPods(pods, usage, sort), [pods, usage, sort])
   const selectable = useMemo(() => rows.map(podRow), [rows])
+  const toggle = useStable(selection?.toggle)
+  const select = useStable(onSelect)!
+  const manifest = useStable(onManifest)
+  const remove = useStable(onDelete)
 
   /** Every heading sorts the same way, so the wiring is written once. */
   const column = (key: PodSortKey) => ({
@@ -1120,7 +1161,7 @@ function PodTable({
           {/* Ready rides beside the phase pill rather than a column of its own —
               1/1 only means something once you already know a pod is Running,
               so the two are one reading, not two. */}
-          <SortTh className="w-[28%] sm:w-[22%] md:w-[16%]" {...column('phase')}>
+          <SortTh className="w-[42%] sm:w-[22%] md:w-[19%]" {...column('phase')}>
             Phase
           </SortTh>
           {/* CPU and memory are the two numbers `kubectl top` answers with, in
@@ -1130,10 +1171,10 @@ function PodTable({
           <SortTh className="hidden sm:table-cell sm:w-[11%] md:w-[8%]" {...column('cpu')}>
             CPU
           </SortTh>
-          <SortTh className="hidden sm:table-cell sm:w-[11%] md:w-[9%]" {...column('memory')}>
+          <SortTh className="hidden sm:table-cell sm:w-[14%] md:w-[11%]" {...column('memory')}>
             Memory
           </SortTh>
-          <SortTh className="hidden md:table-cell md:w-[9%]" {...column('restarts')}>
+          <SortTh className="hidden md:table-cell md:w-[11%]" {...column('restarts')}>
             Restarts
           </SortTh>
           {/* A node name is long and this table is the one with the most columns,
@@ -1142,81 +1183,133 @@ function PodTable({
           <SortTh className="hidden xl:table-cell xl:w-[13%]" {...column('node')}>
             Node
           </SortTh>
-          <SortTh className="w-[14%] sm:w-[10%] md:w-[8%]" {...column('age')}>
+          <SortTh className="hidden sm:table-cell sm:w-[10%] md:w-[8%]" {...column('age')}>
             Age
           </SortTh>
           <ManifestHead onManifest={onManifest} />
         </tr>
       </thead>
       <tbody>
-        {rows.map((pod) => (
-          <Row key={`${pod.namespace}/${pod.name}`}>
-            <SelectCell row={podRow(pod)} selection={selection} />
-            <Td>
-              {/* The pod list used to inline its own copy of this cell; it is
-                  the same cell every other list draws, so it uses the same one. */}
-              <Name
-                tone={podTone(pod)}
-                title={pod.name}
-                namespace={pod.namespace}
-                onOpen={() => onSelect(pod)}
-              >
-                {pod.name}
-              </Name>
-            </Td>
-            <NamespaceCell show={showNamespace} namespace={pod.namespace} />
-            {/* The cell clips and the count does not shrink: the phase pill is
-                the only part of this reading that can be abbreviated, so when
-                `CrashLoopBackOff` does not fit it is the pill that ellipsises —
-                inside its own column — rather than the pair spilling onto the
-                CPU reading next door. The column is sized against the longest
-                phase name rather than against `Running`, so the clip is the
-                floor and not the normal case. */}
-            <Td className="overflow-hidden whitespace-nowrap">
-              <span className="flex items-center gap-1.5">
-                <Pill tone={podTone(pod)} title={pod.phase}>
-                  {pod.phase}
-                </Pill>
-                <span className="shrink-0 font-data text-[12.5px] text-muted">
-                  {pod.ready}/{pod.total}
-                </span>
-              </span>
-            </Td>
-            <UsageCell
-              usage={usage}
+        {rows.map((pod, index) => {
+          const row = selectable[index]
+          // A row takes its own two readings, not the whole index: every live
+          // tick is a new index, and a row handed it would redraw whether or
+          // not its own numbers moved.
+          const sample = usage?.get(`${pod.namespace}/${pod.name}`)
+          return (
+            <PodRow
+              key={row.key}
               pod={pod}
-              resource="cpu"
-              read={(sample) => sample.cpu_millicores}
-              format={formatCPU}
+              row={row}
+              metrics={usage !== null}
+              cpu={sample?.cpu_millicores}
+              memory={sample?.memory_bytes}
+              showNamespace={showNamespace}
+              selecting={Boolean(selection)}
+              selected={selection ? selection.has(row.key) : false}
+              onToggle={toggle}
+              onSelect={select}
+              onManifest={manifest}
+              onDelete={remove}
             />
-            <UsageCell
-              usage={usage}
-              pod={pod}
-              resource="memory"
-              read={(sample) => sample.memory_bytes}
-              format={formatMemory}
-            />
-            <Td
-              className={`hidden font-data text-[12.5px] md:table-cell ${
-                pod.restarts > 0 ? 'text-warn' : 'text-muted'
-              }`}
-            >
-              {pod.restarts}
-            </Td>
-            <Td className={`hidden xl:table-cell ${DATA}`}>{pod.node || '-'}</Td>
-            <Td className={`whitespace-nowrap ${AGE}`}><Age iso={pod.created_at} /></Td>
-            <ManifestCell
-              onManifest={onManifest}
-              name={pod.name}
-              namespace={pod.namespace}
-              onDelete={onDelete ? () => onDelete(podRow(pod)) : undefined}
-            />
-          </Row>
-        ))}
+          )
+        })}
       </tbody>
     </Table>
   )
 }
+
+/**
+ * PodRow is one pod, memoized so that ticking a box, sorting the selection or
+ * any other render of the table redraws only the rows whose own props changed.
+ * Every row used to redraw on each of those, and on a 2000-pod list that was
+ * the whole cost of a click.
+ */
+const PodRow = memo(function PodRow({
+  pod,
+  row,
+  metrics,
+  cpu,
+  memory,
+  showNamespace,
+  selecting,
+  selected,
+  onToggle,
+  onSelect,
+  onManifest,
+  onDelete,
+}: {
+  pod: Pod
+  /** The row as a selection target, built once per list by the table. */
+  row: SelectedRow
+  /** Whether the cluster serves the Metrics API at all. */
+  metrics: boolean
+  /** This pod's readings, absent until metrics-server has sampled it. */
+  cpu?: number
+  memory?: number
+  showNamespace: boolean
+  selecting: boolean
+  selected: boolean
+  onToggle?: (row: SelectedRow) => void
+  onSelect: (pod: Pod) => void
+  onManifest?: OpenManifest
+  onDelete?: OpenRowAction
+}) {
+  return (
+    <Row>
+      {selecting && onToggle ? (
+        <SelectToggle row={row} selected={selected} onToggle={onToggle} />
+      ) : null}
+      <Td>
+        {/* The pod list used to inline its own copy of this cell; it is
+            the same cell every other list draws, so it uses the same one. */}
+        <Name
+          tone={podTone(pod)}
+          title={pod.name}
+          namespace={pod.namespace}
+          onOpen={() => onSelect(pod)}
+        >
+          {pod.name}
+        </Name>
+      </Td>
+      <NamespaceCell show={showNamespace} namespace={pod.namespace} />
+      {/* The cell clips and the count does not shrink: the phase pill is
+          the only part of this reading that can be abbreviated, so when
+          `CrashLoopBackOff` does not fit it is the pill that ellipsises —
+          inside its own column — rather than the pair spilling onto the
+          CPU reading next door. The column is sized against the longest
+          phase name rather than against `Running`, so the clip is the
+          floor and not the normal case. */}
+      <Td className="overflow-hidden whitespace-nowrap">
+        <span className="flex items-center gap-1.5">
+          <Pill tone={podTone(pod)} title={podStateWord(pod)}>
+            {podStateWord(pod)}
+          </Pill>
+          <span className="shrink-0 font-data text-meta text-muted">
+            {pod.ready}/{pod.total}
+          </span>
+        </span>
+      </Td>
+      <UsageCell metrics={metrics} used={cpu} pod={pod} resource="cpu" format={formatCPU} />
+      <UsageCell metrics={metrics} used={memory} pod={pod} resource="memory" format={formatMemory} />
+      <Td
+        className={`hidden font-data text-body md:table-cell ${
+          pod.restarts > 0 ? 'text-warn' : 'text-muted'
+        }`}
+      >
+        {pod.restarts}
+      </Td>
+      <Td className={`hidden xl:table-cell ${DATA}`}>{pod.node || '-'}</Td>
+      <Td className={`hidden whitespace-nowrap sm:table-cell ${AGE}`}><Age iso={pod.created_at} /></Td>
+      <ManifestCell
+        onManifest={onManifest}
+        name={pod.name}
+        namespace={pod.namespace}
+        onDelete={onDelete ? () => onDelete(row) : undefined}
+      />
+    </Row>
+  )
+})
 
 /** How a reading against its ceiling reads: comfortable, worth a look, at it. */
 const USAGE_TEXT = { ok: 'text-muted', warn: 'text-warn', bad: 'text-danger' } as const
@@ -1234,37 +1327,35 @@ const USAGE_TEXT = { ok: 'text-muted', warn: 'text-warn', bad: 'text-danger' } a
  * sampled it yet.
  */
 function UsageCell({
-  usage,
+  metrics,
+  used,
   pod,
   resource,
-  read,
   format,
 }: {
-  usage: PodUsageIndex | null
+  metrics: boolean
+  used: number | undefined
   pod: Pod
   resource: 'cpu' | 'memory'
-  read: (sample: PodUsage) => number
   format: (value: number) => string
 }) {
-  const sample = usage?.get(`${pod.namespace}/${pod.name}`)
-  if (!sample) {
+  if (used === undefined) {
     return (
-      <Td className="hidden font-data text-[12.5px] text-faint sm:table-cell">
-        <span title={usage ? 'No sample for this pod yet' : 'This cluster serves no Metrics API'}>
+      <Td className="hidden font-data text-meta text-faint sm:table-cell">
+        <span title={metrics ? 'No sample for this pod yet' : 'This cluster serves no Metrics API'}>
           -
         </span>
       </Td>
     )
   }
 
-  const used = read(sample)
   const limit = podLimit(pod.containers, resource)
   const percent = limit > 0 ? ratio(used, limit) : null
 
   return (
     <Td className="hidden whitespace-nowrap sm:table-cell">
       <span
-        className={`font-data text-[12.5px] ${
+        className={`font-data text-body ${
           percent === null ? 'text-muted' : USAGE_TEXT[usageTone(percent)]
         }`}
         title={limit > 0 ? `${format(used)} of a ${format(limit)} limit` : `${format(used)}, no limit`}
@@ -1272,7 +1363,7 @@ function UsageCell({
         {format(used)}
       </span>
       {percent === null ? null : (
-        <span className="ml-1.5 font-data text-[11.5px] text-faint">{Math.round(percent)}%</span>
+        <span className="ml-1.5 font-data text-meta text-faint">{Math.round(percent)}%</span>
       )}
     </Td>
   )
@@ -1347,8 +1438,18 @@ function WorkloadTable({
   // A row whose Kind the resource API does not address is not selectable — the
   // table serves three Kinds and a fourth would arrive here before it arrived
   // in the action table.
-  const selectable = workloads.map(workloadRow).filter((row): row is SelectedRow => Boolean(row))
-
+  // Built once per list rather than once per row per render: the table renders
+  // on every tick of a box, and 2000 targets rebuilt each time were most of
+  // what a tick cost once the rows themselves stopped redrawing.
+  const targets = useMemo(() => workloads.map(workloadRow), [workloads])
+  const selectable = useMemo(
+    () => targets.filter((row): row is SelectedRow => Boolean(row)),
+    [targets],
+  )
+  const toggle = useStable(selection?.toggle)
+  const manifest = useStable(onManifest)
+  const action = useStable(onAction)
+  const remove = useStable(onDelete)
   return (
     <Table resizeKey="kubemg_cols_workloads">
       <thead>
@@ -1358,13 +1459,10 @@ function WorkloadTable({
               their measurements and the name takes what is left. */}
           <Th columnKey="name">Name</Th>
           <NamespaceHead show={showNamespace} />
-          <Th className="w-[22%] md:w-[13%]" columnKey="kind">
-            Kind
-          </Th>
           <Th className="w-[16%] md:w-[9%]" columnKey="ready">
             Ready
           </Th>
-          <Th className="hidden lg:table-cell lg:w-[26%]" columnKey="image">
+          <Th className="hidden lg:table-cell lg:w-[34%]" columnKey="image">
             Image
           </Th>
           <Th className="w-[16%] md:w-[10%]" columnKey="age">
@@ -1374,46 +1472,89 @@ function WorkloadTable({
         </tr>
       </thead>
       <tbody>
-        {workloads.map((workload) => (
-          <Row key={`${workload.kind}/${workload.namespace}/${workload.name}`}>
-            <SelectCell row={workloadRow(workload)} selection={selection} />
-            <Td>
-              <Name
-                tone={workloadTone(workload)}
-                title={workload.name}
-                onOpen={opener(onManifest, workload)}
-                namespace={workload.namespace}
-              >
-                {workload.name}
-              </Name>
-              <VulnBadge kind={workload.kind} namespace={workload.namespace} name={workload.name} />
-            </Td>
-            <NamespaceCell show={showNamespace} namespace={workload.namespace} />
-            <Td className="text-[12.5px] text-muted">{workload.kind}</Td>
-            <Td
-              className={`font-data text-[12.5px] ${
-                workload.ready === workload.desired ? 'text-muted' : 'text-warn'
-              }`}
-            >
-              {workload.ready}/{workload.desired}
-            </Td>
-            <Td className={`hidden lg:table-cell ${DATA}`} title={workload.images?.join(', ')}>
-              {workload.images?.[0] ?? '-'}
-            </Td>
-            <Td className={AGE}><Age iso={workload.created_at} /></Td>
-            <ManifestCell
-              onManifest={onManifest}
-              name={workload.name}
-              namespace={workload.namespace}
-              actions={<WorkloadActions workload={workload} onAction={onAction} />}
-              onDelete={rowDeleter(onDelete, workloadRow(workload))}
+        {workloads.map((workload, index) => {
+          const row = targets[index]
+          return (
+            <WorkloadRow
+              key={`${workload.kind}/${workload.namespace}/${workload.name}`}
+              workload={workload}
+              row={row}
+              showNamespace={showNamespace}
+              selecting={Boolean(selection)}
+              selected={row && selection ? selection.has(row.key) : false}
+              onToggle={toggle}
+              onManifest={manifest}
+              onAction={action}
+              onDelete={remove}
             />
-          </Row>
-        ))}
+          )
+        })}
       </tbody>
     </Table>
   )
 }
+
+/** WorkloadRow is one workload, memoized for the reason PodRow is. */
+const WorkloadRow = memo(function WorkloadRow({
+  workload,
+  row,
+  showNamespace,
+  selecting,
+  selected,
+  onToggle,
+  onManifest,
+  onAction,
+  onDelete,
+}: {
+  workload: Workload
+  /** The row as a selection target, built once per list by the table. */
+  row?: SelectedRow
+  showNamespace: boolean
+  selecting: boolean
+  selected: boolean
+  onToggle?: (row: SelectedRow) => void
+  onManifest?: OpenManifest
+  onAction?: OpenWorkloadAction
+  onDelete?: OpenRowAction
+}) {
+  return (
+    <Row>
+      {selecting && onToggle ? (
+        <SelectToggle row={row} selected={selected} onToggle={onToggle} />
+      ) : null}
+      <Td>
+        <Name
+          tone={workloadTone(workload)}
+          title={workload.name}
+          onOpen={opener(onManifest, workload)}
+          namespace={workload.namespace}
+        >
+          {workload.name}
+        </Name>
+        <VulnBadge kind={workload.kind} namespace={workload.namespace} name={workload.name} />
+      </Td>
+      <NamespaceCell show={showNamespace} namespace={workload.namespace} />
+      <Td
+        className={`font-data text-body ${
+          workload.ready === workload.desired ? 'text-muted' : 'text-warn'
+        }`}
+      >
+        {workload.ready}/{workload.desired}
+      </Td>
+      <Td className={`hidden lg:table-cell ${DATA}`} title={workload.images?.join(', ')}>
+        {workload.images?.[0] ?? '-'}
+      </Td>
+      <Td className={AGE}><Age iso={workload.created_at} /></Td>
+      <ManifestCell
+        onManifest={onManifest}
+        name={workload.name}
+        namespace={workload.namespace}
+        actions={<WorkloadActions workload={workload} onAction={onAction} />}
+        onDelete={rowDeleter(onDelete, row)}
+      />
+    </Row>
+  )
+})
 
 function JobTable({
   jobs,
@@ -1471,11 +1612,11 @@ function JobTable({
             <Td>
               <Pill tone={jobTone(job.state)}>{job.state}</Pill>
             </Td>
-            <Td className="font-data text-[12.5px] text-muted">
+            <Td className="font-data text-meta text-muted">
               {job.succeeded}/{job.completions}
             </Td>
             <Td
-              className={`hidden font-data text-[12.5px] md:table-cell ${
+              className={`hidden font-data text-body md:table-cell ${
                 job.failed > 0 ? 'text-danger' : 'text-muted'
               }`}
             >
@@ -1507,18 +1648,18 @@ function JobTable({
  */
 function NextRun({ cronjob }: { cronjob: CronJob }) {
   if (cronjob.suspended) {
-    return <span className="font-data text-[12.5px] text-faint">suspended</span>
+    return <span className="font-data text-meta text-faint">suspended</span>
   }
   if (cronjob.schedule_error) {
     return (
-      <span className="text-[12.5px] text-warn" title={cronjob.schedule_error}>
+      <span className="text-body text-warn" title={cronjob.schedule_error}>
         unreadable
       </span>
     )
   }
   if (!cronjob.next_schedule_at) {
     return (
-      <span className="font-data text-[12.5px] text-faint" title="This schedule has no further run">
+      <span className="font-data text-meta text-faint" title="This schedule has no further run">
         never
       </span>
     )
@@ -1526,7 +1667,7 @@ function NextRun({ cronjob }: { cronjob: CronJob }) {
 
   const at = new Date(cronjob.next_schedule_at)
   return (
-    <span className="font-data text-[12.5px] text-fg" title={formatInstant(at, { seconds: true })}>
+    <span className="font-data text-body text-fg" title={formatInstant(at, { seconds: true })}>
       {formatCountdown(secondsUntil(cronjob.next_schedule_at))}
     </span>
   )
@@ -1609,7 +1750,7 @@ function CronJobTable({
               <VulnBadge kind="CronJob" namespace={cronjob.namespace} name={cronjob.name} />
             </Td>
             <NamespaceCell show={showNamespace} namespace={cronjob.namespace} />
-            <Td className="hidden truncate font-data text-[12.5px] text-fg md:table-cell">
+            <Td className="hidden truncate font-data text-body text-fg md:table-cell">
               {cronjob.schedule}
               {cronjob.time_zone ? (
                 <span className="ml-1.5 font-sans text-faint">{cronjob.time_zone}</span>
@@ -1623,7 +1764,7 @@ function CronJobTable({
                 {cronjob.suspended ? 'Suspended' : 'Active'}
               </Pill>
             </Td>
-            <Td className="hidden font-data text-[12.5px] text-muted md:table-cell">
+            <Td className="hidden font-data text-meta text-muted md:table-cell">
               {cronjob.active}
             </Td>
             <Td className={`hidden md:table-cell ${AGE}`}>
@@ -1735,8 +1876,8 @@ function ReplicaSetTable({
             <Td className={`hidden md:table-cell ${DATA}`} title={replicaset.owner}>
               {replicaset.owner || '-'}
             </Td>
-            <Td className="font-data text-[12.5px] text-muted">{replicaset.revision || '-'}</Td>
-            <Td className="font-data text-[12.5px] text-fg">
+            <Td className="font-data text-meta text-muted">{replicaset.revision || '-'}</Td>
+            <Td className="font-data text-body text-fg">
               {replicaset.ready}/{replicaset.desired}
             </Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>
@@ -1834,10 +1975,10 @@ function AutoscalerTable({
             <Td className={`hidden md:table-cell ${DATA}`}>
               {hpa.target_kind}/{hpa.target_name}
             </Td>
-            <Td className="font-data text-[12.5px] text-fg">
+            <Td className="font-data text-body text-fg">
               {hpa.current_replicas} → {hpa.desired_replicas}
             </Td>
-            <Td className="font-data text-[12.5px] text-muted">
+            <Td className="font-data text-meta text-muted">
               {hpa.min_replicas}–{hpa.max_replicas}
             </Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>
@@ -2044,7 +2185,7 @@ function DisruptionBudgetTable({
               {budget.selector || 'nothing'}
             </Td>
             <Td className={`hidden md:table-cell ${DATA}`}>{budgetRule(budget)}</Td>
-            <Td className="font-data text-[12.5px] text-fg">
+            <Td className="font-data text-body text-fg">
               {budget.current_healthy}/{budget.desired_healthy}
             </Td>
             <Td>
@@ -2119,7 +2260,7 @@ function ServiceTable({
               </Name>
             </Td>
             <NamespaceCell show={showNamespace} namespace={service.namespace} />
-            <Td className="text-[12.5px] text-muted">{service.type}</Td>
+            <Td className="text-meta text-muted">{service.type}</Td>
             <Td className={`hidden md:table-cell ${DATA}`}>{service.cluster_ip || '-'}</Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>
               <List values={service.external_ips} />
@@ -2193,7 +2334,7 @@ function IngressTable({
             <Td className={`hidden lg:table-cell ${DATA}`}>
               <List values={ingress.addresses} />
             </Td>
-            <Td className="hidden font-data text-[12.5px] text-muted md:table-cell">
+            <Td className="hidden font-data text-meta text-muted md:table-cell">
               {ingress.rules}
             </Td>
             <Td className={AGE}><Age iso={ingress.created_at} /></Td>
@@ -2264,10 +2405,10 @@ function NetworkPolicyTable({
                   the cell looking like the read came back with nothing. */}
               {policy.pod_selector || 'all pods'}
             </Td>
-            <Td className="text-[12.5px] text-muted">
+            <Td className="text-meta text-muted">
               <List values={policy.policy_types} />
             </Td>
-            <Td className="hidden font-data text-[12.5px] text-muted lg:table-cell">
+            <Td className="hidden font-data text-meta text-muted lg:table-cell">
               {policy.ingress_rules} in / {policy.egress_rules} out
             </Td>
             <Td className={AGE}><Age iso={policy.created_at} /></Td>
@@ -2328,7 +2469,7 @@ function RouteTable({
             <Td className={`hidden md:table-cell ${DATA}`}>
               <List values={route.parents} />
             </Td>
-            <Td className="hidden font-data text-[12.5px] text-muted md:table-cell">
+            <Td className="hidden font-data text-meta text-muted md:table-cell">
               {route.rules}
             </Td>
             <Td className={AGE}><Age iso={route.created_at} /></Td>
@@ -2384,7 +2525,7 @@ function PersistentVolumeTable({
             <Td>
               <Pill tone={phaseTone(volume.status)}>{volume.status}</Pill>
             </Td>
-            <Td className="font-data text-[12.5px] text-fg">{volume.capacity || '-'}</Td>
+            <Td className="font-data text-body text-fg">{volume.capacity || '-'}</Td>
             <Td className={`hidden md:table-cell ${DATA}`}>
               <List values={volume.access_modes} />
             </Td>
@@ -2452,7 +2593,7 @@ function ClaimTable({
             <Td>
               <Pill tone={phaseTone(claim.status)}>{claim.status}</Pill>
             </Td>
-            <Td className="font-data text-[12.5px] text-fg">{claim.capacity || '-'}</Td>
+            <Td className="font-data text-body text-fg">{claim.capacity || '-'}</Td>
             <Td className={`hidden md:table-cell ${DATA}`}>
               <List values={claim.access_modes} />
             </Td>
@@ -2581,7 +2722,7 @@ function ConfigTable({
             </Td>
             <NamespaceCell show={showNamespace} namespace={entry.namespace} />
             {secrets ? <Td className={`hidden md:table-cell ${DATA}`}>{entry.type || '-'}</Td> : null}
-            <Td className="font-data text-[12.5px] text-muted">{entry.keys?.length ?? 0}</Td>
+            <Td className="font-data text-meta text-muted">{entry.keys?.length ?? 0}</Td>
             {/* Key names, never values: a value is not in the response at all. */}
             <Td className={`hidden lg:table-cell ${DATA}`}>
               <List values={entry.keys} empty="none" />
@@ -2644,7 +2785,7 @@ function CRDTable({
             <Td>
               <Name title={crd.name} onOpen={opener(onManifest, crd)}>{crd.name}</Name>
             </Td>
-            <Td className="truncate text-[12.5px] text-fg">{crd.kind}</Td>
+            <Td className="truncate text-body text-fg">{crd.kind}</Td>
             <Td className={`hidden md:table-cell ${DATA}`}>{crd.group || 'core'}</Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>{crd.scope}</Td>
             <Td className={DATA}>
@@ -2730,7 +2871,7 @@ function RoleTable({
               </span>
             </Td>
             <NamespaceCell show={showNamespace} namespace={role.namespace} />
-            <Td className="font-data text-[12.5px] text-muted">{role.rule_count}</Td>
+            <Td className="font-data text-meta text-muted">{role.rule_count}</Td>
             <Td className={`hidden md:table-cell ${DATA}`}>
               <List values={role.verbs} empty="none" />
             </Td>
@@ -2836,10 +2977,10 @@ function BindingTable({
                     pointing at a ClusterRole applies that ClusterRole's rules
                     inside this namespace only, and reading it as cluster-wide
                     (or the reverse) is the classic RBAC misreading. */}
-                <span className="shrink-0 text-[11px] text-faint">
+                <span className="shrink-0 text-meta text-faint">
                   {binding.role_kind === 'ClusterRole' ? 'ClusterRole' : 'Role'}
                 </span>
-                <span className="truncate font-data text-[12.5px] text-fg" title={binding.role_name}>
+                <span className="truncate font-data text-body text-fg" title={binding.role_name}>
                   {binding.role_name}
                 </span>
               </span>
@@ -2919,8 +3060,8 @@ function ServiceAccountTable({
               </span>
             </Td>
             <NamespaceCell show={showNamespace} namespace={account.namespace} />
-            <Td className="font-data text-[12.5px] text-muted">{account.secrets}</Td>
-            <Td className="hidden font-data text-[12.5px] text-muted md:table-cell">
+            <Td className="font-data text-meta text-muted">{account.secrets}</Td>
+            <Td className="hidden font-data text-meta text-muted md:table-cell">
               {account.image_pull_secrets}
             </Td>
             {/* Three states, not two: unset is the common case and means the pod
@@ -2967,9 +3108,6 @@ function CustomResourceTable({
         <tr>
           <Th columnKey="name">Name</Th>
           <NamespaceHead show={showNamespace} />
-          <Th className="hidden md:table-cell md:w-[22%]" columnKey="kind">
-            Kind
-          </Th>
           <Th className="hidden lg:table-cell lg:w-[20%]" columnKey="apiversion">
             API version
           </Th>
@@ -2988,9 +3126,6 @@ function CustomResourceTable({
               </Name>
             </Td>
             <NamespaceCell show={showNamespace} namespace={row.namespace} />
-            <Td className="hidden truncate text-[12.5px] text-fg md:table-cell">
-              {row.kind || '-'}
-            </Td>
             <Td className={`hidden lg:table-cell ${DATA}`}>{row.api_version || '-'}</Td>
             <Td className={AGE}><Age iso={row.created_at} /></Td>
             <ManifestCell onManifest={onManifest} name={row.name} namespace={row.namespace} />
@@ -3143,9 +3278,9 @@ function NamespaceTable({
             </Td>
             <Td className="hidden md:table-cell">
               {namespace.granted ? (
-                <span className="text-[12.5px] text-muted">granted</span>
+                <span className="text-meta text-muted">granted</span>
               ) : (
-                <span className="text-[12.5px] text-faint">not granted</span>
+                <span className="text-meta text-faint">not granted</span>
               )}
             </Td>
             <Td className={AGE}>

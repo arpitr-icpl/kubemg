@@ -18,16 +18,13 @@
  *      behind the rest of the fleet. On a fleet with nothing waiting the queue
  *      is *absent* rather than a list saying "all clear", and the slab says how
  *      the fleet is linked instead.
- *   2. **Four tiles of decisions, beside the fleet's capacity.** Requests
- *      waiting, calls refused, kubeconfigs about to expire, agents behind —
- *      each a link onto what it counts (see `lib/fleetStrip.ts`) — and a card
- *      of each cluster's live use against what it has.
- *   3. **A table, banded by environment.** Rows are two lines — a cluster is its
- *      name over what its link is doing — which is what buys back the columns a
- *      dense table would have spent saying the same thing twice.
- *   4. **Beside it, how the fleet's links read and what was just done.** The
- *      links are counted off the list the page already has; the activity is
- *      the newest few records of the audit trail, one read when the page opens.
+ *   2. **Four tiles of decisions.** Requests waiting, calls refused, kubeconfigs
+ *      about to expire, agents behind, each a link onto what it counts (see
+ *      `lib/fleetStrip.ts`).
+ *   3. **A table, banded by environment.**
+ *   4. **Beside it, each cluster's live use and what was just done.** The
+ *      activity is the newest few records of the audit trail, one read when the
+ *      page opens.
  *
  * The strip's counts are read by the page, once, when it opens — two counts
  * on existing routes, never a fan-out and never on the live tick. The capacity
@@ -42,7 +39,7 @@ import { fetchAudit, fetchNodeMetrics } from '../api/client'
 import type { AuditPage, Cluster, Environment, UsageSummary } from '../api/types'
 import { LinkStatus } from './LinkStatus'
 import { FleetStrip } from './FleetStrip'
-import { Age, EnvironmentDot, EnvironmentTag, Table, Td, Th } from './primitives'
+import { Age, EnvironmentDot, Table, Td, Th } from './primitives'
 import {
   activityLine,
   activityRefused,
@@ -57,7 +54,6 @@ import type { StripCounts } from '../lib/fleetStrip'
 import { clusterHref } from '../lib/navigation'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { LINK_LABEL, TONE_FILL, linkState } from '../lib/status'
-import type { LinkState } from '../lib/status'
 import { formatCPU, formatMemory, usageTone } from '../lib/units'
 
 /* Bands run prod first: the fleet is read top-down by how much a cluster matters. */
@@ -79,7 +75,6 @@ export const FLEET_METRICS_LIMIT = 12
 
 type FleetCapacityState = {
   byCluster: Record<number, UsageSummary>
-  total: UsageSummary | null
   /** Clusters that were skipped because the fan-out is capped. */
   skipped: number
   reading: boolean
@@ -128,33 +123,7 @@ function useFleetCapacity(clusters: Cluster[]): FleetCapacityState {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key])
 
-  const total = useMemo(() => {
-    const summaries = Object.values(byCluster)
-    if (summaries.length === 0) return null
-
-    return summaries.reduce<UsageSummary>(
-      (sum, entry) => ({
-        nodes: sum.nodes + entry.nodes,
-        cpu_millicores: sum.cpu_millicores + entry.cpu_millicores,
-        cpu_capacity_millicores: sum.cpu_capacity_millicores + entry.cpu_capacity_millicores,
-        cpu_percent: 0,
-        memory_bytes: sum.memory_bytes + entry.memory_bytes,
-        memory_capacity_bytes: sum.memory_capacity_bytes + entry.memory_capacity_bytes,
-        memory_percent: 0,
-      }),
-      {
-        nodes: 0,
-        cpu_millicores: 0,
-        cpu_capacity_millicores: 0,
-        cpu_percent: 0,
-        memory_bytes: 0,
-        memory_capacity_bytes: 0,
-        memory_percent: 0,
-      },
-    )
-  }, [byCluster])
-
-  return { byCluster, total, skipped: attached.length - targets.length, reading }
+  return { byCluster, skipped: attached.length - targets.length, reading }
 }
 
 /* ------------------------------------------------------------------- slab --- */
@@ -178,20 +147,12 @@ function FleetSlab({ clusters, items }: { clusters: Cluster[]; items: QueueItem[
 
   return (
     <section aria-labelledby="fleet-slab-heading" className="slab rounded-card px-5 py-6 sm:px-7">
-      <p className="text-[12.5px] font-semibold text-slab-muted">
-        {waiting ? 'Needs you' : 'Fleet'}
-      </p>
       <h2
         id="fleet-slab-heading"
-        className="mt-1 text-[24px] font-bold text-slab-text sm:text-[28px]"
+        className="text-figure text-slab-text sm:text-display"
       >
         {heading}
       </h2>
-      <p className="mt-1.5 text-[14px] text-slab-muted">
-        {waiting
-          ? `${linked} of ${clusters.length} ${clusters.length === 1 ? 'cluster is' : 'clusters are'} linked; these need an administrator before they can move.`
-          : 'Every tunnel and every request is where it should be.'}
-      </p>
       {waiting ? (
         <ul className="mt-4 flex flex-col gap-1">
           {items.map((item) => (
@@ -205,13 +166,13 @@ function FleetSlab({ clusters, items }: { clusters: Cluster[]; items: QueueItem[
                 ) : (
                   <Timer aria-hidden="true" className="size-4 shrink-0 text-slab-warn" />
                 )}
-                <span className="truncate font-data text-[13.5px] font-semibold text-slab-text">
+                <span className="truncate font-data text-body font-semibold text-slab-text">
                   {item.subject}
                 </span>
-                <span className="col-start-2 text-[13px] text-slab-muted sm:col-start-3">
+                <span className="col-start-2 text-body text-slab-muted sm:col-start-3">
                   {item.detail}
                 </span>
-                <span className="col-start-2 inline-flex items-center gap-1.5 justify-self-start rounded-full bg-accent-fill px-3 py-1 text-[12.5px] font-semibold text-on-accent sm:col-start-4 sm:justify-self-end">
+                <span className="col-start-2 inline-flex items-center gap-1.5 justify-self-start rounded-full bg-accent-fill px-3 py-1 text-body font-semibold text-on-accent sm:col-start-4 sm:justify-self-end">
                   {item.action}
                   <ChevronRight aria-hidden="true" className="size-3.5" />
                 </span>
@@ -231,7 +192,7 @@ function CapacityBar({ label, percent, title }: { label: string; percent: number
   const fill = Math.min(100, Math.max(0, percent))
   return (
     <div className="flex min-w-0 flex-col gap-1.5" title={title}>
-      <span className="flex items-baseline justify-between gap-2 text-[12px] text-muted">
+      <span className="flex items-baseline justify-between gap-2 text-meta text-muted">
         <span>{label}</span>
         <span className="font-data font-semibold text-fg tabular-nums">{Math.round(percent)}%</span>
       </span>
@@ -256,8 +217,7 @@ function CapacityBar({ label, percent, title }: { label: string; percent: number
 /**
  * Each cluster's live use against what it has, one row per cluster the
  * fan-out reached; a cluster it could not read says why in its row instead
- * of leaving a gap. The summed figure is the header's caption, and only once
- * two clusters contribute — a sum of one is the thing itself.
+ * of leaving a gap.
  */
 function FleetCapacity({
   clusters,
@@ -266,23 +226,15 @@ function FleetCapacity({
   clusters: Cluster[]
   capacity: FleetCapacityState
 }) {
-  const { total } = capacity
-  const contributing = Object.keys(capacity.byCluster).length
-  const summed = contributing > 1 && total ? total : null
   const shown = clusters.slice(0, FLEET_METRICS_LIMIT)
 
   return (
     <section className="card flex min-w-0 flex-col shadow-deck">
       <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-2">
         <div className="min-w-0">
-          <h3 className="text-[16px] font-bold text-fg">Fleet capacity</h3>
-          <p className="mt-0.5 text-[13px] text-muted">
-            {summed
-              ? `${formatCPU(summed.cpu_millicores)} of ${formatCPU(summed.cpu_capacity_millicores)} CPU, ${formatMemory(summed.memory_bytes)} of ${formatMemory(summed.memory_capacity_bytes)} memory across ${summed.nodes} nodes`
-              : 'Live use against allocatable, read from each cluster’s Metrics API'}
-          </p>
+          <h3 className="text-heading text-fg">Capacity</h3>
         </div>
-        {capacity.reading ? <span className="text-[12px] text-faint">Reading…</span> : null}
+        {capacity.reading ? <span className="text-meta text-faint">Reading…</span> : null}
       </header>
       <ul className="flex flex-col px-5 pb-3">
         {shown.map((cluster) => {
@@ -294,7 +246,7 @@ function FleetCapacity({
             >
               <Link
                 to={clusterHref(cluster)}
-                className="flex min-w-0 items-center gap-2 font-data text-[13px] text-fg hover:text-accent"
+                className="flex min-w-0 items-center gap-2 font-data text-body text-fg hover:text-accent"
               >
                 <EnvironmentDot environment={cluster.environment} />
                 <span className="truncate">{cluster.name}</span>
@@ -322,9 +274,8 @@ function FleetCapacity({
         })}
       </ul>
       {capacity.skipped > 0 || clusters.length > shown.length ? (
-        <p className="border-t border-line-soft px-5 py-2.5 text-[12px] text-faint">
-          {Math.max(capacity.skipped, clusters.length - shown.length)} more not read - open a
-          cluster for its own numbers
+        <p className="border-t border-line-soft px-5 py-2.5 text-meta text-faint">
+          {Math.max(capacity.skipped, clusters.length - shown.length)} more not read
         </p>
       ) : null}
     </section>
@@ -338,66 +289,20 @@ function FleetCapacity({
 function CapacityGap({ cluster }: { cluster: Cluster }) {
   const failing = cluster.status === 'unhealthy'
   return (
-    <span className={`text-[12.5px] ${failing ? 'text-danger' : 'text-faint'}`}>
+    <span className={`text-meta ${failing ? 'text-danger' : 'text-faint'}`}>
       {failing
-        ? (cluster.status_message ?? 'unreachable')
+        ? (cluster.status_message ?? 'Unreachable')
         : cluster.agent_attached
-          ? 'no metrics-server'
-          : 'no tunnel to read through'}
+          ? 'No metrics-server'
+          : 'Not connected'}
     </span>
   )
 }
 
 /* -------------------------------------------------------------- side column --- */
 
-const LINK_ORDER: LinkState[] = ['live', 'direct', 'idle', 'down']
-
-const LINK_FILL: Record<LinkState, string> = {
-  live: 'bg-ok',
-  direct: 'bg-muted',
-  idle: 'bg-faint',
-  down: 'bg-danger',
-}
-
-/* How the fleet's links read, as one bar and its legend. */
-function FleetLinks({ clusters }: { clusters: Cluster[] }) {
-  const counts = fleetLinkCounts(clusters)
-  const summary = LINK_ORDER.filter((state) => counts[state] > 0)
-    .map((state) => `${counts[state]} ${LINK_LABEL[state].toLowerCase()}`)
-    .join(', ')
-
-  return (
-    <section className="card shadow-deck">
-      <header className="px-5 pt-4">
-        <h3 className="text-[16px] font-bold text-fg">Links across the fleet</h3>
-        <p className="mt-0.5 text-[13px] text-muted">How each cluster reaches kubemg right now</p>
-      </header>
-      <div role="img" aria-label={summary} className="mx-5 mt-4 mb-3 flex h-3 gap-[3px]">
-        {LINK_ORDER.filter((state) => counts[state] > 0).map((state) => (
-          <span
-            key={state}
-            className={`block h-full rounded-[3px] ${LINK_FILL[state]}`}
-            style={{ flexGrow: counts[state] }}
-          />
-        ))}
-      </div>
-      <ul className="grid grid-cols-2 gap-x-4 gap-y-2 px-5 pb-4 text-[13px]">
-        {LINK_ORDER.map((state) => (
-          <li key={state} className="flex items-center gap-2 text-muted">
-            <span aria-hidden="true" className={`size-2.5 rounded-full ${LINK_FILL[state]}`} />
-            {LINK_LABEL[state]}
-            <span className="ml-auto font-data font-semibold text-fg tabular-nums">
-              {counts[state]}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
 /** How many records the feed shows. A glance, not a trail. */
-const ACTIVITY_SHOWN = 6
+const ACTIVITY_SHOWN = 3
 
 /*
  * The newest few records of the audit trail, read once when the page opens —
@@ -414,19 +319,18 @@ function RecentActivity() {
     <section className="card shadow-deck">
       <header className="flex items-start justify-between gap-3 px-5 pt-4 pb-1">
         <div>
-          <h3 className="text-[16px] font-bold text-fg">Recent activity</h3>
-          <p className="mt-0.5 text-[13px] text-muted">The audit trail, newest first</p>
+          <h3 className="text-heading text-fg">Recent activity</h3>
         </div>
-        <Link to="/admin/audit" className="text-[13px] font-medium text-accent hover:underline">
+        <Link to="/admin/audit" className="text-body font-medium text-accent hover:underline">
           View all
         </Link>
       </header>
       {query.error ? (
-        <p className="px-5 py-4 text-[12.5px] text-faint">The trail could not be read just now.</p>
+        <p className="px-5 py-4 text-meta text-faint">Could not be read</p>
       ) : query.loading && events.length === 0 ? (
-        <p className="px-5 py-4 text-[12.5px] text-faint">Reading the trail…</p>
+        <p className="px-5 py-4 text-meta text-faint">Loading…</p>
       ) : events.length === 0 ? (
-        <p className="px-5 py-4 text-[12.5px] text-faint">Nothing has been recorded yet.</p>
+        <p className="px-5 py-4 text-meta text-faint">No activity yet</p>
       ) : (
         <ul className="flex flex-col py-2">
           {events.map((event) => (
@@ -436,25 +340,25 @@ function RecentActivity() {
             >
               <span
                 aria-hidden="true"
-                className="row-span-2 grid size-8 place-items-center rounded-full bg-raised font-data text-[11px] font-semibold text-fg"
+                className="row-span-2 grid size-8 place-items-center rounded-full bg-raised font-data text-meta font-semibold text-fg"
               >
                 {event.username.slice(0, 2).toUpperCase()}
               </span>
               <span className="flex min-w-0 items-center gap-2">
-                <span className="truncate font-data text-[13px] font-medium text-fg">
+                <span className="truncate font-data text-body font-medium text-fg">
                   {event.username}
                 </span>
                 {activityRefused(event) ? (
-                  <span className="shrink-0 rounded-chip bg-danger-soft px-1.5 text-[11px] font-medium text-danger">
+                  <span className="shrink-0 rounded-chip bg-danger-soft px-1.5 text-meta font-medium text-danger">
                     refused
                   </span>
                 ) : null}
               </span>
-              <span className="text-[12px] text-faint">
+              <span className="text-meta text-faint">
                 <Age iso={event.at} />
               </span>
               <span
-                className="col-span-2 col-start-2 truncate font-data text-[12px] text-muted"
+                className="col-span-2 col-start-2 truncate font-data text-meta text-muted"
                 title={activityLine(event)}
               >
                 {activityLine(event)}
@@ -490,39 +394,41 @@ function ClusterRow({
           <LinkStatus state={linkState(cluster)} variant="glyph" className="shrink-0" />
           <span className="flex min-w-0 flex-col gap-0.5">
             <span
-              className={`truncate font-data text-[13.5px] leading-tight font-semibold ${
+              className={`truncate font-data text-body font-semibold ${
                 failing ? 'text-danger' : 'text-fg'
               } group-hover:text-accent`}
             >
               {cluster.name}
             </span>
             <span
-              className={`truncate text-[11px] leading-tight ${failing ? 'text-danger' : 'text-faint'}`}
+              className={`truncate text-meta ${failing ? 'text-danger' : 'text-faint'}`}
             >
-              {cluster.connection_mode === 'agent' ? 'agent · outbound' : 'api server · direct'}
+              {LINK_LABEL[linkState(cluster)]}
             </span>
           </span>
         </Link>
       </Td>
       <Td className="py-3.5">
         <span className="flex flex-col gap-0.5">
-          <span className="font-data text-[12.5px] leading-tight text-fg">
+          <span className="font-data text-body text-fg">
             {cluster.kubernetes_version ?? '-'}
           </span>
-          <span className="text-[11px] leading-tight text-faint">
-            {usage ? `${usage.nodes} ${usage.nodes === 1 ? 'node' : 'nodes'}` : 'nodes not read'}
-          </span>
+          {usage ? (
+            <span className="text-meta text-faint">
+              {usage.nodes} {usage.nodes === 1 ? 'node' : 'nodes'}
+            </span>
+          ) : null}
         </span>
       </Td>
       <Td
-        className={`hidden py-3.5 font-data text-[12px] md:table-cell ${
+        className={`hidden py-3.5 font-data text-meta md:table-cell ${
           drifted ? 'text-warn' : 'text-muted'
         }`}
         title={drifted ? `behind ${newestAgent} running elsewhere in the fleet` : undefined}
       >
         {cluster.agent_version ?? '-'}
       </Td>
-      <Td className="py-3.5 font-data text-[12px] text-muted">
+      <Td className="py-3.5 font-data text-meta text-muted">
         <Age iso={cluster.status === 'pending' ? undefined : cluster.last_checked_at} />
       </Td>
     </tr>
@@ -542,14 +448,11 @@ function FleetTable({
     <section className="min-w-0 overflow-hidden rounded-card border border-line bg-surface shadow-deck">
       <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-3">
         <div>
-          <h3 className="text-[16px] font-bold text-fg">Clusters</h3>
-          <p className="mt-0.5 text-[13px] text-muted">
-            {clusters.length} registered, banded by environment
-          </p>
+          <h3 className="text-heading text-fg">Clusters</h3>
         </div>
         <Link
           to="/admin/clusters/new"
-          className="inline-flex h-9 items-center gap-2 rounded-control border border-line bg-surface px-3.5 text-[13.5px] font-medium text-fg transition-colors duration-300 hover:border-faint/60 hover:bg-raised"
+          className="inline-flex h-9 items-center gap-2 rounded-control border border-line bg-surface px-3.5 text-body font-medium text-fg transition-colors duration-300 hover:border-faint/60 hover:bg-raised"
         >
           <Plus aria-hidden="true" className="size-4" />
           Register
@@ -576,8 +479,7 @@ function FleetTable({
                   <td colSpan={4} className="px-4 py-1.5">
                     <div className="flex items-center gap-2.5">
                       <span className="label text-fg">{title}</span>
-                      <EnvironmentTag environment={environment} />
-                      <span className="ml-auto text-[11px] text-faint">
+                      <span className="ml-auto text-meta text-faint">
                         {band.length} {band.length === 1 ? 'cluster' : 'clusters'}
                         {failing > 0 ? (
                           <span className="text-danger"> · {failing} failing</span>
@@ -624,14 +526,11 @@ export function FleetOperatorBody({
   return (
     <>
       <FleetSlab clusters={clusters} items={queue} />
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-        <FleetStrip figures={figures} className="grid content-start gap-4 sm:grid-cols-2" />
-        <FleetCapacity clusters={clusters} capacity={capacity} />
-      </div>
+      <FleetStrip figures={figures} className="grid grid-cols-2 gap-4 xl:grid-cols-4" />
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <FleetTable clusters={clusters} capacity={capacity} newestAgent={newestAgent} />
         <div className="flex min-w-0 flex-col gap-4">
-          <FleetLinks clusters={clusters} />
+          <FleetCapacity clusters={clusters} capacity={capacity} />
           <RecentActivity />
         </div>
       </div>

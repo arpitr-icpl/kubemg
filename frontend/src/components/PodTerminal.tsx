@@ -112,7 +112,7 @@ export function PodTerminal({
 
     const term = new Terminal({
       fontFamily: '"Commit Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
-      fontSize: 12.5,
+      fontSize: 13,
       lineHeight: 1.35,
       cursorBlink: true,
       convertEol: true,
@@ -306,7 +306,7 @@ export function PodTerminal({
                   : 'bg-faint'
           }`}
         />
-        <span className="text-[12px] text-muted">
+        <span className="text-meta text-muted">
           {status === 'open'
             ? `Connected to ${container}`
             : status === 'connecting'
@@ -315,7 +315,7 @@ export function PodTerminal({
                 ? 'Could not open a session'
                 : 'Session closed'}
         </span>
-        {detail ? <span className="truncate text-[12px] text-muted">· {detail}</span> : null}
+        {detail ? <span className="truncate text-meta text-muted">· {detail}</span> : null}
 
         {/* Which shell to exec. It is a session parameter, so changing it opens
             a new session rather than trying to change the running one. */}

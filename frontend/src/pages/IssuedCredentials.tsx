@@ -26,6 +26,7 @@ import {
   SearchInput,
   Segmented,
   StatTile,
+  StatTiles,
   Table,
   Td,
   Th,
@@ -151,7 +152,7 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
     const confirmed = await confirm({
       eyebrow: 'Issued credentials',
       title: `Revoke ${whose} live kubeconfigs?`,
-      body: 'Anything using one starts failing at its next call, and signed-in kubemg command lines are ended with them. Credentials for clusters registered for direct API access cannot be withdrawn from here and will be named in the result.',
+      body: 'Anything using one fails at its next call, and kubemg command lines are signed out. Direct-mode credentials cannot be withdrawn here.',
       confirmLabel: 'Revoke all',
     })
     if (!confirmed) return
@@ -200,9 +201,6 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
   return (
     <AppShell
       title={mine ? 'My credentials' : 'Issued credentials'}
-      // Revoking a direct-mode credential is the one thing here that does not
-      // do what it says, and each such row says so where the action is.
-      description="Issued kubeconfigs, and who holds them."
       docs={DOCS.pages.credentials}
       actions={
         <>
@@ -241,7 +239,10 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
         {error ? <Notice tone="error">{error}</Notice> : null}
         {rowError ? <Notice tone="error">{rowError}</Notice> : null}
 
-        <div className={`grid grid-cols-2 gap-4 ${mine ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}>
+        <StatTiles
+          counts={[live.length, expiringSoon, unrevocable]}
+          className={`grid grid-cols-2 gap-4 ${mine ? 'lg:grid-cols-3' : 'lg:grid-cols-4'}`}
+        >
           <StatTile
             icon={FileKey}
             label="Live"
@@ -262,7 +263,7 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
             tone={unrevocable > 0 ? 'warn' : 'neutral'}
           />
           {mine ? null : <StatTile icon={Users} label="Holders" value={holders} />}
-        </div>
+        </StatTiles>
 
         {blanket ? (
           <Notice tone={blanket.still_valid > 0 ? 'warn' : 'ok'}>
@@ -313,11 +314,11 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
               label="Filter credentials"
               placeholder="Filter by holder or cluster…"
             />
-            <span className="ml-auto text-[13px] text-muted">
-              {visible.length === rows.length
-                ? `${rows.length} ${rows.length === 1 ? 'credential' : 'credentials'}`
-                : `${visible.length} of ${rows.length}`}
-            </span>
+            {visible.length === rows.length ? null : (
+              <span className="ml-auto text-body text-muted">
+                {visible.length} of {rows.length}
+              </span>
+            )}
           </div>
 
           <Table>
@@ -340,18 +341,18 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
                   {mine ? null : <Td className="truncate font-data text-fg">{row.username}</Td>}
                   <Td className="truncate">
                     <span className="text-fg">{row.cluster_name}</span>
-                    <span className="ml-1.5 text-[12px] text-muted">{row.connection_mode}</span>
+                    <span className="ml-1.5 text-meta text-muted">{row.connection_mode}</span>
                   </Td>
-                  <Td className="hidden font-data text-[12.5px] text-muted md:table-cell">
+                  <Td className="hidden font-data text-meta text-muted md:table-cell">
                     {row.namespace || 'all'}
                     {row.k8s_role ? ` · ${row.k8s_role}` : ''}
                   </Td>
-                  <Td className="hidden text-[12.5px] text-muted lg:table-cell">
+                  <Td className="hidden text-meta text-muted lg:table-cell">
                     <Age iso={row.created_at} />
                   </Td>
                   {/* "never" is the reading that matters here: a credential that
                       was generated and never used is one nobody will miss. */}
-                  <Td className="hidden text-[12.5px] text-muted lg:table-cell">
+                  <Td className="hidden text-meta text-muted lg:table-cell">
                     <Age iso={row.last_used_at} />
                   </Td>
                   <Td>
@@ -372,7 +373,7 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
                       // No button, and the reason on hover rather than a
                       // disabled control that says nothing.
                       <span
-                        className="text-[12px] text-muted"
+                        className="text-meta text-muted"
                         title={row.explanation ?? undefined}
                       >
                         {row.status === 'active' ? 'cluster-side only' : '-'}
@@ -386,13 +387,8 @@ export function IssuedCredentials({ reading }: { reading: Reading }) {
 
           {!loading && visible.length === 0 ? (
             <EmptyState
-              icon={<FileKey aria-hidden="true" className="size-5" />}
               title={rows.length === 0 ? 'No credentials on record' : 'Nothing matches that filter'}
-            >
-              {rows.length === 0
-                ? 'A row appears here the moment somebody generates a kubeconfig. Credentials issued before this register existed are not listed - nothing recorded them.'
-                : null}
-            </EmptyState>
+            />
           ) : null}
         </div>
 
@@ -448,7 +444,6 @@ function CommandLinePanel() {
   return (
     <Panel
       title="Use the command line"
-      description="kubectl access to agent-mode clusters without a kubeconfig file: sign in once, with your second factor, and the CLI does the rest."
       bodyClassName="p-4"
     >
       <CliCommands serverURL={policy?.server_url ?? ''} fingerprints={policy?.tls_fingerprints} showInstall />

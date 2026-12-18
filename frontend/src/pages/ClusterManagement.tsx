@@ -5,7 +5,6 @@ import { checkCluster, deleteCluster, errorMessage } from '../api/client'
 import type { Cluster } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { ClusterLabelsSheet } from '../components/ClusterLabelsSheet'
-import { LinkStatus } from '../components/LinkStatus'
 import {
   Age,
   Chip,
@@ -27,7 +26,6 @@ import {
 import { railChip } from '../lib/branding'
 import { fleetLinkCounts, newestAgentVersion } from '../lib/fleet'
 import { AGENT_BEHIND, AGENT_FILTER_PARAM, agentsBehind } from '../lib/fleetStrip'
-import { linkState } from '../lib/status'
 import { useClusters } from '../state/clusters-context'
 import { useConfirm } from '../state/confirm-context'
 import { useResult } from '../state/result-context'
@@ -66,7 +64,7 @@ export function ClusterManagement() {
     const confirmed = await confirm({
       eyebrow: 'Cluster',
       title: `Remove ${cluster.name}?`,
-      body: 'Its grants, its datasources and its console links go with it. Kubeconfigs already issued keep working until they expire - revoke them from Issued credentials if that is not what you want.',
+      body: 'Its grants, datasources and console links go with it. Issued kubeconfigs keep working until they expire.',
       confirmLabel: 'Remove',
     })
     if (!confirmed) return
@@ -127,7 +125,6 @@ export function ClusterManagement() {
   return (
     <AppShell
       title="Clusters"
-      description="Every registered cluster and its link."
       docs={DOCS.pages.clusters}
       actions={
         <LinkButton to="/admin/clusters/new" variant="primary">
@@ -183,11 +180,11 @@ export function ClusterManagement() {
                 <X aria-hidden="true" className="size-3.5" />
               </Chip>
             ) : null}
-            <span className="ml-auto text-[13px] text-muted">
-              {visible.length === clusters.length
-                ? `${clusters.length} ${clusters.length === 1 ? 'cluster' : 'clusters'}`
-                : `${visible.length} of ${clusters.length}`}
-            </span>
+            {visible.length === clusters.length ? null : (
+              <span className="ml-auto text-body text-muted">
+                {visible.length} of {clusters.length}
+              </span>
+            )}
           </div>
 
           {/* Narrow screens drop the two widest, least scannable columns rather
@@ -200,11 +197,10 @@ export function ClusterManagement() {
                     rather than derived is that two of them must not collide —
                     and a collision is only visible when they are in a line. */}
                 <Th className="hidden md:table-cell md:w-[6%]">Chip</Th>
-                <Th className="w-[26%] md:w-[9%]">Environment</Th>
-                <Th className="hidden md:table-cell md:w-[14%]">Link</Th>
-                <Th className="hidden md:table-cell md:w-[18%]">API server</Th>
-                <Th className="w-[24%] md:w-[12%]">State</Th>
-                <Th className="hidden md:table-cell md:w-[9%]">Version</Th>
+                <Th className="w-[26%] md:w-[11%]">Environment</Th>
+                <Th className="hidden md:table-cell md:w-[20%]">API server</Th>
+                <Th className="w-[24%] md:w-[18%]">State</Th>
+                <Th className="hidden md:table-cell md:w-[13%]">Version</Th>
                 <Th align="right" className="w-[12%] md:w-[12%]">
                   <span className="sr-only">Actions</span>
                 </Th>
@@ -221,35 +217,30 @@ export function ClusterManagement() {
                     </span>
                   </Td>
                   <Td className="hidden md:table-cell">
-                    <span className="inline-grid h-8 min-w-8 place-items-center rounded-control border border-line-soft bg-raised px-1.5 font-data text-[11px] font-semibold text-fg">
+                    <span className="inline-grid h-8 min-w-8 place-items-center rounded-control border border-line-soft bg-raised px-1.5 font-data text-meta font-semibold text-fg">
                       {railChip(cluster)}
                     </span>
                   </Td>
                   <Td>
                     <EnvironmentTag environment={cluster.environment} />
                   </Td>
-                  <Td className="hidden md:table-cell">
-                    {/* The API server column already says which way the link
-                        runs, so the badge stands alone. */}
-                    <LinkStatus state={linkState(cluster)} />
-                  </Td>
                   <Td
-                    className="hidden truncate font-data text-[12.5px] text-muted md:table-cell"
+                    className="hidden truncate font-data text-meta text-muted md:table-cell"
                     title={cluster.api_url}
                   >
                     {/* An agent cluster has no API URL here on purpose: KubeMG
                         never learns one, it just answers the tunnel. */}
-                    {cluster.api_url || 'via agent tunnel'}
+                    {cluster.api_url || 'Agent tunnel'}
                   </Td>
                   <Td title={cluster.status_message}>
                     <span className="flex flex-col items-start gap-0.5">
                       <ClusterState cluster={cluster} />
-                      <span className="text-[11.5px] text-faint">
+                      <span className="text-meta text-faint">
                         {cluster.status === 'pending' ? '' : <Age iso={cluster.last_checked_at} />}
                       </span>
                     </span>
                   </Td>
-                  <Td className="hidden truncate font-data text-[12.5px] text-muted md:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted md:table-cell">
                     {cluster.kubernetes_version ?? '-'}
                   </Td>
                   <Td>
@@ -286,12 +277,11 @@ export function ClusterManagement() {
           </Table>
 
           {loading && clusters.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[13px] text-muted">Loading…</p>
+            <p className="px-4 py-8 text-center text-body text-muted">Loading…</p>
           ) : null}
 
           {!loading && clusters.length === 0 ? (
             <EmptyState
-              icon={<Server aria-hidden="true" className="size-5" />}
               title="No clusters registered"
               action={
                 <LinkButton to="/admin/clusters/new" variant="primary">
@@ -299,16 +289,13 @@ export function ClusterManagement() {
                     Register cluster
                 </LinkButton>
               }
-            >
-              Registration walks through identity, how kubemg reaches the cluster, the handshake,
-              and who gets access.
-            </EmptyState>
+            />
           ) : null}
 
           {clusters.length > 0 && visible.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               {behindOnly && !needle
-                ? 'Every agent is on the newest version running in the fleet.'
+                ? 'Every agent is up to date.'
                 : `No cluster matches “${filter}”.`}
             </p>
           ) : null}

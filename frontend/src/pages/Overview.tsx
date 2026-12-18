@@ -19,7 +19,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Plus, RefreshCw, Server } from 'lucide-react'
+import { Plus, RefreshCw } from 'lucide-react'
 import { checkCluster, errorMessage, fetchJitRequests } from '../api/client'
 import type { JitRequest } from '../api/types'
 import { AppShell } from '../components/AppShell'
@@ -80,7 +80,7 @@ export function Overview() {
                   aria-hidden="true"
                   className={`size-4 ${checking ? 'animate-spin' : ''}`}
                 />
-                {checking ? 'Checking…' : 'Check every cluster'}
+                {checking ? 'Checking…' : 'Check all'}
               </Button>
             ) : null
           ) : null}
@@ -92,13 +92,12 @@ export function Overview() {
         {checkError ? <Notice tone="error">{checkError}</Notice> : null}
 
         {loading && clusters.length === 0 ? (
-          <p className="text-[13px] text-muted">Loading the fleet…</p>
+          <p className="text-body text-muted">Loading…</p>
         ) : null}
 
         {!loading && clusters.length === 0 ? (
           <div className="card">
             <EmptyState
-              icon={<Server aria-hidden="true" className="size-5" />}
               title={isAdmin ? 'No clusters yet' : 'No clusters granted to you'}
               action={
                 isAdmin ? (
@@ -112,11 +111,7 @@ export function Overview() {
                   </Button>
                 )
               }
-            >
-              {isAdmin
-                ? 'Register one to bring it under kubemg. The cluster dials out to here, so nothing needs to be opened inbound.'
-                : 'Ask for access to a cluster, or an administrator can grant you one.'}
-            </EmptyState>
+            />
           </div>
         ) : null}
 

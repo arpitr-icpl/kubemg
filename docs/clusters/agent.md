@@ -89,7 +89,7 @@ A static binary of about 7–10 MB with a single dependency (`gorilla/websocket`
 
 | Object | What it grants | Bound to |
 |---|---|---|
-| `kubemg-agent-impersonator` | `impersonate` on users, and on the four groups `kubemg:view`, `kubemg:edit`, `kubemg:cluster-admin`, `kubemg:users` only; `get` on `/version` | the agent's ServiceAccount |
+| `kubemg-agent-impersonator` | `impersonate` on users, and on the four groups `kubemg:view`, `kubemg:edit`, `kubemg:cluster-admin`, `kubemg:users` plus `kubemg:g:<kubernetes-name>` for each [team](#team-groups) granted this cluster, by name; `get` on `/version` | the agent's ServiceAccount |
 | `kubemg-view` → built-in `view` | read-only access | group `kubemg:view` |
 | `kubemg-edit` → built-in `edit` | read/write, no RBAC or quota | group `kubemg:edit` |
 | `kubemg-cluster-admin` → built-in `cluster-admin` | full control | group `kubemg:cluster-admin` |
@@ -103,6 +103,24 @@ The agent holds almost nothing itself: its only privilege is to *impersonate*. W
 ??? info "Why custom-resource access is enumerated, never wildcarded"
     The built-in `view`, `edit` and `cluster-admin` roles cover only the API groups Kubernetes ships. Without `kubemg-crd-discovery` Explore cannot read which CRDs exist, and without the custom-resource roles a `view` grant cannot read Gateway API or Istio objects. A wildcard `apiGroups: ["*"]` would include the core group, where Secrets live, and hand every user every secret. To let Explore browse another operator's CRDs (Strimzi, Debezium, an in-house CRD), add its API group to `kubemg-custom-resource-view` and `-edit` and re-apply.
 
+### Team groups
+
+A kubemg group with a grant on this cluster is asserted to it as `kubemg:g:<kubernetes-name>` (see [Team groups](../access/model.md#team-groups)). RBAC's `resourceNames` has no prefix match, so the package kubemg renders for a cluster names each of its teams in `kubemg-agent-impersonator`, after the four fixed groups. Nothing else in the package changes.
+
+When a group gets its **first** grant on a cluster, that cluster's agent package must be re-applied:
+
+1. Open **the cluster's dashboard → Agent install**. The **Team groups** section lists the groups this package allows and marks the new one as *waiting for the agent re-apply*.
+2. Apply the package as usual. Updating a ClusterRole takes effect at once and does not restart the agent.
+3. Click **I re-applied this package**. kubemg records the groups this package listed, writes an `agent-team-groups` audit record, and starts asserting them.
+
+Until step 3, kubemg leaves the waiting group off every call to that cluster. The API server refuses the whole call when the agent impersonates a group its ClusterRole does not name, so sending it early would cut the team's members off the cluster, base role included. Members keep their role meanwhile. Each call made without the group lists it under *Team groups withheld* in its audit record. Confirm only after the apply succeeded. If a group is confirmed while the applied package does not name it (an older package re-applied afterwards, `deploy/kustomize/base`, or a GitOps copy committed before the group was added), the API server refuses the whole impersonation. kubemg recognises that one refusal and withdraws the group's confirmation on that cluster, so the team goes back to *waiting* and its members keep the base role instead of losing the cluster. It acts only on the API server's own structured refusal: a `Status` with reason `Forbidden`, whose details name the resource `groups` and one of the groups that call asserted. Words in a message are never enough, since a pod behind `pods/proxy` or an admission webhook can write any message. A call to a `proxy` subresource, or to any subresource (exec, attach, port-forward, log), relays another party's answer, so there the call is answered `403` with an explanation and the confirmation is left alone. A read (`GET`, `HEAD`) is made again at once with the base role, counted against the rate limit like any call. A write is not made again: the confirmation is withdrawn, the call is answered `403` naming the group, and the client sends it again. Every attempt has its own audit record, so the first one, which carried the team group, is on the trail. The withdrawal is audited as `agent-team-groups` by kubemg itself, with no user on the row, and raises the same alarm as a confirmation. Re-apply the package and confirm again to restore the team's access. The refusal is read from a JSON answer. A client that asks for the protobuf encoding (`Accept: application/vnd.kubernetes.protobuf`) gets the refusal as protobuf, which kubemg does not decode, so that call is refused and the confirmation stays until a JSON call (any `kubectl` default, or the console) withdraws it.
+
+A Role bound to a team needs the verbs the call uses. kubemg opens `exec` and `attach` as a WebSocket handshake, which Kubernetes checks as `get` on `pods/exec` (or `pods/attach`) as well as `create`, so a Role that grants a team exec needs both verbs.
+
+Removing a grant needs no re-apply. kubemg stops asserting the group at once, and a stale name in the ClusterRole lets the agent claim a group nothing binds. Removing the grant (or deleting the group) also clears its confirmation on that cluster, so a later grant waits for a re-apply confirmation again: kubemg cannot know whether a package applied in between still names it.
+
+The agent cannot read its own ClusterRole, and it is not given the right to just so kubemg can check this. That is why the re-apply is confirmed by an administrator rather than detected.
+
 ## Environment variables
 
 | Variable | Default | Meaning |
@@ -114,16 +132,31 @@ The agent holds almost nothing itself: its only privilege is to *impersonate*. W
 | `KUBEMG_INSECURE_SKIP_VERIFY` | `false` | Skip **API server** certificate verification; development only |
 | `KUBEMG_BASTION_CA` | *(empty)* | PEM chain to trust for kubemg's own TLS; the manifest sets it when kubemg is self-signed or on an internal CA |
 | `KUBEMG_BASTION_INSECURE_SKIP_VERIFY` | `false` | Skip **kubemg** certificate verification; development only, logs a warning |
+| `KUBEMG_MAX_RESPONSE_BYTES` | *(unset: the server's ceiling)* | The agent's own cap on one API-server response, in bytes, from 8 MiB to 64 MiB. It can only **lower** what the server announces; it does not raise anything. Boot-time only. See [Large responses](#large-responses). A value outside the range stops the agent from starting |
 | `KUBEMG_MEMORY_LIMIT_BYTES` | *(from `limits.memory`)* | The container's memory limit; the agent keeps its heap under 80% of it. The manifest fills it from the container's own limit, so raising the limit is the only change needed. A `GOMEMLIMIT` you set yourself wins |
 
 `KUBEMG_KUBERNETES_URL`, `KUBEMG_LISTEN_ADDR` and `KUBEMG_INSECURE_SKIP_VERIFY` are also flags (`--kubernetes-url`, `--listen`, `--insecure-skip-verify`); a flag wins. To send the agent through a proxy, add the standard `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY` variables to the Deployment's `env`.
 
+## Large responses
+
+The agent refuses to relay one response from the API server that is larger than 8 MiB, and the caller reads *response from the API server is too large to tunnel*. This is the `kubectl` and `helm` path: a client that asks for everything in one request does. `helm list` reads every release Secret in the namespace, and each is a whole chart, so a few revisions of a big chart pass 8 MiB. The console is not affected by this setting: it asks for its lists a page at a time, and a page the cluster answers with more than 8 MiB is asked for again at half the size.
+
+Raise the ceiling on the **server**, once:
+
+- Set [`KUBEMG_TUNNEL_MAX_RESPONSE_BYTES`](../install/environment.md) to the most one response may be, from 16 MiB to 64 MiB, for example `33554432` for 32 MiB (Helm: `agent.tunnelMaxResponseBytes`, in whole bytes). The server announces it to each agent when the agent connects, and the agent follows it, so nothing is set on the clusters and a GitOps-managed agent has no value to drift. An agent that restarted or reconnected has it at once; the ceiling is read when the server starts.
+
+`KUBEMG_MAX_RESPONSE_BYTES` on an agent is the opposite control: that agent's own cap, which lowers the ceiling for that cluster and never raises it. Leave it unset unless one cluster should send less than the rest.
+
+What it costs. The agent sends a large body in slices, so it does not hold the whole response, but a bigger ceiling lets one call keep the tunnel busy for longer. The **server** joins the slices in memory before it answers, so one response of 32 MiB holds 32 MiB. The most one tunnel may hold across responses in flight is 128 MiB whatever the ceiling, so at the highest ceiling that is two responses, and the others fail with an error instead of the server running out of memory. Give the server memory for a few such responses when you raise it. A body past the ceiling is still refused whole: half a list is never presented as all of one.
+
+An older agent ignores the announcement and keeps its cap of 8 MiB. An older server announces nothing, so a newer agent stays at 8 MiB too.
+
 ## Upgrading the agent image
 
-The image is set by `KUBEMG_AGENT_IMAGE` (default `ghcr.io/kubemg/kubemg-agent:0.17.3`), overridable in **Settings → Agent** without a restart. A change affects **future** install commands; a running agent keeps its image until you re-apply.
+The image is set by `KUBEMG_AGENT_IMAGE` (default `ghcr.io/kubemg/kubemg-agent:0.17.4`), overridable in **Settings → Agent** without a restart. A change affects **future** install commands; a running agent keeps its image until you re-apply.
 
 1. Set the new image.
-2. Open **the cluster's dashboard → Agent install** (admin only, agent-mode clusters). It re-renders the package from the stored token against current settings and mints a new single-use URL, nothing else. It is offered whether or not the agent is attached, since a down tunnel is when you need it.
+2. Open **the cluster's dashboard → ⋯ → Agent install** (admin only, agent-mode clusters). It re-renders the package from the stored token against current settings and mints a new single-use URL, nothing else. It is offered whether or not the agent is attached, since a down tunnel is when you need it.
 3. Apply it with `kubectl apply -f` (or `-k`). The old pod stops before the new one starts, so the tunnel drops and reconnects. That is normal.
 
 A tunnel drop ends every session open through it: shells, `kubectl exec` and `attach`, `logs -f`, port-forwards. An `exec` or `attach` ended this way fails rather than looking finished - kubectl prints `error: kubemg lost the session before the command finished: …` and exits non-zero, and the console's terminals show the same line. A script can tell a command that finished from one whose tunnel went away by its exit code. Run it again once the agent has reconnected.
@@ -135,7 +168,7 @@ A tunnel drop ends every session open through it: shells, `kubectl exec` and `at
 
 The token is the agent's only credential: whoever presents it can hold the cluster's tunnel. Rotate it if it may have leaked (an old install URL in a log, a copied Secret, a departing administrator) or on a schedule.
 
-Use **the cluster's dashboard → Rotate agent token** (admin only, agent-mode clusters; direct mode answers `409`). There is **no grace window**:
+Use **the cluster's dashboard → ⋯ → Rotate agent token** (admin only, agent-mode clusters; direct mode answers `409`). There is **no grace window**:
 
 1. The new token replaces the old one, and every outstanding install URL stops working.
 2. The attached agent is **disconnected immediately** (its log says `registration token rotated: re-apply the agent install package`) and reconnects with the old token are refused. On a multi-replica install, a tunnel held by another replica closes within 30 seconds.
@@ -179,17 +212,17 @@ If your site requires faster detection — for example, an edge cluster where op
 The agent image is public at `ghcr.io/kubemg/kubemg-agent` (amd64 and arm64, no login needed). The **cluster**, not kubemg, must reach wherever it is pulled from. With no route to `ghcr.io`, mirror the image and point `KUBEMG_AGENT_IMAGE` at the mirror:
 
 ```dotenv
-KUBEMG_AGENT_IMAGE=registry.internal/kubemg/kubemg-agent:0.17.3
+KUBEMG_AGENT_IMAGE=registry.internal/kubemg/kubemg-agent:0.17.4
 ```
 
-If the mirror needs authentication, name a pull secret under **Agent settings → Image pull secret** (or `KUBEMG_AGENT_IMAGE_PULL_SECRET`). The manifest names it, and the install package's first step creates it from credentials in your shell; kubemg never holds them. For sites that receive images on physical media, `make save-images` writes every image an install needs into one `docker load` tarball. See [Air-gapped installs](../install/air-gapped.md).
+If the mirror needs authentication, name a pull secret under **Admin → Settings → Agent → Image pull secret** (or `KUBEMG_AGENT_IMAGE_PULL_SECRET`). The manifest names it, and the install package's first step creates it from credentials in your shell; kubemg never holds them. For sites that receive images on physical media, `make save-images` writes every image an install needs into one `docker load` tarball. See [Air-gapped installs](../install/air-gapped.md).
 
 To build the image yourself:
 
 ```bash
-make agent-image AGENT_VERSION=0.17.3     # builds ghcr.io/kubemg/kubemg-agent:0.17.3 locally
+make agent-image AGENT_VERSION=0.17.4     # builds ghcr.io/kubemg/kubemg-agent:0.17.4 locally
 make agent-image-check                    # proves the amd64+arm64 matrix builds
-make agent-push AGENT_VERSION=0.17.3      # requires docker login; pushes both arches
+make agent-push AGENT_VERSION=0.17.4      # requires docker login; pushes both arches
 ```
 
 `REGISTRY` in the `Makefile` (default `ghcr.io/kubemg`) is what an air-gapped site overrides to retag both kubemg images under an internal registry. Building from source and the wire protocol are in the developer guide's [The agent module](../dev/agent.md).
@@ -209,7 +242,7 @@ The agent reconnects forever with exponential backoff (1s to 60s, jittered), so 
 
 === "x509: certificate signed by unknown authority"
 
-    The agent cannot verify kubemg's certificate. kubemg is self-signed or on an internal CA but the Secret's `bastion-ca` is empty or wrong, usually because the manifest was rendered before the certificate existed. Open **the cluster's dashboard → Agent install** and re-apply; the current CA is baked in at render time.
+    The agent cannot verify kubemg's certificate. kubemg is self-signed or on an internal CA but the Secret's `bastion-ca` is empty or wrong, usually because the manifest was rendered before the certificate existed. Open **the cluster's dashboard → ⋯ → Agent install** and re-apply; the current CA is baked in at render time.
 
     If you see `bastion certificate verification is disabled; the tunnel can be intercepted`, `KUBEMG_BASTION_INSECURE_SKIP_VERIFY=true` is set on the agent. That is for hand-running against a development kubemg only.
 

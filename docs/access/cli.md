@@ -24,8 +24,8 @@ sudo mv kubemg /usr/local/bin/
 **From the releases page.** Download the archive for your system from the [releases page](https://github.com/kubemg/kubemg/releases) - `kubemg_<version>_<os>_<arch>.tar.gz`, or `.zip` for Windows - check it against `SHA256SUMS`, and put the `kubemg` binary on your `PATH`:
 
 ```bash
-tar -xzf kubemg_0.17.3_darwin_arm64.tar.gz
-sudo install kubemg_0.17.3_darwin_arm64/kubemg /usr/local/bin/
+tar -xzf kubemg_0.17.4_darwin_arm64.tar.gz
+sudo install kubemg_0.17.4_darwin_arm64/kubemg /usr/local/bin/
 kubemg version
 ```
 
@@ -159,7 +159,7 @@ With `KUBEMG_TOKEN` set, `kubemg credential` hands kubectl that token as it is a
 
 ## How long it lasts
 
-A sign-in lasts **12 hours** by default - a working day, so one second factor a day. Administrators change it under **Admin → Settings → General → The kubemg command line** (`cli_session_max_hours`, 1–720 hours). It is never longer than the kubeconfig window (`kubeconfig_max_ttl_hours`): a CLI session cannot outlive what a downloaded file could.
+A sign-in lasts **12 hours** by default - a working day, so one second factor a day. Administrators change it under **Admin → Settings → General → CLI sign-in** (`cli_session_max_hours`, 1–720 hours). It is never longer than the kubeconfig window (`kubeconfig_max_ttl_hours`): a CLI session cannot outlive what a downloaded file could.
 
 Within a session, each credential kubectl receives lives **15 minutes** and is renewed by the CLI as needed. When the session ends, kubectl stops with a message telling you to run `kubemg login` again.
 
@@ -185,11 +185,11 @@ Ending your own session never needs an administrator. Ending somebody else's alw
 
 ## Withholding kubeconfig files
 
-**Admin → Settings → General → Agent-mode kubeconfig files** (`kubeconfig_issuance`):
+**Admin → Settings → General → Kubeconfig files** (`kubeconfig_issuance`):
 
 | Value | Effect |
 |---|---|
-| Allowed (`allowed`, default) | The console hands out kubeconfig files as before, alongside the CLI. |
+| Console and CLI (`allowed`, default) | The console hands out kubeconfig files as before, alongside the CLI. |
 | CLI only (`cli_only`) | No agent-mode kubeconfig file is handed out - not from the console, not with `kubemg update-kubeconfig --static`. The kubeconfig sheet shows the two CLI commands instead. |
 
 `cli_only` does not touch direct-mode clusters: their credential is a token the cluster mints, which no CLI session governs, so the console download stays available for them. The browser shell and machine accounts are unaffected.

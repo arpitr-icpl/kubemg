@@ -27,7 +27,7 @@ export const SEVERITY_STYLE: Record<
  * 36 findings at identical visual weight is a list that can be read and not
  * worked through — the first question a security team asks is "how bad, and how
  * much", and it had to be answered by counting rows. Each tile carries both the
- * total and how many are still open, because they answer different questions:
+ * total and, once some are acknowledged, how many are still open:
  * the total is the shape of the cluster, the open count is the work. A fully
  * triaged cluster showing only totals would look permanently alarming, which is
  * how a page like this stops being read.
@@ -79,7 +79,7 @@ export function SeverityStrip({
               label={style.label}
               value={band.total}
               tone={band.total === 0 ? 'neutral' : style.tone}
-              sub={band.total > 0 ? (band.open === 0 ? 'all acknowledged' : `${band.open} open`) : undefined}
+              sub={band.open === band.total ? undefined : band.open === 0 ? 'all acknowledged' : `${band.open} open`}
               pressed={selected === band.severity}
               disabled={band.total === 0}
               onClick={() => onSelect(band.severity)}
@@ -97,7 +97,7 @@ export function SeverityTag({ severity }: { severity: PostureSeverity }) {
   return (
     <span className="flex items-center gap-2">
       <span aria-hidden="true" className={`h-3 w-1 shrink-0 rounded-full ${style.bar}`} />
-      <span className={`text-[12.5px] font-medium ${style.text}`}>{style.label}</span>
+      <span className={`text-body font-medium ${style.text}`}>{style.label}</span>
     </span>
   )
 }

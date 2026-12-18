@@ -32,6 +32,9 @@ type tunnelStore struct {
 	clusters map[uint]*db.Cluster
 	access   map[uint]map[uint]db.UserClusterAccess
 	states   []db.AgentState
+	// forgetErr makes ForgetAgentTeamGroup fail, for the path where a stale
+	// team group cannot be withdrawn.
+	forgetErr error
 }
 
 func newTunnelStore() *tunnelStore {
@@ -60,6 +63,22 @@ func (s *tunnelStore) ClusterByID(_ context.Context, id uint) (*db.Cluster, erro
 		return cluster, nil
 	}
 	return nil, db.ErrNotFound
+}
+
+func (s *tunnelStore) ForgetAgentTeamGroup(_ context.Context, clusterID uint, name string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.forgetErr != nil {
+		return false, s.forgetErr
+	}
+	cluster, ok := s.clusters[clusterID]
+	if !ok {
+		return false, nil
+	}
+	kept := db.WithoutTeamGroup(cluster.AgentTeamGroups, name)
+	changed := kept != cluster.AgentTeamGroups
+	cluster.AgentTeamGroups = kept
+	return changed, nil
 }
 
 func (s *tunnelStore) UserByID(_ context.Context, id uint) (*db.User, error) {
@@ -225,6 +244,8 @@ func (h *harness) token(user *db.User) string {
 type fakeAgent struct {
 	conn    *websocket.Conn
 	writeMu sync.Mutex
+	// welcome is what the bastion answered the handshake with.
+	welcome Welcome
 
 	// seen captures the requests the bastion pushed down the tunnel, so a test
 	// can assert on the impersonation headers the agent would have replayed.
@@ -285,6 +306,9 @@ func (h *harness) dialStreamingAgent(
 	if welcome.Type != MessageWelcome {
 		h.t.Fatalf("expected a welcome frame, got %q", welcome.Type)
 	}
+	if welcome.Welcome != nil {
+		agent.welcome = *welcome.Welcome
+	}
 
 	go agent.serve(respond)
 	h.t.Cleanup(agent.close)
@@ -309,7 +333,7 @@ func (a *fakeAgent) serve(respond func(Request) Response) {
 			a.mu.Unlock()
 
 			resp := respond(*msg.Request)
-			if err := writeJSON(a.conn, Message{
+			if err := a.send(Message{
 				Type: MessageResponse, ID: msg.ID, Response: &resp,
 			}); err != nil {
 				return
@@ -325,7 +349,7 @@ func (a *fakeAgent) serve(respond func(Request) Response) {
 			a.mu.Unlock()
 
 			if handler == nil {
-				writeJSON(a.conn, Message{Type: MessageStreamStart, ID: msg.ID,
+				_ = a.send(Message{Type: MessageStreamStart, ID: msg.ID,
 					StreamStart: &StreamStart{Error: "this agent serves no streams"}})
 				continue
 			}

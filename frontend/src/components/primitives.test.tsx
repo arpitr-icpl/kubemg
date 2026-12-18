@@ -8,7 +8,7 @@ import { useState } from 'react'
 
 import { Server } from 'lucide-react'
 
-import { ArcGauge, Disclosure, Meter, OBJECT_NAME, Pill, Row, StatTile, StatTiles, Switch, Tabs, TickMeter } from './primitives'
+import { ArcGauge, Disclosure, Meter, OBJECT_NAME, Pill, Row, Select, Sheet, StatTile, StatTiles, Switch, Tabs, TickMeter } from './primitives'
 
 /*
  * The DOM half of the suite, kept deliberately small. What is worth rendering a
@@ -53,7 +53,7 @@ describe('Meter', () => {
 describe('ArcGauge', () => {
   it('lights its share of the dial and says the reading in words', () => {
     const { container } = render(
-      <ArcGauge label="CPU" value="2.00 cores" percent={50} capacity="4.00 cores" free="2.00 cores" />,
+      <ArcGauge label="CPU" value="2.00 cores" percent={50} capacity="4.00 cores" />,
     )
     const gauge = screen.getByRole('meter', { name: 'CPU' })
     expect(gauge.getAttribute('aria-valuenow')).toBe('50')
@@ -62,7 +62,6 @@ describe('ArcGauge', () => {
     expect(ticks.filter((tick) => tick.getAttribute('class')?.includes('stroke-ok'))).toHaveLength(
       ticks.length / 2,
     )
-    expect(screen.getByText('free')).toBeTruthy()
   })
 
   it('lights a tick for a reading above zero however small', () => {
@@ -348,5 +347,83 @@ describe('StatTiles', () => {
   it('draws the whole row once any figure is not', () => {
     tiles([0, 3, 0])
     expect(screen.getAllByText(/^Tile /)).toHaveLength(3)
+  })
+
+  it('lets a caller that knows there is something to count keep a row of zeros', () => {
+    render(
+      <StatTiles counts={[0, 0]} empty={false} className="grid">
+        <StatTile icon={Server} label="Calls" value={0} />
+        <StatTile icon={Server} label="Failed" value={0} />
+      </StatTiles>,
+    )
+    expect(screen.getByText('Calls')).toBeTruthy()
+  })
+
+  it('lets a caller that knows there is nothing hide the row', () => {
+    const { container } = render(
+      <StatTiles counts={[2]} empty className="grid">
+        <StatTile icon={Server} label="Calls" value={2} />
+      </StatTiles>,
+    )
+    expect(container.innerHTML).toBe('')
+  })
+})
+
+describe('Select', () => {
+  it('sizes the box its chevron is placed in, not the control alone', () => {
+    const { container } = render(
+      <Select className="w-24" aria-label="Size">
+        <option>a</option>
+      </Select>,
+    )
+    expect((container.firstElementChild as HTMLElement).className).toMatch(/\bw-24\b/)
+    expect(screen.getByLabelText('Size').className).not.toMatch(/\bw-24\b/)
+  })
+})
+
+describe('Sheet', () => {
+  it('stands in the middle, and at the edge only for what is read beside the page', () => {
+    render(<Sheet title="Scale" onClose={() => {}}>3</Sheet>)
+    expect(screen.getByRole('dialog').parentElement?.className).toContain('place-items-center')
+    cleanup()
+
+    render(<Sheet title="Pod" beside width="wide" onClose={() => {}}>3</Sheet>)
+    expect(screen.getByRole('dialog').parentElement?.className).toContain('justify-end')
+  })
+
+  it('opens on the control that asks for it rather than on Close', () => {
+    render(
+      <Sheet title="Delete" onClose={() => {}} footer={<button data-autofocus>Cancel</button>}>
+        x
+      </Sheet>,
+    )
+    expect(document.activeElement?.textContent).toBe('Cancel')
+  })
+
+  it('opens a form on its first field', () => {
+    render(
+      <Sheet title="Change password" onClose={() => {}} onSubmit={() => {}}>
+        <input aria-label="Current password" />
+      </Sheet>,
+    )
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Current password')
+  })
+
+  it('stands on the page itself, and keeps its submit from the form that opened it', () => {
+    const outer = vi.fn()
+    const inner = vi.fn((event: { preventDefault: () => void }) => event.preventDefault())
+    render(
+      <Sheet title="Outer" width="wide" onClose={() => {}} onSubmit={outer}>
+        <Sheet title="Inner" onClose={() => {}} onSubmit={inner}>
+          <button type="submit">Go</button>
+        </Sheet>
+      </Sheet>,
+    )
+    const [first, second] = screen.getAllByRole('dialog')
+    expect(first.contains(second)).toBe(false)
+    expect(second.contains(first)).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Go' }))
+    expect(inner).toHaveBeenCalledTimes(1)
+    expect(outer).not.toHaveBeenCalled()
   })
 })

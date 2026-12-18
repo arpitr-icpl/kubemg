@@ -139,7 +139,7 @@ export function ShellDock() {
        * It sits over the *work surface*, not over the whole window: the rail and
        * the tree stay reachable, which is what makes "open a shell, go look at
        * something, come back" work at all. `--deck-main-inset` is where that
-       * surface starts, published by AppShell — the dock cannot read the tree's
+       * surface starts, published by Deck — the dock cannot read the tree's
        * collapsed state directly, because it is deliberately mounted outside it.
        *
        * z-30 puts it over the header and the tree and under a Sheet and the
@@ -152,7 +152,7 @@ export function ShellDock() {
       }`}
     >
       <header className="flex h-11 shrink-0 items-center gap-2 border-b border-line-soft px-3">
-        <span className="min-w-0 truncate text-[13px] font-medium text-fg">
+        <span className="min-w-0 truncate text-body font-medium text-fg">
           {dock.clusterName || 'Shell'}
         </span>
 
@@ -165,13 +165,13 @@ export function ShellDock() {
         {/* The disclosure, on the line above the prompt rather than in a card in
             front of it. */}
         {state && view && (view.kind === 'ready' || view.kind === 'starting') ? (
-          <span className="hidden min-w-0 truncate text-[12px] text-muted md:inline">
+          <span className="hidden min-w-0 truncate text-meta text-muted md:inline">
             {shellReach(state)} · {shellLifetime(state)}
           </span>
         ) : null}
 
         {secondsLeft !== null && view?.kind === 'ready' ? (
-          <span className="hidden shrink-0 text-[12px] text-faint lg:inline">
+          <span className="hidden shrink-0 text-meta text-faint lg:inline">
             ends in {formatDuration(secondsLeft)}
           </span>
         ) : null}
@@ -211,9 +211,7 @@ export function ShellDock() {
             whose every kubectl hangs, and nothing says why. */}
         {state?.kubectl_url && view && (view.kind === 'ready' || view.kind === 'starting') ? (
           <DockMessage>
-            kubectl here connects back to <span className="font-data text-fg">{state.kubectl_url}</span>,
-            not to the agent address. If this cluster cannot reach it, kubectl waits until it times
-            out.
+            kubectl here connects to <span className="font-data text-fg">{state.kubectl_url}</span>. If the cluster cannot reach it, kubectl hangs.
           </DockMessage>
         ) : null}
 
@@ -225,21 +223,19 @@ export function ShellDock() {
 
         {view?.kind === 'starting' ? (
           <DockMessage>
-            The shell is starting{view.message ? ` - the cluster reports ${view.message}` : ''}. A node
-            that has never pulled this image takes a moment.
+            The shell is starting{view.message ? `: ${view.message}` : ''}.
           </DockMessage>
         ) : null}
 
         {view?.kind === 'absent' && !busy ? (
           <DockMessage>
-            There is no shell running on this cluster now. Close and open the dock to start one.
+            No shell running. Close and reopen the dock to start one.
           </DockMessage>
         ) : null}
 
         {view?.kind === 'ended' ? (
           <DockMessage>
-            The shell ended{view.message ? `: ${view.message}` : ''}. Close and open the dock to start
-            a new one.
+            The shell ended{view.message ? `: ${view.message}` : ''}. Close and reopen the dock to start another.
           </DockMessage>
         ) : null}
 
@@ -257,6 +253,6 @@ export function ShellDock() {
     is a strip over somebody's work, and it has room for a sentence. */
 function DockMessage({ children, tone = 'muted' }: { children: React.ReactNode; tone?: 'muted' | 'danger' }) {
   return (
-    <p className={`text-[13px] ${tone === 'danger' ? 'text-danger' : 'text-muted'}`}>{children}</p>
+    <p className={`text-body ${tone === 'danger' ? 'text-danger' : 'text-muted'}`}>{children}</p>
   )
 }

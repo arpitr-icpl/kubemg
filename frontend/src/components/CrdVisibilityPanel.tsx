@@ -4,7 +4,7 @@ import { errorMessage, fetchCRDVisibility, fetchCRDs, saveCRDVisibility } from '
 import type { Cluster, CustomResourceDefinition } from '../api/types'
 import { useInventory } from '../state/inventory-context'
 import { IntegrationGroup, IntegrationTile } from './IntegrationTile'
-import { Button, Notice, Panel, Pill, SearchInput, Segmented, Sheet, Switch } from './primitives'
+import { Button, Notice, Pill, SearchInput, Segmented, Sheet, Switch } from './primitives'
 
 /**
  * Which of this cluster's custom resources the Explore sidebar offers.
@@ -32,13 +32,8 @@ import { Button, Notice, Panel, Pill, SearchInput, Segmented, Sheet, Switch } fr
  */
 export function CrdVisibilityPanel({
   cluster,
-  className,
-  bare = false,
 }: {
   cluster: Cluster
-  className?: string
-  /** Drawn as a group inside somebody else's panel rather than as its own. */
-  bare?: boolean
 }) {
   const inventory = useInventory()
   const [crds, setCrds] = useState<CustomResourceDefinition[] | null>(null)
@@ -127,11 +122,6 @@ export function CrdVisibilityPanel({
           <Pill tone="idle">{hiddenHere} hidden</Pill>
         )
       }
-      link={
-        <span className="text-[12px] text-faint">
-          Navigation only - the cluster’s RBAC still decides what can be read.
-        </span>
-      }
       actions={chooseButton}
     >
       {error ? (
@@ -148,14 +138,14 @@ export function CrdVisibilityPanel({
                 shown === 0 ? 'border-dashed border-line text-faint' : 'border-line-soft bg-surface text-fg'
               }`}
             >
-              <span className="truncate font-data text-[12px]">{group}</span>
-              <span className="shrink-0 font-data text-[11.5px] text-faint tabular-nums">
+              <span className="truncate font-data text-meta">{group}</span>
+              <span className="shrink-0 font-data text-meta text-faint tabular-nums">
                 {shown === count ? count : `${shown}/${count}`}
               </span>
             </li>
           ))}
           {groups.length > visibleGroups.length ? (
-            <li className="inline-flex items-center px-1 text-[12px] text-faint">
+            <li className="inline-flex items-center px-1 text-meta text-faint">
               +{groups.length - visibleGroups.length} more
             </li>
           ) : null}
@@ -181,36 +171,13 @@ export function CrdVisibilityPanel({
     />
   ) : null
 
-  if (bare) {
-    return (
-      <IntegrationGroup
-        title="Explore sidebar"
-        description="Which of this cluster’s CRDs everybody browsing it is offered."
-      >
-        {tile}
-        {sheet}
-      </IntegrationGroup>
-    )
-  }
-
   return (
-    <>
-      <Panel
-        eyebrow="Explore"
-        title="Custom resources in the sidebar"
-        description={DESCRIPTION}
-        className={className}
-        bodyClassName="p-4"
-      >
-        {tile}
-      </Panel>
+    <IntegrationGroup title="Sidebar">
+      {tile}
       {sheet}
-    </>
+    </IntegrationGroup>
   )
 }
-
-const DESCRIPTION =
-  'Which of this cluster’s CRDs everybody browsing it is offered. This is what the navigation shows - it is not a permission.'
 
 /** How many API groups the summary names before it says how many more. */
 const GROUP_PREVIEW = 8
@@ -323,7 +290,7 @@ function CrdVisibilitySheet({
       width="lg"
       footer={
         <>
-          <span className="mr-auto text-[12.5px] text-muted">
+          <span className="mr-auto text-meta text-muted">
             <span className="font-data text-fg tabular-nums">{shownCount}</span> of{' '}
             <span className="font-data text-fg tabular-nums">{crds.length}</span> shown
           </span>
@@ -338,11 +305,8 @@ function CrdVisibilitySheet({
     >
       {error ? <Notice tone="error">{error}</Notice> : null}
 
-      <p className="text-[12.5px] leading-relaxed text-muted">
-        A resource you turn off leaves the Explore sidebar for everybody on this cluster, including
-        you. It is still there - the manifest editor, a link somebody saved and{' '}
-        <span className="font-mono">kubectl</span> all reach it exactly as before, and what may be read
-        stays the cluster’s own RBAC to decide.
+      <p className="text-meta text-muted">
+        Hides a resource from everybody&rsquo;s sidebar. Access does not change.
       </p>
 
       <div className="flex flex-wrap items-center gap-2">
@@ -369,7 +333,7 @@ function CrdVisibilitySheet({
       </div>
 
       {groups.length > 0 ? (
-        <div className="flex items-center gap-1 text-[12.5px]">
+        <div className="flex items-center gap-1 text-body">
           <Button variant="ghost" size="sm" onClick={() => setKeys(allKeys, true)}>
             <Eye className="size-3.5" />
             Show {searching ? 'these' : 'all'}
@@ -394,7 +358,7 @@ function CrdVisibilitySheet({
       ) : null}
 
       {groups.length === 0 ? (
-        <p className="text-[13px] text-muted">Nothing matches that filter.</p>
+        <p className="text-body text-muted">Nothing matches that filter.</p>
       ) : (
         <div className="flex flex-col gap-2">
           {groups.map(({ group, items }) => {
@@ -417,8 +381,8 @@ function CrdVisibilitySheet({
                       aria-hidden="true"
                       className={`size-4 shrink-0 text-faint ${expanded ? 'rotate-90' : ''}`}
                     />
-                    <span className="truncate font-data text-[13px] font-medium text-fg">{group}</span>
-                    <span className="shrink-0 font-data text-[12px] text-faint tabular-nums">
+                    <span className="truncate font-data text-body font-medium text-fg">{group}</span>
+                    <span className="shrink-0 font-data text-meta text-faint tabular-nums">
                       {shownHere}/{items.length}
                     </span>
                   </button>
@@ -439,10 +403,10 @@ function CrdVisibilitySheet({
                           className="flex items-center justify-between gap-3 border-b border-line-soft px-3 py-2 sm:odd:border-r"
                         >
                           <div className="min-w-0">
-                            <p className={`truncate text-[13px] ${shown ? 'text-fg' : 'text-faint'}`}>
+                            <p className={`truncate text-body ${shown ? 'text-fg' : 'text-faint'}`}>
                               {crd.kind}
                             </p>
-                            <p className="truncate font-data text-[11.5px] text-faint">{crd.plural}</p>
+                            <p className="truncate font-data text-meta text-faint">{crd.plural}</p>
                           </div>
                           <Switch
                             checked={shown}
@@ -462,9 +426,8 @@ function CrdVisibilitySheet({
 
       {absent.length > 0 ? (
         <Notice tone="info">
-          {absent.length === 1 ? 'One resource' : `${absent.length} resources`} this cluster no
-          longer serves are still on the hidden list, and are kept there in case the operator comes
-          back.
+          {absent.length} hidden {absent.length === 1 ? 'resource is' : 'resources are'} no longer served by this
+          cluster.
         </Notice>
       ) : null}
     </Sheet>

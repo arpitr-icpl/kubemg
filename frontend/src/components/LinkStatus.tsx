@@ -114,7 +114,7 @@ export function LinkStatus({
   return (
     <span
       title={reading}
-      className={`inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2 py-px text-[12px] font-medium whitespace-nowrap ${TONE[state]} ${className ?? ''}`}
+      className={`inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-full border px-2 py-px text-meta font-medium whitespace-nowrap ${TONE[state]} ${className ?? ''}`}
     >
       <Icon
         aria-hidden="true"
@@ -147,7 +147,7 @@ export function PathNode({
         <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${dot}`} />
         <span className="label">{label}</span>
       </span>
-      <span className="truncate font-data text-[13px] text-fg" title={value}>
+      <span className="truncate font-data text-body text-fg" title={value}>
         {value}
       </span>
     </span>
@@ -176,7 +176,7 @@ export function PathHop({
       </span>
       <span className="min-w-0 flex-1">
         <LinkStatus state={state} label={label} />
-        <span className="mt-1 block truncate font-data text-[11px] text-faint" title={caption}>
+        <span className="mt-1 block truncate font-data text-meta text-faint" title={caption}>
           {caption}
         </span>
       </span>

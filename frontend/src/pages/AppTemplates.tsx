@@ -94,7 +94,6 @@ export function AppTemplates() {
   return (
     <AppShell
       title="App templates"
-      description="Reusable manifests with parameters."
       actions={
         <Button variant="primary" onClick={() => setEditing('new')}>
           <Plus aria-hidden="true" className="size-4" />
@@ -137,21 +136,21 @@ export function AppTemplates() {
                           <LayoutTemplate className="size-4" />
                         </span>
                         <span className="flex min-w-0 flex-col items-start gap-0.5">
-                        <span className="truncate text-[13.5px] font-semibold text-fg transition-colors group-hover/row:text-accent">
+                        <span className="truncate text-body font-semibold text-fg transition-colors group-hover/row:text-accent">
                           {templateDisplayName(template)}
                         </span>
                         <span className="flex items-center gap-1.5">
-                          <span className="font-data text-[11.5px] text-faint">{template.name}</span>
+                          <span className="font-data text-meta text-faint">{template.name}</span>
                           {template.seeded ? <Pill tone="idle">seeded</Pill> : null}
                         </span>
                         </span>
                       </button>
                     </Td>
-                    <Td className="hidden truncate text-[12.5px] text-muted md:table-cell">
+                    <Td className="hidden truncate text-meta text-muted md:table-cell">
                       {template.description ?? '-'}
                     </Td>
-                    <Td className="font-data text-[12.5px] text-muted">{template.parameters.length}</Td>
-                    <Td className="text-[12.5px] text-muted"><Age iso={template.updated_at} /></Td>
+                    <Td className="font-data text-meta text-muted">{template.parameters.length}</Td>
+                    <Td className="text-meta text-muted"><Age iso={template.updated_at} /></Td>
                     <Td className="text-right">
                       <span className="flex justify-end gap-1">
                         <IconButton
@@ -178,10 +177,7 @@ export function AppTemplates() {
           </Table>
 
           {!loading && templates.length === 0 ? (
-            <EmptyState icon={<LayoutTemplate aria-hidden="true" className="size-5" />} title="No templates yet">
-              Add one from scratch, or open an object already in a cluster and save its manifest as a
-              template - that is the path most templates here come from.
-            </EmptyState>
+            <EmptyState title="No templates yet" />
           ) : null}
         </div>
       </div>
@@ -243,7 +239,6 @@ function TemplateEditorSheet({
   return (
     <Sheet
       width="xl"
-      eyebrow="App templates"
       title={template ? templateDisplayName(template) : 'New template'}
       onClose={onClose}
       footer={
@@ -272,13 +267,13 @@ function TemplateEditorSheet({
           error={name && !nameValid ? 'Lowercase letters, digits, dashes and dots.' : undefined}
           hint={
             template
-              ? 'The address this template is stored and rendered from - renaming means writing a new one.'
-              : 'What this template is addressed by when it is rendered.'
+              ? 'Renaming writes a new template.'
+              : undefined
           }
         >
           <TextInput
             id="tpl_admin_name"
-            className="font-data text-[12.5px]"
+            className="font-data text-body"
             value={name}
             disabled={template !== null}
             onChange={(event) => setName(event.target.value)}
@@ -304,10 +299,8 @@ function TemplateEditorSheet({
       <div className="flex flex-col gap-1.5">
         <span className="label">Manifests</span>
         <YamlView value={manifests} onChange={setManifests} className="min-h-[320px] flex-1" />
-        <p className="text-[12px] text-muted">
-          One or more documents, separated by <span className="font-mono">---</span>. A placeholder
-          matches a declared parameter's name; the render call refuses one that is undeclared or, if
-          required, left unfilled.
+        <p className="text-meta text-muted">
+          Separate documents with <span className="font-mono">---</span>.
         </p>
       </div>
     </Sheet>

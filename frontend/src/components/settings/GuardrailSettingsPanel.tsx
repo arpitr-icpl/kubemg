@@ -20,6 +20,7 @@ import {
   Button,
   Field,
   IconButton,
+  InfoTip,
   Notice,
   Panel,
   Pill,
@@ -181,7 +182,6 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
     <>
       <Panel
         title="Command guardrails"
-        description="Rules that refuse a call whatever the cluster’s RBAC allows - because the person who deletes the wrong namespace is usually the person entitled to delete it. They cover proxied API calls and what is typed into a container."
         bodyClassName="flex flex-col"
         actions={
           <>
@@ -205,19 +205,17 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
         {silent > 0 ? (
           <div className="px-4 pt-4">
             <Notice tone="warn">
-              {silent} enabled {silent === 1 ? 'rule is' : 'rules are'} not being enforced, because
-              the pattern no longer compiles. Check the server log and re-save the rule - until then
-              it reads as armed and stops nothing.
+              {silent} enabled {silent === 1 ? 'rule is' : 'rules are'} not enforced: the pattern no
+              longer compiles. Re-save the rule.
             </Notice>
           </div>
         ) : null}
 
-        {loading ? <p className="px-4 py-6 text-[13px] text-muted">Loading…</p> : null}
+        {loading ? <p className="px-4 py-6 text-body text-muted">Loading…</p> : null}
 
         {!loading && policies.length === 0 ? (
-          <p className="px-4 py-6 text-[13px] text-muted">
-            No guardrails yet. Start from a preset - the rules worth having on day one are written
-            there already.
+          <p className="px-4 py-6 text-body text-muted">
+            No guardrails yet.
           </p>
         ) : null}
 
@@ -226,7 +224,11 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
             <li key={policy.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="truncate text-[13.5px] font-medium text-fg">{policy.name}</span>
+                  <span className="truncate text-body font-medium text-fg">{policy.name}</span>
+                  {/* Why the rule exists is worth reading once, not on every row. */}
+                  {policy.description ? (
+                    <InfoTip label={`About ${policy.name}`} tip={policy.description} />
+                  ) : null}
 
                   {/* Scope first: it is what decides the blast radius. */}
                   {policy.cluster_id === 0 ? (
@@ -241,11 +243,8 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
                   {policy.enabled ? null : <Pill tone="idle">disabled</Pill>}
                 </div>
 
-                <p className="mt-1 truncate font-mono text-[12px] text-muted">{policy.pattern}</p>
-                <p className="mt-1 text-[12px] text-faint">
-                  {TARGET_LABEL[policy.target]}
-                  {policy.description ? ` · ${policy.description}` : ''}
-                </p>
+                <p className="mt-1 truncate font-mono text-code text-muted">{policy.pattern}</p>
+                <p className="mt-1 text-meta text-faint">{TARGET_LABEL[policy.target]}</p>
               </div>
 
               <div className="flex shrink-0 items-center gap-1.5">
@@ -282,9 +281,9 @@ export function GuardrailSettingsPanel({ clusters }: { clusters: Cluster[] }) {
             control oversold as a sandbox is one somebody relies on wrongly. */}
         <div className="px-4 py-3">
           <Notice tone="info">
-            Guardrails stop the right command typed against the wrong cluster. They are not a
-            sandbox: anyone who can open a shell can work around a pattern, and the controls for
-            that are the grant that let them in and the recording of what they did.
+            <span className="inline-flex items-center gap-1">
+              Guardrails catch mistakes; they are not a sandbox.
+            </span>
           </Notice>
         </div>
       </Panel>
@@ -415,7 +414,6 @@ function GuardrailSheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Safety"
       title={stored ? `Edit ${stored.name}` : 'New guardrail'}
       onClose={onClose}
       footer={
@@ -449,7 +447,6 @@ function GuardrailSheet({
         <Field
           label="Scope"
           htmlFor="guardrail-scope"
-          hint="A fleet-wide rule also covers clusters registered later, which is what no per-cluster rule can keep up with."
         >
           <Select
             id="guardrail-scope"
@@ -495,11 +492,11 @@ function GuardrailSheet({
         <Field
           label="Pattern"
           htmlFor="guardrail-pattern"
-          hint="A regular expression, matched anywhere in the subject unless anchored with ^ and $."
+          hint="Regular expression. Anchor with ^ and $."
         >
           <TextInput
             id="guardrail-pattern"
-            className="font-mono text-[12.5px]"
+            className="font-mono text-code"
             value={draft.pattern}
             placeholder="^DELETE /api/v1/namespaces/[^/?]+$"
             onChange={(event) => set('pattern', event.target.value)}
@@ -510,11 +507,11 @@ function GuardrailSheet({
         <Field
           label="Try it"
           htmlFor="guardrail-sample"
-          hint="A preview in your browser. The server compiles the pattern itself and is the authority."
+          hint="Browser preview only."
         >
           <TextInput
             id="guardrail-sample"
-            className="font-mono text-[12.5px]"
+            className="font-mono text-code"
             value={sample}
             onChange={(event) => setSample(event.target.value)}
           />
@@ -524,7 +521,7 @@ function GuardrailSheet({
           <Notice tone="error">{preview.problem}</Notice>
         ) : (
           <p
-            className={`flex items-baseline gap-1.5 rounded-control bg-raised px-3 py-2 text-[12.5px] ${
+            className={`flex items-baseline gap-1.5 rounded-control bg-raised px-3 py-2 text-body ${
               preview.matches ? 'text-danger' : 'text-muted'
             }`}
           >
@@ -542,7 +539,6 @@ function GuardrailSheet({
         <Field
           label="Why this rule exists"
           htmlFor="guardrail-description"
-          hint="Shown to whoever meets the rule. They are being told “no” by a colleague who is not in the room."
         >
           <TextArea
             id="guardrail-description"
@@ -552,7 +548,7 @@ function GuardrailSheet({
           />
         </Field>
 
-        <label className="flex items-baseline gap-2 text-[13px] text-fg">
+        <label className="flex items-baseline gap-2 text-body text-fg">
           <input
             type="checkbox"
             className="translate-y-0.5"
@@ -580,7 +576,6 @@ function PresetSheet({
   return (
     <Sheet
       width="lg"
-      eyebrow="Safety"
       title="Preset guardrails"
       onClose={onClose}
       footer={
@@ -590,20 +585,15 @@ function PresetSheet({
       }
     >
       <div className="flex flex-col gap-3">
-        <Notice tone="info">
-          Each preset opens the editor rather than saving straight away - the scope is the one thing
-          a catalogue cannot decide for you.
-        </Notice>
-
         {templates.map((template) => (
           <div key={template.key} className="rounded-card border border-line-soft p-3">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[13.5px] font-medium text-fg">{template.name}</span>
+              <span className="text-body font-medium text-fg">{template.name}</span>
               <Pill tone={template.action === 'block' ? 'bad' : 'warn'}>{template.action}</Pill>
               <Pill tone="idle">{TARGET_LABEL[template.target]}</Pill>
             </div>
-            <p className="mt-1 text-[12.5px] leading-relaxed text-muted">{template.description}</p>
-            <p className="mt-2 break-all font-mono text-[12px] text-faint">{template.pattern}</p>
+            <p className="mt-1 text-meta text-muted">{template.description}</p>
+            <p className="mt-2 break-all font-mono text-code text-faint">{template.pattern}</p>
             <div className="mt-2">
               <Button size="sm" onClick={() => onPick(template)}>
                 Use this

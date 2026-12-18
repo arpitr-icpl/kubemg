@@ -120,7 +120,7 @@ export function ClusterMenu({
           name="cluster-filter"
           autoComplete="off"
           spellCheck={false}
-          className="h-12 min-w-0 flex-1 bg-transparent text-[14px] text-fg placeholder:text-faint focus:outline-none"
+          className="h-12 min-w-0 flex-1 bg-transparent text-body text-fg placeholder:text-faint focus:outline-none"
         />
       </div>
 
@@ -133,7 +133,7 @@ export function ClusterMenu({
               <p className="flex items-center gap-2 px-2.5 pt-2 pb-1.5">
                 <EnvironmentDot environment={id} />
                 <span className="label">{label}</span>
-                <span className="ml-auto font-data text-[11.5px] text-faint">{rows.length}</span>
+                <span className="ml-auto font-data text-meta text-faint">{rows.length}</span>
               </p>
               <ul className="flex flex-col gap-0.5">
                 {rows.map((entry) => {
@@ -153,14 +153,14 @@ export function ClusterMenu({
                         }`}
                       >
                         <span
-                          className={`min-w-0 flex-1 truncate font-data text-[13px] ${
+                          className={`min-w-0 flex-1 truncate font-data text-body ${
                             active ? 'text-accent' : 'text-fg'
                           }`}
                         >
                           {entry.name}
                         </span>
                         {entry.kubernetes_version ? (
-                          <span className="shrink-0 font-data text-[11px] text-faint">
+                          <span className="shrink-0 font-data text-meta text-faint">
                             {entry.kubernetes_version}
                           </span>
                         ) : null}
@@ -180,7 +180,7 @@ export function ClusterMenu({
         })}
 
         {ordered.length === 0 ? (
-          <p className="px-3 py-6 text-center text-[12.5px] text-muted">
+          <p className="px-3 py-6 text-center text-meta text-muted">
             No cluster matches “{query}”.
           </p>
         ) : null}
@@ -195,7 +195,7 @@ export function ClusterMenu({
           data-active={cursor === ordered.length}
           onMouseEnter={() => setCursor(ordered.length)}
           onClick={onFleet}
-          className={`flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left text-[13px] transition-colors ${
+          className={`flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left text-body transition-colors ${
             cursor === ordered.length
               ? 'bg-raised text-fg'
               : 'text-muted hover:bg-raised hover:text-fg'

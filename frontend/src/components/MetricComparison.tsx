@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { ArrowDown, ArrowUp, Minus, RefreshCw, TrendingUp } from 'lucide-react'
+import { ArrowDown, ArrowUp, Minus, RefreshCw } from 'lucide-react'
 import { compareMetrics, queryError, unconfigured } from '../api/client'
 import type { Cluster, CompareResult, CompareRow, MetricKind, MetricUnit } from '../api/types'
-import { queryRangeLabel } from '../lib/timerange'
+import { useSource } from '../lib/useSource'
 import { formatMetric } from '../lib/units'
 import { useTimeRange } from '../state/timerange-context'
-import { Button, EmptyState, Notice, Row, Segmented, Table, Td, Th } from './primitives'
+import { MetricsMissing } from './MetricsMissing'
+import { Button, Notice, Row, Segmented, Table, Td, Th } from './primitives'
 
 /*
  * What is worst right now, and is it worse than it was.
@@ -29,6 +30,11 @@ export interface ComparisonKind {
   label: string
 }
 
+/** A reading's name mid-sentence: `restarts`, but `CPU`. */
+function readingName(label: string): string {
+  return label === label.toUpperCase() ? label : label.toLowerCase()
+}
+
 export function MetricComparison({
   cluster,
   kinds,
@@ -42,6 +48,7 @@ export function MetricComparison({
   onConfigure?: () => void
 }) {
   const { range } = useTimeRange()
+  const source = useSource(cluster.id, 'metrics')
   const [kind, setKind] = useState<MetricKind>(kinds[0]?.kind ?? 'cluster_cpu_by_namespace')
   const [result, setResult] = useState<CompareResult | null>(null)
   const [loading, setLoading] = useState(true)
@@ -65,29 +72,17 @@ export function MetricComparison({
   }, [cluster.id, kind, namespace, range])
 
   useEffect(() => {
-    void load()
-  }, [load])
+    if (source === 'on') void load()
+  }, [load, source])
 
-  if (missing) {
+  if (source === 'off' || missing)
     return (
-      <div className="card p-4">
-        <EmptyState
-          icon={<TrendingUp aria-hidden="true" className="size-5" />}
-          title="No metrics datasource"
-        >
-          Ranking a window against the one before it needs a metrics backend to read
-          history from. The live meters are all kubemg can show without one.
-          {onConfigure ? (
-            <span className="mt-3 block">
-              <Button type="button" onClick={onConfigure}>
-                Configure a datasource
-              </Button>
-            </span>
-          ) : null}
-        </EmptyState>
-      </div>
+      <MetricsMissing
+        title="Top namespaces"
+        note="CPU, memory and restarts per namespace are read from a metrics datasource."
+        onConfigure={onConfigure}
+      />
     )
-  }
 
   const rows = result?.rows ?? []
   const peak = rows.reduce((top, row) => Math.max(top, row.current, row.previous ?? 0), 0)
@@ -96,12 +91,9 @@ export function MetricComparison({
     <section className="card overflow-hidden">
       <header className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
         <div className="min-w-0">
-          <h3 className="text-[16px] font-bold text-fg">
-            Top {result?.topk ?? 5} by {kinds.find((entry) => entry.kind === kind)?.label.toLowerCase()}
+          <h3 className="text-heading text-fg">
+            Top {result?.topk ?? 5} by {readingName(kinds.find((entry) => entry.kind === kind)?.label ?? '')}
           </h3>
-          <p className="mt-0.5 text-[13px] text-muted">
-            {queryRangeLabel(range)}, against the window before it
-          </p>
         </div>
 
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -129,8 +121,7 @@ export function MetricComparison({
           {/* Without this the rows would all read as new, which looks like an
               incident rather than a missing second query. */}
           <Notice tone="warn">
-            This window is ranked, but the one before it could not be read, so there is
-            nothing to compare against: {result.compare_unavailable}
+            The window before could not be read: {result.compare_unavailable}
           </Notice>
         </div>
       ) : null}
@@ -155,7 +146,7 @@ export function MetricComparison({
             <tbody>
               {rows.map((row) => (
                 <Row key={row.name}>
-                  <Td className="font-data text-[13px] text-fg" title={row.name}>
+                  <Td className="font-data text-body text-fg" title={row.name}>
                     {/* The rank, drawn: each row's reading against the largest
                         in the list, with a tick where it stood before. */}
                     <span className="block max-w-[28rem] truncate" translate="no">
@@ -198,17 +189,17 @@ export function MetricComparison({
 
       {!loading && rows.length === 0 && !error ? (
         <div className="px-4 py-8">
-          <p className="text-center text-[13px] text-muted">
-            Nothing reported this reading in the window.
+          <p className="text-center text-body text-muted">
+            No data in this window
           </p>
           <details className="mt-3">
-            <summary className="cursor-pointer text-center text-[12px] text-faint">
-              What kubemg asked for
+            <summary className="cursor-pointer text-center text-meta text-faint">
+              Query
             </summary>
             {/* An empty table is nearly always a backend that labels its series
                 differently, or an exporter that is not installed — neither of
                 which is visible without the query. */}
-            <pre className="mt-2 overflow-x-auto rounded-control border border-line bg-sunken p-2.5 font-mono text-[11.5px] text-muted">
+            <pre className="mt-2 overflow-x-auto rounded-control border border-line bg-sunken p-2.5 font-mono text-code text-muted">
               {result?.query}
             </pre>
           </details>
@@ -238,7 +229,7 @@ function Delta({
   if (row.previous === undefined) {
     // New in this window. It is deliberately not an increase from zero: nothing
     // and "was quiet" are different things to be told.
-    return <span className="text-[12.5px] text-muted">new</span>
+    return <span className="text-meta text-muted">new</span>
   }
 
   const delta = row.delta ?? 0
@@ -248,7 +239,7 @@ function Delta({
 
   if (still) {
     return (
-      <span className="inline-flex items-center justify-end gap-1 text-[12.5px] text-faint">
+      <span className="inline-flex items-center justify-end gap-1 text-meta text-faint">
         <Minus aria-hidden="true" className="size-3.5" />
         no change
       </span>
@@ -269,7 +260,7 @@ function Delta({
 
   return (
     <span
-      className={`inline-flex items-center justify-end gap-1 rounded-chip px-1.5 py-0.5 font-data text-[12.5px] font-semibold tabular-nums ${tone}`}
+      className={`inline-flex items-center justify-end gap-1 rounded-chip px-1.5 py-0.5 font-data text-body font-semibold tabular-nums ${tone}`}
     >
       <Arrow aria-hidden="true" className="size-3.5 shrink-0" />
       <span className="sr-only">{rising ? 'up' : 'down'} </span>

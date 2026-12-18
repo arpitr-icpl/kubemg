@@ -183,21 +183,19 @@ describe('wasteCostSentence', () => {
     expect(wasteCostSentence(completeWaste({}))).toBeNull()
   })
 
-  it('breaks the total down and names what it leaves out', () => {
+  it('gives the total and names what it leaves out', () => {
     const sentence = wasteCostSentence(
       priced({ idle_load_balancers: 18.25, total: 58.25, unpriced: ['storage'] }),
       'en-US',
     )
     expect(sentence).toBe(
-      'At this cluster’s rates, what this page finds unused costs about $58.25 a month: ' +
-        '$40.00 in over-asked requests, $18.25 in load balancers. ' +
-        'Storage has no rate, so it is not counted.',
+      'Unused capacity costs about $58.25 a month. Storage has no rate.',
     )
   })
 
   it('says over-asked requests are missing without history', () => {
     const report = { ...priced({ reclaimable: 0, total: 0 }), workloads_available: false }
-    expect(wasteCostSentence(report, 'en-US')).toMatch(/need usage history, so they are not counted/)
+    expect(wasteCostSentence(report, 'en-US')).toMatch(/need usage history and are not counted/)
   })
 })
 

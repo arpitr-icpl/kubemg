@@ -48,73 +48,46 @@ function subject(managed: ManagedBy, label: string): string {
   switch (managed.manager) {
     case 'controller':
       return `${object} is controlled by ${managedByLabel(managed)}.`
-    case 'argocd':
-      return `${object} is deployed by the ${managedByLabel(managed)}.`
-    case 'flux':
-      return managed.kind === 'HelmRelease'
-        ? `${object} is installed by the ${managedByLabel(managed)}.`
-        : `${object} is applied by the ${managedByLabel(managed)}.`
     case 'helm':
-      return `${object} belongs to the ${managedByLabel(managed)}.`
+      return `${object} belongs to ${managedByLabel(managed)}.`
+    default:
+      return `${object} is managed by ${managedByLabel(managed)}.`
   }
 }
 
 function consequence(managed: ManagedBy, act: ManagedAct): string | null {
-  const owner = managed.kind ?? 'owner'
   const helmRelease = managed.manager === 'flux' && managed.kind === 'HelmRelease'
 
   if (act === 'restart') {
     // Only a controller that rewrites the object from its own spec takes the
     // restart's annotation back off; see the file comment.
-    return managed.manager === 'controller'
-      ? `The restart goes through, but the ${owner} may put back its own pod template, which ` +
-          'removes the restart’s annotation and rolls the pods a second time.'
-      : null
+    return managed.manager === 'controller' ? 'It may roll the pods again.' : null
   }
 
   if (act === 'delete') {
     switch (managed.manager) {
       case 'controller':
-        return `Deleting it is not final: the ${owner} recreates it. To remove it for good, change or delete the ${owner}.`
+        return 'It will recreate it.'
       case 'argocd':
-        return 'If the application self-heals, it is recreated on the next sync; if not, the ' +
-          'application reports it missing. To remove it for good, remove it from Git.'
+        return 'It may recreate it.'
       case 'flux':
-        if (helmRelease) {
-          return 'It comes back on the next reconcile if drift detection is on, and with the next ' +
-            'upgrade either way. To remove it for good, change the HelmRelease.'
-        }
-        return managed.reverts
-          ? 'Flux recreates it on the next reconcile. To remove it for good, remove it from the source.'
-          : 'Reconciliation is turned off on this object, so Flux will not recreate it until that ' +
-              'annotation is removed.'
+        if (helmRelease) return 'It may recreate it.'
+        return managed.reverts ? 'It will recreate it.' : 'Reconciliation is off, so it stays deleted.'
       case 'helm':
-        return 'The release still lists it, and its next upgrade recreates it. To remove it for ' +
-          'good, change or uninstall the release.'
+        return 'An upgrade may recreate it.'
     }
   }
 
   switch (managed.manager) {
     case 'controller':
-      return `The ${owner} rewrites it from its own spec, so a change made here will be undone. ` +
-        `A lasting change belongs on the ${owner}.`
+      return 'It will undo the change.'
     case 'argocd':
-      return 'If the application self-heals, a change to a field Git sets is reverted on the next ' +
-        'sync; if not, the application shows out of sync until Git agrees. A lasting change ' +
-        'belongs in Git.'
+      return 'It may undo the change.'
     case 'flux':
-      if (helmRelease) {
-        return 'If drift detection is on, a change is reverted on the next reconcile; either way ' +
-          'the next upgrade renders over it. A lasting change belongs in the HelmRelease’s values.'
-      }
-      return managed.reverts
-        ? 'Flux puts back every field its source sets on each reconcile, so a change to one of ' +
-            'them will be undone. A lasting change belongs in the source.'
-        : 'Reconciliation is turned off on this object, so a change made here stays until that ' +
-            'annotation is removed.'
+      if (helmRelease) return 'It may undo the change.'
+      return managed.reverts ? 'It will undo the change.' : 'Reconciliation is off, so the change stays.'
     case 'helm':
-      return 'The release’s next upgrade renders over a change made here. A lasting change ' +
-        'belongs in the release’s values.'
+      return 'An upgrade may undo the change.'
   }
 }
 
@@ -168,10 +141,10 @@ export function managedSelectionNotice(
     act === 'delete'
       ? 'may be recreated by what manages them'
       : act === 'restart'
-        ? `${affected.length === 1 ? 'is' : 'are'} controlled by an owner that may put the pod template back and roll the pods again`
+        ? 'may be rolled again by their owner'
         : 'may have this change undone by what manages them'
   return {
-    text: `${count} ${outcome}. Each one is marked below with what manages it.`,
+    text: `${count} ${outcome}.`,
     tone: affected.some((row) => row.managedBy?.reverts) ? 'warn' : 'info',
   }
 }

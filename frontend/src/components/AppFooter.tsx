@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, MessageSquarePlus } from 'lucide-react'
 
 import { fetchServerVersion } from '../api/client'
 import type { ServerVersion } from '../api/types'
+import { PAGE_COLUMN } from '../lib/pageWidth'
+import type { PageWidth } from '../lib/pageWidth'
 import { useBranding } from '../state/branding-context'
+import { FeedbackSheet } from './FeedbackSheet'
 
 /**
  * The one line under every page: which release this is, and where the manual
@@ -20,9 +23,10 @@ import { useBranding } from '../state/branding-context'
  * loudest. The version is set as data because it is data, like every other version in
  * this console.
  */
-export function AppFooter() {
+export function AppFooter({ width = 'centred' }: { width?: PageWidth }) {
   const [info, setInfo] = useState<ServerVersion | null>(null)
-  const { branding } = useBranding()
+  const [feedback, setFeedback] = useState(false)
+  const { branding, loaded } = useBranding()
 
   useEffect(() => {
     let live = true
@@ -47,10 +51,10 @@ export function AppFooter() {
   if (!info && !notice) return null
 
   return (
-    <footer className="mt-2 border-t border-line px-4 py-3 xl:px-6">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-1">
+    <footer className="mt-2 border-t border-line px-4 py-3 lg:pl-0 xl:pr-6">
+      <div className={`${PAGE_COLUMN[width]} flex flex-wrap items-center gap-x-4 gap-y-1`}>
         {info ? (
-          <span className="font-data text-[11.5px] text-faint">
+          <span className="font-data text-meta text-faint">
             kubemg <span className="text-muted">{info.version}</span>
           </span>
         ) : null}
@@ -59,20 +63,39 @@ export function AppFooter() {
             a standing fact about the install, and drawing it as an alert would
             teach people to stop seeing it. */}
         {notice ? (
-          <span className="min-w-0 truncate text-[12px] font-medium text-muted">{notice}</span>
+          <span className="min-w-0 truncate text-meta font-medium text-muted">{notice}</span>
         ) : null}
         {info ? (
-        <a
-          href={info.docs_url}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="ml-auto inline-flex items-center gap-1.5 text-[12px] text-muted transition-colors hover:text-fg"
-        >
-          Documentation
-          <ExternalLink aria-hidden="true" className="size-3.5" />
-        </a>
+          <span className="ml-auto inline-flex items-center gap-4">
+            {/* Drawn the way Documentation is: the footer is the quietest line
+                on the page, and amber is a state, not an accent. An install
+                that should not send its users to a public repository turns it
+                off under Settings -> Branding, so the link waits for a read
+                that answered: before it, or after one that failed, nothing
+                says the admin left it on. */}
+            {!loaded || branding?.feedback_hidden ? null : (
+              <button
+                type="button"
+                onClick={() => setFeedback(true)}
+                className="inline-flex cursor-pointer items-center gap-1.5 text-meta text-muted transition-colors hover:text-fg"
+              >
+                Feedback
+                <MessageSquarePlus aria-hidden="true" className="size-3.5" />
+              </button>
+            )}
+            <a
+              href={info.docs_url}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="inline-flex items-center gap-1.5 text-meta text-muted transition-colors hover:text-fg"
+            >
+              Documentation
+              <ExternalLink aria-hidden="true" className="size-3.5" />
+            </a>
+          </span>
         ) : null}
       </div>
+      {feedback ? <FeedbackSheet version={info?.version} onClose={() => setFeedback(false)} /> : null}
     </footer>
   )
 }

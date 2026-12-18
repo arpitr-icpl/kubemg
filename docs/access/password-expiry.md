@@ -15,7 +15,7 @@ account's password by hand at any time.
 
 ## Turning it on
 
-Under **Admin → Settings → General → Password expiry**, enter how many days a
+Under **Admin → Settings → General → Passwords expire after**, enter how many days a
 password lasts (1 to 3650). Leave it empty for no expiry, which is the default.
 
 The count starts from each password's **last change** - by its owner, or by an

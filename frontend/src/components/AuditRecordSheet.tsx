@@ -75,16 +75,17 @@ export function AuditRecordSheet({
   onViewDiff?: () => void
 }) {
   const groups = event.impersonated_groups ?? []
+  const withheld = event.withheld_team_groups ?? []
 
   return (
     <Sheet
-      eyebrow="Audit record"
       title={
         <span className="flex items-center gap-2">
           <span className="font-data">{event.verb}</span>
           <Pill tone={statusTone(event)}>{statusLabel(event)}</Pill>
         </span>
       }
+      beside
       width="lg"
       onClose={onClose}
       footer={
@@ -141,6 +142,12 @@ export function AuditRecordSheet({
               term: 'Groups asserted',
               value: groups.length > 0 ? groups.join(', ') : <Absent>none</Absent>,
             },
+            // A team group the grant named but the cluster was not told, because
+            // its agent was not re-applied with it yet. Shown only when there is
+            // one: it is the reason a call carried less than the grant says.
+            ...(withheld.length > 0
+              ? [{ term: 'Team groups withheld', value: withheld.join(', ') }]
+              : []),
           ]}
         />
       </section>
@@ -158,9 +165,8 @@ export function AuditRecordSheet({
           ]}
         />
         {!event.source_addr && !event.user_agent ? (
-          <p className="mt-2 text-[12px] leading-relaxed text-faint">
-            Either this server did it on its own - an expiring grant closed out, an alarm poll -
-            or the record predates the columns that hold it. Neither can be filled in afterwards.
+          <p className="mt-2 text-meta text-faint">
+            Not recorded: a server task, or a record from before these columns.
           </p>
         ) : null}
       </section>
@@ -231,7 +237,7 @@ export function AuditRecordSheet({
           ]}
         />
         {event.error ? (
-          <p className="mt-3 rounded-control border border-danger/35 bg-danger-soft px-3 py-2.5 text-[12.5px] leading-relaxed text-danger">
+          <p className="mt-3 rounded-control border border-danger/35 bg-danger-soft px-3 py-2.5 text-body text-danger">
             {event.error}
           </p>
         ) : null}

@@ -48,7 +48,7 @@ export function ConfigDataPanel({
   }, [cluster.id, kind, name, namespace])
 
   if (error) return <Notice tone="error">{error}</Notice>
-  if (!data) return <p className="text-[13px] text-muted">Reading its keys…</p>
+  if (!data) return <p className="text-body text-muted">Reading its keys…</p>
 
   return <ConfigDataView cluster={cluster} name={name} namespace={namespace} data={data} canReveal={Boolean(user?.can_reveal_secrets)} />
 }
@@ -68,7 +68,7 @@ export function ConfigDataView({
   canReveal: boolean
 }) {
   const summary = (
-    <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-muted">
+    <div className="flex flex-wrap items-center gap-2 text-meta text-muted">
       <span>
         {data.entries.length} {data.entries.length === 1 ? 'key' : 'keys'}
       </span>
@@ -91,8 +91,7 @@ export function ConfigDataView({
         ) : (
           <>
             <Notice tone="info">
-              Values are not shown. Revealing one needs the reveal-secrets capability, which a super
-              admin grants - and every reveal is recorded in the audit trail.
+              Values are hidden. Revealing needs the reveal-secrets capability.
             </Notice>
             <EntryList entries={data.entries} />
           </>
@@ -105,7 +104,7 @@ export function ConfigDataView({
     return (
       <div className="flex flex-col gap-3">
         {summary}
-        <p className="text-[13px] text-muted">This ConfigMap holds no data.</p>
+        <p className="text-body text-muted">This ConfigMap holds no data.</p>
       </div>
     )
   }
@@ -116,17 +115,17 @@ export function ConfigDataView({
       {data.entries.map((entry) => (
         <div key={entry.key} className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-3">
-            <span className="truncate font-data text-[12.5px] font-semibold text-fg">{entry.key}</span>
-            <span className="shrink-0 text-[12px] text-faint">{entry.bytes} bytes</span>
+            <span className="truncate font-data text-body font-semibold text-fg">{entry.key}</span>
+            <span className="shrink-0 text-meta text-faint">{entry.bytes} bytes</span>
           </div>
           {entry.binary ? (
-            <p className="text-[12.5px] text-muted">Binary data - not shown as text.</p>
+            <p className="text-meta text-muted">Binary data - not shown as text.</p>
           ) : (
             <CodeBlock value={entry.value ?? ''} wrap />
           )}
           {entry.truncated ? (
-            <p className="text-[12px] text-muted">
-              Cut at 64 KiB here; the YAML tab has the whole value.
+            <p className="text-meta text-muted">
+              Cut at 64 KiB. The YAML tab has the whole value.
             </p>
           ) : null}
         </div>
@@ -140,8 +139,8 @@ function EntryList({ entries }: { entries: DataEntry[] }) {
     <ul className="flex flex-col divide-y divide-line-soft rounded-card border border-line-soft">
       {entries.map((entry) => (
         <li key={entry.key} className="flex items-center justify-between gap-3 px-3 py-2">
-          <span className="truncate font-data text-[12.5px] text-fg">{entry.key}</span>
-          <span className="shrink-0 text-[12px] text-faint">{entry.bytes} bytes</span>
+          <span className="truncate font-data text-body text-fg">{entry.key}</span>
+          <span className="shrink-0 text-meta text-faint">{entry.bytes} bytes</span>
         </li>
       ))}
     </ul>

@@ -37,8 +37,8 @@ export function GitopsDiffSheet({
 
   return (
     <Sheet
+      beside
       width="xl"
-      eyebrow="Live against desired"
       title={
         <>
           Diff for <span className="font-data text-accent">{name}</span>
@@ -49,12 +49,12 @@ export function GitopsDiffSheet({
       {state.error ? (
         <Notice tone="warn">{errorMessage(state.error, 'Could not compare this object.')}</Notice>
       ) : state.loading && !view ? (
-        <p className="text-[12.5px] text-muted">Asking Argo CD for the desired state…</p>
+        <p className="text-meta text-muted">Asking Argo CD for the desired state…</p>
       ) : !view?.available ? (
         <Notice tone="warn">{view?.reason ?? 'The desired state could not be read.'}</Notice>
       ) : (
         <>
-          <p className="text-[12.5px] text-muted">
+          <p className="text-meta text-muted">
             {view.modified
               ? 'Argo CD counts this object out of sync. The table is what a sync would change.'
               : 'Argo CD counts this object in sync.'}
@@ -70,10 +70,7 @@ export function GitopsDiffSheet({
             ) : null}
           </p>
           <div className="flex flex-col items-start gap-1.5">
-            <p className="text-[12.5px] text-muted">
-              kubemg does not sync. Sync and Refresh are in Argo CD
-              {consoleURL ? ', signed in as yourself.' : '’s own console.'}
-            </p>
+            <p className="text-meta text-muted">Sync and Refresh are in Argo CD.</p>
             <ArgoConsoleLink href={consoleURL} />
           </div>
           {view.attribution ? <AttributionNote attribution={view.attribution} /> : null}
@@ -99,17 +96,16 @@ export function AttributionNote({ attribution }: { attribution: GitopsAttributio
   const change = attribution.change
   return (
     <section aria-label="Last change through kubemg" className="rounded-control border border-line-soft px-3 py-2.5">
-      <p className="text-[12.5px] font-semibold text-fg">Last change through kubemg</p>
+      <p className="text-body font-semibold text-fg">Last change through kubemg</p>
       {change ? (
-        <p className="mt-0.5 text-[12.5px] text-muted">
+        <p className="mt-0.5 text-meta text-muted">
           <span className="font-data text-fg">{change.username}</span> ran{' '}
           <span className="font-data text-fg">{change.verb}</span> on this object{' '}
           <Age iso={change.at} /> ago
-          {attribution.since ? ', after Argo CD last synced it' : ''}. A change made outside kubemg
-          would leave no record here.
+          {attribution.since ? ', after Argo CD last synced it' : ''}.
         </p>
       ) : (
-        <p className="mt-0.5 text-[12.5px] text-muted">{attribution.note}</p>
+        <p className="mt-0.5 text-meta text-muted">{attribution.note}</p>
       )}
     </section>
   )
@@ -119,15 +115,15 @@ function ManifestSide({ title, yaml, truncated }: { title: string; yaml: string;
   if (!yaml) return null
   return (
     <details className="rounded-control border border-line-soft">
-      <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-semibold text-fg">
+      <summary className="cursor-pointer px-3 py-2 text-body font-semibold text-fg">
         {title} manifest
       </summary>
-      <pre className="max-h-96 overflow-auto border-t border-line-soft bg-raised p-3 font-mono text-[12px] text-fg">
+      <pre className="max-h-96 overflow-auto border-t border-line-soft bg-raised p-3 font-mono text-code text-fg">
         {yaml}
       </pre>
       {truncated ? (
-        <p className="border-t border-line-soft px-3 py-2 text-[12px] text-muted">
-          Cut at 256 KiB - the rest of this side is not shown.
+        <p className="border-t border-line-soft px-3 py-2 text-meta text-muted">
+          Cut at 256 KiB.
         </p>
       ) : null}
     </details>

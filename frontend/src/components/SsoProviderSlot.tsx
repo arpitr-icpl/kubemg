@@ -84,7 +84,7 @@ export function SsoProviderSlot({
                     // person can see.
                     <a
                       href={ssoLoginURL(provider.id)}
-                      className="inline-flex h-10 w-full items-center justify-between gap-2 rounded-control px-3.5 text-[13.5px] font-medium whitespace-nowrap text-muted transition-colors hover:bg-raised hover:text-fg"
+                      className="inline-flex h-10 w-full items-center justify-between gap-2 rounded-control px-3.5 text-body font-medium whitespace-nowrap text-muted transition-colors hover:bg-raised hover:text-fg"
                     >
                       {face}
                     </a>

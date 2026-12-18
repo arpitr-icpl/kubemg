@@ -3,16 +3,16 @@ import { RefreshCw } from 'lucide-react'
 import { errorMessage, fetchPodListMetrics, fetchWorkloadPods } from '../api/client'
 import type { Cluster, Pod, PodUsage } from '../api/types'
 import type { InsightBucket, InsightSegment } from '../lib/insights'
-import { matchesPodBucket, podFailureReason, podInsights } from '../lib/insights'
+import { matchesPodBucket, podInsights } from '../lib/insights'
 import { useLiveTick, useRefusalHold } from '../lib/live'
 import type { ResourceKey } from '../lib/resources'
-import { TONE_FILL, TONE_SOFT, podTone } from '../lib/status'
+import { TONE_FILL, TONE_SOFT, podStateWord, podTone } from '../lib/status'
 import type { Tone } from '../lib/status'
 import { formatCPU, formatMemory, podLimit, podUsageIndex, ratio, usageTone } from '../lib/units'
 import type { PodUsageIndex } from '../lib/units'
 import {
   Age,
-  Button,
+  IconButton,
   EmptyState,
   Notice,
   OBJECT_NAME,
@@ -128,17 +128,14 @@ export function WorkloadPodsView({
   const insight = useMemo(() => podInsights(pods ?? [], usage), [pods, usage])
 
   if (loading && !pods) {
-    return <p className="text-[13px] text-muted">Finding this {label.toLowerCase()}’s pods…</p>
+    return <p className="text-body text-muted">Finding this {label.toLowerCase()}’s pods…</p>
   }
   if (error) return <Notice tone="error">{error}</Notice>
   if (!pods) return null
 
   if (pods.length === 0) {
     return (
-      <EmptyState title="No pods right now">
-        This {label.toLowerCase()} owns no pods at the moment. Scale it up, or look at its events to
-        find out why.
-      </EmptyState>
+      <EmptyState title="No pods right now" />
     )
   }
 
@@ -157,25 +154,23 @@ export function WorkloadPodsView({
               insight.headlineTone ? TONE_FILL[insight.headlineTone] : 'bg-faint'
             }`}
           />
-          <span className="truncate text-[12.5px] text-muted">{insight.headline}</span>
+          <span className="truncate text-meta text-muted">{insight.headline}</span>
         </p>
         {insight.summary.length > 0 ? (
-          <span className="font-data text-[11.5px] text-faint tabular-nums">
+          <span className="font-data text-meta text-faint tabular-nums">
             {insight.summary.join(' · ')}
           </span>
         ) : null}
-        {usageReason ? <span className="text-[11.5px] text-faint">{usageReason}</span> : null}
-        <Button
+        {usageReason ? <span className="text-meta text-faint">{usageReason}</span> : null}
+        <IconButton
+          label="Refresh"
           type="button"
-          size="sm"
-          variant="ghost"
           className="ml-auto"
           onClick={() => void load()}
           disabled={loading}
         >
-          <RefreshCw aria-hidden="true" className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
-        </Button>
+          <RefreshCw aria-hidden="true" className={`size-4 ${loading ? 'animate-spin' : ''}`} />
+        </IconButton>
       </div>
 
       {/* The plates. Every pod is in exactly one of them and they sum to the
@@ -190,13 +185,12 @@ export function WorkloadPodsView({
 
       {truncated ? (
         <Notice tone="info">
-          This {label.toLowerCase()} has more pods than kubemg lists at once, so the pods below are
-          the first of them.
+          More pods than fit. This list is partial.
         </Notice>
       ) : null}
 
       {narrowed ? (
-        <p className="flex items-center gap-2 text-[12px] text-muted">
+        <p className="flex items-center gap-2 text-meta text-muted">
           Showing {visible.length} of {pods.length} pods.
           <button
             type="button"
@@ -224,7 +218,6 @@ export function WorkloadPodsView({
           </thead>
           <tbody>
             {visible.map((pod) => {
-              const failure = podFailureReason(pod)
               return (
                 <Row key={`${pod.namespace}/${pod.name}`}>
                   <Td>
@@ -237,32 +230,24 @@ export function WorkloadPodsView({
                         <button
                           type="button"
                           onClick={() => onOpenPod(pod)}
-                          className={`${OBJECT_NAME} text-[12.5px]`}
+                          className={`${OBJECT_NAME} text-body`}
                           title={pod.name}
                         >
                           {pod.name}
                         </button>
-                        {/* The cluster's own word for what is wrong, under the
-                            name where the eye already is. Without it a red
-                            state is a prompt to go and run `describe`. */}
-                        {failure ? (
-                          <span className="truncate text-[11.5px] text-danger" title={failure}>
-                            {failure}
-                          </span>
-                        ) : null}
                       </span>
                     </span>
                   </Td>
                   <Td className="whitespace-nowrap">
                     <span className="flex items-center gap-1.5">
-                      <Pill tone={podTone(pod)}>{pod.phase}</Pill>
-                      <span className="font-data text-[12px] text-muted">
+                      <Pill tone={podTone(pod)}>{podStateWord(pod)}</Pill>
+                      <span className="font-data text-meta text-muted">
                         {pod.ready}/{pod.total}
                       </span>
                     </span>
                   </Td>
                   <Td
-                    className="hidden truncate font-data text-[12px] text-muted lg:table-cell"
+                    className="hidden truncate font-data text-meta text-muted lg:table-cell"
                     title={podImages(pod).join('\n')}
                   >
                     {podImageLabel(pod)}
@@ -282,16 +267,16 @@ export function WorkloadPodsView({
                     format={formatMemory}
                   />
                   <Td
-                    className={`hidden font-data text-[12.5px] md:table-cell ${
+                    className={`hidden font-data text-body md:table-cell ${
                       pod.restarts > 0 ? 'text-warn' : 'text-muted'
                     }`}
                   >
                     {pod.restarts}
                   </Td>
-                  <Td className="hidden truncate font-data text-[12.5px] text-muted xl:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted xl:table-cell">
                     {pod.node || '-'}
                   </Td>
-                  <Td className="whitespace-nowrap font-data text-[12px] text-muted">
+                  <Td className="whitespace-nowrap font-data text-meta text-muted">
                     <Age iso={pod.created_at} />
                   </Td>
                 </Row>
@@ -333,7 +318,7 @@ function StatePlates({
   return (
     <div className="flex flex-wrap items-stretch gap-2">
       <div className="flex shrink-0 flex-col justify-center pr-1">
-        <span className="font-data text-[19px] leading-none font-semibold text-fg tabular-nums">
+        <span className="font-data text-title text-fg tabular-nums">
           {total}
         </span>
         <span className="label mt-1">{total === 1 ? 'Pod' : 'Pods'}</span>
@@ -400,10 +385,10 @@ function StatePlate({
         TONE_SOFT[tone]
       } ${active ? 'ring-2 ring-accent-line ring-inset' : 'ring-1 ring-transparent hover:ring-line'}`}
     >
-      <span className="font-data text-[20px] leading-none font-semibold tabular-nums">{value}</span>
+      <span className="font-data text-title tabular-nums">{value}</span>
       <span className="min-w-0">
-        <span className="block truncate text-[12px] font-medium">{label}</span>
-        {detail ? <span className="block truncate text-[11px]">{detail}</span> : null}
+        <span className="block truncate text-meta font-medium">{label}</span>
+        {detail ? <span className="block truncate text-meta">{detail}</span> : null}
       </span>
     </button>
   )
@@ -457,7 +442,7 @@ function UsageCell({
   const sample = usage?.get(`${pod.namespace}/${pod.name}`)
   if (!sample) {
     return (
-      <Td className="hidden font-data text-[12.5px] text-faint sm:table-cell">
+      <Td className="hidden font-data text-meta text-faint sm:table-cell">
         <span title={usage ? 'No sample for this pod yet' : 'This cluster serves no Metrics API'}>
           -
         </span>
@@ -472,7 +457,7 @@ function UsageCell({
   return (
     <Td className="hidden whitespace-nowrap sm:table-cell">
       <span
-        className={`font-data text-[12.5px] ${
+        className={`font-data text-body ${
           percent === null ? 'text-muted' : USAGE_TEXT[usageTone(percent)]
         }`}
         title={limit > 0 ? `${format(used)} of a ${format(limit)} limit` : `${format(used)}, no limit`}
@@ -480,7 +465,7 @@ function UsageCell({
         {format(used)}
       </span>
       {percent === null ? null : (
-        <span className="ml-1.5 font-data text-[11.5px] text-faint">{Math.round(percent)}%</span>
+        <span className="ml-1.5 font-data text-meta text-faint">{Math.round(percent)}%</span>
       )}
     </Td>
   )

@@ -205,6 +205,8 @@ function check(deck, tokens) {
   // solid half, but the far end is held to the floor too, so a long row's
   // count or scope word stays readable wherever it lands.
   measure('on-accent', 'accent-fill-end', TEXT_FLOOR, 'on-accent on accent-fill-end')
+  // A hovered row is a tint of the pill, with the rail's own text on it.
+  measure('rail-text', 'rail-hover', TEXT_FLOOR, 'rail-text on rail-hover')
   // The slab is ink into moss; its text is held to the floor at the lighter
   // (moss) end, which is the tighter one.
   for (const tone of ['slab-text', 'slab-muted']) {

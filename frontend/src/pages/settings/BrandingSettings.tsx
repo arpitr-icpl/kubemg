@@ -7,7 +7,7 @@ import { BANNER_TONE_CLASS, bannerTone, hasBanner } from '../../lib/branding'
 import { Button, Field, Notice, Panel, Select, TextInput } from '../../components/primitives'
 import { Lockup } from '../../components/Mark'
 import { OrganisationIdentityView } from '../../components/OrganisationIdentity'
-import { SettingsAside, SettingsLayout } from '../../components/settings/SettingsLayout'
+import { SettingsGrid, SettingsLayout } from '../../components/settings/SettingsLayout'
 import { useBranding } from '../../state/branding-context'
 import { useUnsavedGuard } from '../../lib/unsavedGuard'
 
@@ -67,6 +67,7 @@ export function BrandingSettings() {
         banner_text: draft.banner_text ?? '',
         banner_tone: draft.banner_tone ?? 'neutral',
         footer_notice: draft.footer_notice ?? '',
+        feedback_hidden: draft.feedback_hidden ?? false,
       })
       await refresh()
       setSaved(true)
@@ -113,21 +114,6 @@ export function BrandingSettings() {
   return (
     <SettingsLayout
       title="Branding"
-      description="Whose installation this is: your organisation’s name and mark beside the kubemg lockup, a banner across every page, and a caveat line under it."
-      aside={
-        <>
-          <SettingsAside
-            label="Sign-in page"
-            value={hasBanner(draft) ? 'Carries the banner' : 'No banner'}
-            reach="The banner and the organisation's mark are both drawn before anybody signs in - which is the point of a banner, and why this is the one part of the console a stranger can see."
-          />
-          <SettingsAside
-            label="Every page"
-            value={draft.footer_notice?.trim() ? draft.footer_notice : 'No notice'}
-            reach="The footer line sits under the work on every page, beside the release this console is running."
-          />
-        </>
-      }
       actions={
         <>
           <Button
@@ -153,16 +139,16 @@ export function BrandingSettings() {
         {error ? <Notice tone="error">{error}</Notice> : null}
         {saved && !dirty ? <Notice tone="ok">Saved.</Notice> : null}
 
+        <SettingsGrid>
         <Panel
-          eyebrow="Identity"
-          title="Whose installation this is"
-          description="Your organisation's name and mark, beside the kubemg lockup rather than in place of it - a console that presents itself as somebody else's product is one nobody can get support for."
+          title="Organisation"
+          className="xl:row-span-2"
           bodyClassName="flex flex-col gap-4 p-4"
         >
           <Field
             label="Organisation name"
             htmlFor="organisation_name"
-            hint="Shown beside the lockup on the sign-in page and in the sidebar. Leave it empty for none."
+            hint="Empty shows none."
           >
             <TextInput
               id="organisation_name"
@@ -183,7 +169,7 @@ export function BrandingSettings() {
                   className="size-10 shrink-0 rounded-control border border-line object-contain"
                 />
               ) : (
-                <span className="grid size-10 shrink-0 place-items-center rounded-control border border-dashed border-line text-[11px] text-faint">
+                <span className="grid size-10 shrink-0 place-items-center rounded-control border border-dashed border-line text-meta text-faint">
                   none
                 </span>
               )}
@@ -205,27 +191,20 @@ export function BrandingSettings() {
                 onChange={pickMark}
               />
             </div>
-            <p className="text-[12px] text-muted">
-              A PNG, JPEG, GIF or WebP up to 64 KB, stored in the database rather than fetched from
-              anywhere - so it renders in an air-gapped install, and the sign-in page never tells a
-              third party who is looking at it. SVG is refused: it can carry script, and this is
-              drawn for people who have not signed in yet.
-            </p>
+            <p className="text-meta text-muted">PNG, JPEG, GIF or WebP, up to 64 KB. SVG is refused.</p>
           </div>
 
           <Preview name={draft.organisation_name ?? ''} mark={draft.organisation_mark ?? ''} />
         </Panel>
 
         <Panel
-          eyebrow="Environment"
-          title="A banner across every page"
-          description="One line saying which installation this is. It is drawn before sign-in, because the keystrokes worth protecting are the ones going into the password field."
+          title="Banner"
           bodyClassName="flex flex-col gap-4 p-4"
         >
           <Field
             label="Banner"
             htmlFor="banner_text"
-            hint="Leave it empty for no banner - which is the default, and the right answer for most installs. A console that always carries a banner is one where the banner stops being read."
+            hint="Anyone can read it, before signing in."
           >
             <TextInput
               id="banner_text"
@@ -239,17 +218,16 @@ export function BrandingSettings() {
           <Field
             label="Tone"
             htmlFor="banner_tone"
-            hint="The deck's semantic colours, so amber means here what it means on a pod. Lime is not offered: it is the interactive accent, and a banner is not something you press."
-          >
+            >
             <Select
               id="banner_tone"
-              className="max-w-52"
+              className="w-full max-w-52"
               value={draft.banner_tone ?? 'neutral'}
               onChange={(event) => set('banner_tone', event.target.value as BannerTone)}
             >
-              <option value="neutral">Neutral - a statement of fact</option>
-              <option value="caution">Caution - handle with care</option>
-              <option value="critical">Critical - a mistake here is expensive</option>
+              <option value="neutral">Neutral</option>
+              <option value="caution">Caution</option>
+              <option value="critical">Critical</option>
             </Select>
           </Field>
 
@@ -257,7 +235,7 @@ export function BrandingSettings() {
             <div className="flex flex-col gap-1.5">
               <p className="label">As drawn</p>
               <div
-                className={`flex items-center justify-center rounded-control border px-4 py-1.5 text-center text-[12.5px] font-medium tracking-[0.02em] ${
+                className={`flex items-center justify-center rounded-control border px-4 py-1.5 text-center text-body font-medium ${
                   BANNER_TONE_CLASS[bannerTone(draft)]
                 }`}
               >
@@ -268,15 +246,13 @@ export function BrandingSettings() {
         </Panel>
 
         <Panel
-          eyebrow="Handling"
-          title="A line under every page"
-          description="The classification or handling caveat a site is obliged to state. It sits beside the release number in the footer."
+          title="Footer line"
           bodyClassName="flex flex-col gap-4 p-4"
         >
           <Field
             label="Footer notice"
             htmlFor="footer_notice"
-            hint="Leave it empty for none."
+            hint="Empty shows none."
           >
             <TextInput
               id="footer_notice"
@@ -286,7 +262,19 @@ export function BrandingSettings() {
               onChange={(event) => set('footer_notice', event.target.value)}
             />
           </Field>
+          <label className="flex items-start gap-2.5">
+            <input
+              type="checkbox"
+              className="mt-0.5 size-4 accent-[var(--color-accent)]"
+              checked={!draft.feedback_hidden}
+              onChange={(event) => set('feedback_hidden', !event.target.checked)}
+            />
+            <span className="min-w-0">
+              <span className="text-body text-fg">Show the Feedback link</span>
+            </span>
+          </label>
         </Panel>
+        </SettingsGrid>
       </form>
     </SettingsLayout>
   )
@@ -321,6 +309,7 @@ function normalize(branding: Branding): Branding {
     banner_text: (branding.banner_text ?? '').trim(),
     banner_tone: branding.banner_tone ?? 'neutral',
     footer_notice: (branding.footer_notice ?? '').trim(),
+    feedback_hidden: branding.feedback_hidden ?? false,
   }
 }
 
@@ -330,6 +319,7 @@ function same(a: Branding, b: Branding): boolean {
     a.organisation_mark === b.organisation_mark &&
     a.banner_text === b.banner_text &&
     a.banner_tone === b.banner_tone &&
-    a.footer_notice === b.footer_notice
+    a.footer_notice === b.footer_notice &&
+    a.feedback_hidden === b.feedback_hidden
   )
 }

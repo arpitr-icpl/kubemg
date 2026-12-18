@@ -125,6 +125,9 @@ func (s *server) changePassword(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not change the password"})
 		return
 	}
+	// The seeded administrator changing it here ends the first-boot password just
+	// as an edit from the users page does.
+	s.clearBootstrapAdmin(ctx, caller.ID, caller.ID)
 	s.publishPasswordGate(ctx)
 
 	s.recordPasswordChange(c, caller)

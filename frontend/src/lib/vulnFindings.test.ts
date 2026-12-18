@@ -12,7 +12,6 @@ import {
   mayAskForVulns,
   vulnBadgeText,
   vulnKey,
-  vulnNavCount,
   vulnRailDot,
   vulnTone,
 } from './vulnFindings'
@@ -50,12 +49,6 @@ describe('colour', () => {
 })
 
 describe('the sidebar', () => {
-  it('counts danger and warn, and is silent at zero', () => {
-    expect(vulnNavCount({ cluster_id: 1, danger: 1, warn: 2 })).toBe(3)
-    expect(vulnNavCount({ cluster_id: 1, danger: 0, warn: 0 })).toBeNull()
-    expect(vulnNavCount(undefined)).toBeNull()
-  })
-
   it('marks the rail for danger only', () => {
     expect(vulnRailDot({ cluster_id: 1, danger: 0, warn: 9 })).toBe(false)
     expect(vulnRailDot({ cluster_id: 1, danger: 1, warn: 0 })).toBe(true)

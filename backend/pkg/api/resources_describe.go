@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/url"
 	"slices"
@@ -57,6 +58,13 @@ const (
 	// maxSummaryValue truncates one value. A field that does not fit on a line is
 	// not a summary line.
 	maxSummaryValue = 240
+	// maxSummaryLists, maxListRows and maxRowFields bound the lists of objects a
+	// spec carries. A Gateway is its servers and a Role is its rules, so "1 item"
+	// answers nothing about either; past these it is a manifest, and the YAML tab
+	// has it.
+	maxSummaryLists = 8
+	maxListRows     = 20
+	maxRowFields    = 12
 	// maxAnnotationValue truncates an annotation. Operators park entire documents
 	// in annotations, and one of them can be larger than the object it is on.
 	maxAnnotationValue = 2048
@@ -111,6 +119,8 @@ type describeView struct {
 
 	Spec          []fieldView `json:"spec_summary"`
 	SpecTruncated bool        `json:"spec_truncated,omitempty"`
+	// SpecLists holds the lists of objects SpecSummary can only count.
+	SpecLists []listView `json:"spec_lists,omitempty"`
 
 	Status          []fieldView `json:"status_summary"`
 	StatusTruncated bool        `json:"status_truncated,omitempty"`
@@ -186,13 +196,36 @@ func describeObject(object map[string]any, name, namespace string) describeView 
 	status, _ := object["status"].(map[string]any)
 	view.Conditions = conditionsOf(status)
 
-	spec, _ := object["spec"].(map[string]any)
+	spec := settingsOf(object, view.Kind)
 	view.Spec, view.SpecTruncated = summarize(spec)
+	view.SpecLists = listsOf(spec)
 	// Conditions are shown in full above, so repeating them in the flatten would
 	// spend most of the status budget saying the same thing twice.
 	view.Status, view.StatusTruncated = summarize(without(status, "conditions"))
 
 	return view
+}
+
+// settingsOf returns what an object is set to: its spec, or — for the kinds that
+// never had one, a Role's rules or a StorageClass's provisioner — whatever it
+// carries beside its identity and its status. `data` is never part of it, and a
+// Secret has no settings at all: its values leave only through the reveal route.
+func settingsOf(object map[string]any, kind string) map[string]any {
+	if spec, ok := object["spec"].(map[string]any); ok {
+		return spec
+	}
+	if kind == "Secret" {
+		return nil
+	}
+	out := map[string]any{}
+	for key, value := range object {
+		switch key {
+		case "apiVersion", "kind", "metadata", "spec", "status", "data", "stringData", "binaryData":
+		default:
+			out[key] = value
+		}
+	}
+	return out
 }
 
 // without copies a map minus one key, so the caller can drop a field it renders
@@ -298,6 +331,56 @@ func flatten(out *[]fieldView, prefix string, node map[string]any, depth int) bo
 		}
 	}
 	return false
+}
+
+// listView is one list of objects, a row each. Total is how many the object
+// really has, so a cut list never reads as the whole of it.
+type listView struct {
+	Path  string        `json:"path"`
+	Rows  [][]fieldView `json:"rows"`
+	Total int           `json:"total"`
+}
+
+// listsOf collects the lists of objects a summary reduces to a count, no deeper
+// than the summary itself walks.
+func listsOf(node map[string]any) []listView {
+	var out []listView
+	collectLists(&out, "", node, 0)
+	return out
+}
+
+func collectLists(out *[]listView, prefix string, node map[string]any, depth int) {
+	for _, key := range slices.Sorted(maps.Keys(node)) {
+		if len(*out) >= maxSummaryLists {
+			return
+		}
+		path := key
+		if prefix != "" {
+			path = prefix + "." + key
+		}
+		switch typed := node[key].(type) {
+		case map[string]any:
+			if depth+1 < maxSummaryDepth {
+				collectLists(out, path, typed, depth+1)
+			}
+		case []any:
+			if _, scalars := scalarList(typed); scalars || len(typed) == 0 {
+				continue
+			}
+			list := listView{Path: path, Total: len(typed), Rows: [][]fieldView{}}
+			for _, entry := range typed[:min(len(typed), maxListRows)] {
+				item, ok := entry.(map[string]any)
+				if !ok {
+					continue
+				}
+				row, _ := summarize(item)
+				list.Rows = append(list.Rows, row[:min(len(row), maxRowFields)])
+			}
+			if len(list.Rows) > 0 {
+				*out = append(*out, list)
+			}
+		}
+	}
 }
 
 // flattenValue emits one value, recursing into a nested object while there is

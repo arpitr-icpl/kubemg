@@ -6,7 +6,6 @@ import {
   ingressInsights,
   matchesPodBucket,
   podBucket,
-  podFailureReason,
   podInsights,
 } from './insights'
 
@@ -54,7 +53,7 @@ describe('podBucket', () => {
     expect(podBucket(pod({ phase: 'Pending' }))).toBe('pending')
     expect(podBucket(pod({ phase: 'Failed' }))).toBe('failed')
     expect(podBucket(pod({ phase: 'Succeeded' }))).toBe('succeeded')
-    expect(podBucket(pod({ phase: 'Terminating' }))).toBe('unknown')
+    expect(podBucket(pod({ phase: 'Terminating' }))).toBe('terminating')
     expect(podBucket(pod({ phase: '' }))).toBe('unknown')
   })
 
@@ -80,25 +79,6 @@ describe('matchesPodBucket', () => {
     // cast: the wrong half of the union narrows to nothing, truthfully.
     expect(matchesPodBucket(pod(), 'all')).toBe(true)
     expect(matchesPodBucket(pod(), 'degraded')).toBe(false)
-  })
-})
-
-describe('podFailureReason', () => {
-  it('names the failing container state, and only a failing one', () => {
-    expect(podFailureReason(pod({ containers: [container('CrashLoopBackOff')] }))).toBe(
-      'CrashLoopBackOff',
-    )
-    expect(podFailureReason(pod({ containers: [container('ImagePullBackOff')] }))).toBe(
-      'ImagePullBackOff',
-    )
-    expect(podFailureReason(pod())).toBeNull()
-    // Completed is not a failure, however un-Running it reads.
-    expect(podFailureReason(pod({ containers: [container('Completed')] }))).toBeNull()
-  })
-
-  it('finds the failure behind a healthy sidecar', () => {
-    const mixed = pod({ containers: [container('Running'), container('OOMKilled', false)] })
-    expect(podFailureReason(mixed)).toBe('OOMKilled')
   })
 })
 

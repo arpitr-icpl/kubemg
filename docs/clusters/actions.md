@@ -2,6 +2,8 @@
 
 Explore offers three write actions beyond the manifest editor: **scale**, **restart** and **suspend/resume**, plus **run now** for CronJobs. Use them instead of hand-editing a manifest to change one number or trigger a rollout.
 
+Each one asks in a dialog in the middle of the screen. Once the cluster has taken the write, the dialog closes, the result shows in the corner and the page behind re-reads itself, so a deleted pod turns to `Terminating` and then goes without a refresh. If the cluster refuses, the dialog stays open with its reason.
+
 ## Which kinds answer for which action
 
 | Kind | Scale | Restart | Suspend | Run now |
@@ -15,11 +17,11 @@ A DaemonSet has no replica count, and a CronJob owns Jobs rather than pods. Repl
 
 ### An autoscaler owns the replica count
 
-If a `HorizontalPodAutoscaler` targets the workload, the scale panel shows its name and min/max bounds **before** you write. It is a notice, not a refusal: setting a count by hand is legitimate, but the autoscaler will revert it on its next pass.
+If a `HorizontalPodAutoscaler` targets the workload, the scale dialog shows its name and min/max bounds **before** you write. It is a notice, not a refusal: setting a count by hand is legitimate, but the autoscaler will revert it on its next pass.
 
 ### Something else manages the object
 
-Before a write, the console says when something other than you reconciles the object: an operator, Argo CD, Flux or Helm. The notice appears on the scale and restart panels, while editing the manifest, on a rollback, and in the confirmation for a delete, suspend or resume started from a list, where each affected row is marked. Like the autoscaler notice it never refuses; it tells you the change may not last and where a lasting change belongs.
+Before a write, the console says when something other than you reconciles the object: an operator, Argo CD, Flux or Helm. The notice appears in the scale and restart dialogs, while editing the manifest, on a rollback, and in the confirmation for a delete, suspend or resume started from a list, where each affected row is marked. Like the autoscaler notice it never refuses; it tells you the change may not last and where a lasting change belongs.
 
 It is read only from what the reconciler itself writes on the object:
 
