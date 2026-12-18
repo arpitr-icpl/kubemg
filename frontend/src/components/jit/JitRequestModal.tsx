@@ -109,7 +109,6 @@ export function JitRequestModal({
       title="Request elevated access"
       onClose={onClose}
       onSubmit={submit}
-      width="lg"
       footer={
         <>
           <Button type="button" variant="ghost" pill onClick={onClose} disabled={busy}>

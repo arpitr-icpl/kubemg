@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { withFreshReads } from '../api/client'
 
 /**
  * Live reads: keeping what is on screen true, without spending a cluster on a
@@ -218,16 +219,72 @@ export function useLive(): { live: boolean; setLive: (next: boolean) => void } {
 }
 
 /**
+ * When the reads on screen are repeated after a write, in milliseconds.
+ *
+ * Once is not enough: a delete comes back while the pod is still shutting down,
+ * and a scale or a restart has done nothing visible until the new pods are
+ * scheduled. The last is past the thirty seconds a pod is given to shut down.
+ */
+const FOLLOW_AT = [0, 3_000, 10_000, 35_000] as const
+
+const followers = new Set<() => void | Promise<void>>()
+let following: number[] = []
+
+/**
+ * followWrite re-reads whatever is on screen after somebody changed the
+ * cluster, so the page shows what they did without being asked to.
+ *
+ * It is every live read rather than the list the act was started from: a
+ * restart from the drawer moves the drawer, the list behind it and the numbers
+ * over that. Each is as quiet as a live tick — no skeleton, and a failure leaves
+ * what is drawn — but it asks the cluster, and it runs with live updates paused,
+ * because this one was asked for.
+ */
+export function followWrite() {
+  for (const timer of following) window.clearTimeout(timer)
+  following = FOLLOW_AT.map((delay) =>
+    window.setTimeout(() => {
+      if (followers.size === 0 || document.visibilityState === 'hidden') return
+      void withFreshReads(() => Promise.allSettled([...followers].map(async (read) => read())))
+    }, delay),
+  )
+}
+
+/**
+ * useAfterWrite has `run` called when a write is followed. A live read has it
+ * through `useLiveTick`; this is for one too expensive to repeat on a timer, or
+ * it would contradict the numbers beside it until somebody pressed Refresh.
+ */
+export function useAfterWrite(run: () => void | Promise<void>, enabled = true) {
+  useEffect(() => {
+    if (!enabled) return
+    const read = () => run()
+    followers.add(read)
+    return () => {
+      followers.delete(read)
+    }
+  }, [enabled, run])
+}
+
+/**
  * useLiveTick runs `run` on an interval while the preference is on and the tab
  * is being watched, and once immediately when a tab that was away comes back
  * with a full interval's worth of staleness behind it.
  *
  * Mounting counts as a run: every caller here already reads on mount through
  * its own effect, and a tick firing beside that first read would double it.
+ *
+ * It also runs after a write (`followWrite`), with `true`, which a caller that
+ * would skip a tick on a recent answer uses to not skip that one. A read that no
+ * cluster write can change opts out with `follow: false`.
  */
 export function useLiveTick(
-  run: () => void | Promise<void>,
-  { interval = LIVE_INTERVAL, enabled: on = true }: { interval?: number; enabled?: boolean } = {},
+  run: (followed?: boolean) => void | Promise<void>,
+  {
+    interval = LIVE_INTERVAL,
+    enabled: on = true,
+    follow = true,
+  }: { interval?: number; enabled?: boolean; follow?: boolean } = {},
 ) {
   const { live } = useLive()
   const watched = useAttention()
@@ -241,6 +298,14 @@ export function useLiveTick(
   })
 
   const lastRun = useRef(Date.now())
+
+  useAfterWrite(
+    useCallback(() => {
+      lastRun.current = Date.now()
+      return runRef.current(true)
+    }, []),
+    on && follow,
+  )
 
   useEffect(() => {
     if (!on || !live || !watched) return

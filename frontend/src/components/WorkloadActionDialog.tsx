@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { RotateCcw, SlidersHorizontal, X } from 'lucide-react'
+import { RotateCcw, SlidersHorizontal } from 'lucide-react'
 import {
   errorMessage,
   fetchWorkloadAutoscaler,
@@ -7,23 +7,23 @@ import {
   scaleWorkload,
 } from '../api/client'
 import type { Cluster, ManagedBy } from '../api/types'
+import { followWrite } from '../lib/live'
 import type { ResourceKey } from '../lib/resources'
+import { useResult } from '../state/result-context'
 import { ManagedByNotice } from './ManagedByNotice'
-import { Button, Field, Notice, TextInput } from './primitives'
+import { Button, Field, Notice, Sheet, TextInput } from './primitives'
 
 /*
- * Scale and rollout restart, as the two small surfaces they deserve to be.
+ * Scale and rollout restart, as the two small questions they deserve to be.
  *
  * Both are already possible on the YAML tab, and that is the point: changing one
  * integer by hand-editing a thousand-line manifest is a poor way to do the most
  * common thing anyone does to a workload, and asking for a rollout by typing a
  * timestamp into an annotation is not something anyone should have to remember.
  *
- * This is a panel inside the detail drawer rather than a dialog over it. A
- * dialog stacked on the surface showing the object hid the very thing being
- * acted on — the conditions and events that are the reason anyone reaches for
- * Restart — behind the confirmation for acting on it, and it was the only thing
- * in the console that ever put one overlay on top of another.
+ * It is the same dialog from a row and from the object's drawer, and it closes
+ * once the cluster has taken the write: what comes of it is on the page behind,
+ * which re-reads itself (`followWrite`).
  *
  * Neither action is a privilege the console did not already have. The write goes
  * down the same impersonated tunnel as every other call, so a `view` grant is
@@ -38,7 +38,7 @@ export type WorkloadActionName = 'scale' | 'restart'
 export interface WorkloadActionTarget {
   action: WorkloadActionName
   kind: ResourceKey
-  /** The singular Kind, for the panel's own words: "Scale this Deployment". */
+  /** The singular Kind, for the dialog's own words: "Scale Deployment". */
   label: string
   name: string
   namespace?: string
@@ -59,24 +59,24 @@ const MAX_REPLICAS = 1000
  */
 const AUTOSCALABLE: readonly ResourceKey[] = ['deployments', 'statefulsets', 'replicasets']
 
-export function WorkloadActionPanel({
+export function WorkloadActionDialog({
   cluster,
   target,
   onClose,
-  onDone,
 }: {
   cluster: Cluster
   target: WorkloadActionTarget
   onClose: () => void
-  /** Refreshes whatever was showing the workload. */
-  onDone?: () => Promise<void> | void
 }) {
+  const report = useResult()
   const scaling = target.action === 'scale'
 
-  const [replicas, setReplicas] = useState(String(target.replicas ?? 1))
+  // Null until somebody types: the count may still be on its way, and a number
+  // made up meanwhile would be one Enter away from being what is asked for.
+  const [typed, setReplicas] = useState<string | null>(null)
+  const replicas = typed ?? (target.replicas === undefined ? '' : String(target.replicas))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [done, setDone] = useState<string | null>(null)
 
   /*
    * Whether an autoscaler owns this number.
@@ -120,10 +120,9 @@ export function WorkloadActionPanel({
       const result = scaling
         ? await scaleWorkload(cluster.id, target.kind, target.name, target.namespace, count)
         : await restartWorkload(cluster.id, target.kind, target.name, target.namespace)
-      setDone(result.message)
-      // The drawer behind this panel, and the list behind that, are now both
-      // wrong; refreshing them is the whole point of having acted here.
-      await onDone?.()
+      followWrite()
+      report({ tone: 'ok', title: scaling ? 'Scaled' : 'Restarting', body: result.message })
+      onClose()
     } catch (err) {
       setError(
         errorMessage(
@@ -133,37 +132,48 @@ export function WorkloadActionPanel({
             : 'The cluster refused to restart this workload.',
         ),
       )
-    } finally {
       setBusy(false)
     }
   }
 
   return (
-    <form
-      className="flex flex-col gap-3 rounded-card border border-accent/40 bg-accent-soft/40 p-3"
+    <Sheet
+      title={`${scaling ? 'Scale' : 'Restart'} ${target.label}`}
+      eyebrow={cluster.name}
+      onClose={onClose}
       onSubmit={(event) => {
         event.preventDefault()
-        if (!done) void run()
+        if (valid || !scaling) void run()
       }}
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button
+            type="submit"
+            variant="primary"
+            disabled={busy || (scaling && !valid)}
+            data-autofocus={scaling ? undefined : true}
+          >
+            {scaling ? (
+              <SlidersHorizontal aria-hidden="true" className="size-4" />
+            ) : (
+              <RotateCcw aria-hidden="true" className="size-4" />
+            )}
+            {busy ? 'Working…' : scaling ? 'Scale' : 'Restart'}
+          </Button>
+        </>
+      }
     >
-      <div className="flex items-start gap-2">
-        <h3 className="min-w-0 flex-1 text-body font-semibold text-fg">
-          {scaling ? 'Scale workload' : 'Rollout restart'}
-        </h3>
-        <button
-          type="button"
-          onClick={onClose}
-          className="grid size-6 shrink-0 place-items-center rounded-control text-muted transition-colors hover:bg-raised hover:text-fg"
-        >
-          <X aria-hidden="true" className="size-3.5" />
-          <span className="sr-only">Cancel</span>
-        </button>
+      <div>
+        <p className="font-data text-body font-medium break-all text-fg">{target.name}</p>
+        {target.namespace ? <p className="text-meta text-faint">{target.namespace}</p> : null}
       </div>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
-      {done ? <Notice tone="ok">{done}</Notice> : null}
 
-      {!done && scaling ? (
+      {scaling ? (
         <>
           <Field
             label="Replicas"
@@ -173,7 +183,7 @@ export function WorkloadActionPanel({
                 ? `Between 0 and ${MAX_REPLICAS}.`
                 : `Currently ${target.replicas}. Between 0 and ${MAX_REPLICAS}.`
             }
-            error={valid ? undefined : `Enter a whole number between 0 and ${MAX_REPLICAS}.`}
+            error={valid || typed === null ? undefined : `Enter a whole number between 0 and ${MAX_REPLICAS}.`}
           >
             <TextInput
               id="workload-replicas"
@@ -182,6 +192,7 @@ export function WorkloadActionPanel({
               max={MAX_REPLICAS}
               step={1}
               autoFocus
+              onFocus={(event) => event.target.select()}
               value={replicas}
               onChange={(event) => setReplicas(event.target.value)}
             />
@@ -194,38 +205,14 @@ export function WorkloadActionPanel({
             </Notice>
           ) : null}
         </>
-      ) : null}
-
-      {!done && !scaling ? (
+      ) : (
         <>
-          <Notice tone="warn">
-            Restarts pods serving traffic. One replica means brief downtime.
-          </Notice>
+          <p className="text-body text-muted">
+            Replaces its pods one batch at a time. One replica means brief downtime.
+          </p>
           <ManagedByNotice managed={target.managedBy} label={target.label} act="restart" />
         </>
-      ) : null}
-
-      <div className="flex items-center justify-end gap-2">
-        {done ? (
-          <Button type="button" onClick={onClose}>
-            Done
-          </Button>
-        ) : (
-          <>
-            <Button type="button" variant="ghost" onClick={onClose} disabled={busy}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" disabled={busy || (scaling && !valid)}>
-              {scaling ? (
-                <SlidersHorizontal aria-hidden="true" className="size-4" />
-              ) : (
-                <RotateCcw aria-hidden="true" className="size-4" />
-              )}
-              {busy ? 'Working…' : scaling ? 'Scale' : 'Restart'}
-            </Button>
-          </>
-        )}
-      </div>
-    </form>
+      )}
+    </Sheet>
   )
 }

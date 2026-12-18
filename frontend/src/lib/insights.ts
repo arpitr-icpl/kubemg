@@ -69,6 +69,7 @@ export type PodBucket =
   | 'pending'
   | 'failed'
   | 'succeeded'
+  | 'terminating'
   | 'unknown'
   | 'restarting'
 
@@ -215,6 +216,9 @@ export function podBucket(pod: Pod): Exclude<PodBucket, 'all' | 'restarting'> {
       // failing stays in the Running phase indefinitely, and that is exactly
       // the state a phase-only summary would call healthy.
       return pod.ready === pod.total ? 'running' : 'notready'
+    // Told to go and on its way out: not healthy, and nothing to look into.
+    case 'Terminating':
+      return 'terminating'
     default:
       return 'unknown'
   }
@@ -239,6 +243,7 @@ export function matchesPodBucket(pod: Pod, bucket: InsightBucket): boolean {
     case 'pending':
     case 'failed':
     case 'succeeded':
+    case 'terminating':
     case 'unknown':
       return podBucket(pod) === bucket
     default:
@@ -483,6 +488,7 @@ export function podInsights(
     pending: 0,
     failed: 0,
     succeeded: 0,
+    terminating: 0,
     unknown: 0,
   }
 
@@ -516,7 +522,7 @@ export function podInsights(
       alerts.push({ ...base, reason: `${pod.ready}/${pod.total} ready`, tone: 'warn', rank: 2 })
     } else if (bucket === 'pending') {
       alerts.push({ ...base, reason: 'Pending', tone: 'warn', rank: 2 })
-    } else if (pod.restarts >= RESTART_ALERT) {
+    } else if (bucket !== 'terminating' && pod.restarts >= RESTART_ALERT) {
       alerts.push({
         ...base,
         reason: `${pod.restarts} restarts`,
@@ -537,6 +543,7 @@ export function podInsights(
     ['pending', 'Pending', 'warn'],
     ['failed', 'Failed', 'bad'],
     ['unknown', 'Unknown', 'warn'],
+    ['terminating', 'Terminating', 'idle'],
     ['succeeded', 'Succeeded', 'idle'],
   ]
   for (const [id, name, tone] of buckets) {

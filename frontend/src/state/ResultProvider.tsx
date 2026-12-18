@@ -38,8 +38,9 @@ const TONE: Record<ResultReport['tone'], { plate: string; icon: ReactNode }> = {
  * object a page is about sends the reader back to the list, and the sentence
  * saying it worked must not be torn down on the way.
  *
- * It sits over the page and under a `Sheet` (z-30, beside the shell dock): a
- * result is about the thing behind it, never a surface anybody works in.
+ * It sits over the page and a drawer (a `Sheet` is z-40), because an act started
+ * in a drawer is answered while it is still open, and under a question and the
+ * palette (z-50).
  */
 export function ResultProvider({ children }: { children: ReactNode }) {
   const [entries, setEntries] = useState<Entry[]>([])
@@ -77,7 +78,7 @@ export function ResultProvider({ children }: { children: ReactNode }) {
           // `polite` rather than `assertive`: a result is worth hearing at the
           // next pause, never worth interrupting what is being read.
           aria-live="polite"
-          className="pointer-events-none fixed right-4 bottom-4 z-30 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
+          className="pointer-events-none fixed right-4 bottom-4 z-45 flex w-[min(24rem,calc(100vw-2rem))] flex-col gap-2"
         >
           {entries.map((entry) => (
             <div

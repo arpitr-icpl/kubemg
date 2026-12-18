@@ -101,6 +101,20 @@ Every editing surface is a `Sheet`. Widths are `md`, `lg`, `xl`, `2xl` and
 `wide` - 520, 680, 900, 1100 pixels and 85vw. A new modal shape is almost always
 a `Sheet` that has not been recognised as one.
 
+**The width decides where it stands.** `md`, the default, is a dialog in the
+middle of the screen: a confirmation, a replica count, a form of a few fields.
+Anything wider opens from the right, because it holds an object, a manifest or a
+long form and is read beside the list it came from. Pick the width by what is
+inside and the place follows; nothing sets it by hand.
+
+**A dialog that did what it was asked closes.** The result is said by
+`useResult` in the corner, and `followWrite` (`lib/live.ts`) re-reads every live
+read on the page at once and again after 3, 10 and 35 seconds, quietly, because
+a deleted pod is still shutting down and a scaled one is not scheduled yet. It
+stays open only to say what was refused. Call `followWrite` after any write to a
+cluster, rather than handing a refresh from one component to the next. A read
+too expensive for the live cadence joins with `useAfterWrite`.
+
 Two exceptions exist and both are deliberate. **Cluster registration is a page,
 not a drawer** (`/clusters/new`), because it is a five-step process where the
 record is created halfway through and steps one and two lock afterwards.
@@ -216,7 +230,7 @@ A list page (the Administration pages are the pattern) opens on a row of
 with its tone's glyph.
 
 Every overlay is one family. A `Sheet` is the editing surface; a `Dialog` is a
-centred question with two answers, which is what a confirmation is. Both join
+question with two answers and nothing to type or report back. Both join
 the same overlay stack: only the topmost answers Escape and holds Tab, focus
 moves in when it opens and back to the opener when it closes. A destructive
 `Dialog` is an `alertdialog` and opens on Cancel. Navigation that should look

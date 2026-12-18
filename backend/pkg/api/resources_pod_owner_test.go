@@ -86,3 +86,18 @@ func TestPodViewCarriesTheLastTerminationReason(t *testing.T) {
 		t.Fatalf("side last termination = %q, want empty", got)
 	}
 }
+
+// A deleted pod stays in phase Running until its grace period is over. The list
+// says what kubectl says, or a delete looks as if nothing happened.
+func TestADeletedPodReadsTerminating(t *testing.T) {
+	view := podViewFrom(t, `{
+		"metadata": {"name": "api-1", "deletionTimestamp": "2026-12-18T10:00:00Z"},
+		"spec": {}, "status": {"phase": "Running"}
+	}`)
+	if view.Phase != "Terminating" {
+		t.Fatalf("phase = %q, want Terminating", view.Phase)
+	}
+	if state, word := podState(view); state != trafficWarn || word != "terminating" {
+		t.Fatalf("traffic state = %s %q, want a warning that it is terminating", state, word)
+	}
+}

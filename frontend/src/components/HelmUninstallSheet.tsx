@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Loader2, Trash2 } from 'lucide-react'
 import { errorMessage, uninstallHelmRelease } from '../api/client'
+import { followWrite } from '../lib/live'
+import { useResult } from '../state/result-context'
 import type { Cluster, HelmRelease, HelmUninstallResult } from '../api/types'
 import { HelmObjectTable } from './HelmObjectReport'
 import { Button, Notice, Sheet } from './primitives'
@@ -34,14 +36,12 @@ export function HelmUninstallSheet({
   cluster,
   release,
   onClose,
-  onDone,
 }: {
   cluster: Cluster
   release: HelmRelease
   onClose: () => void
-  /** Re-reads the list behind this sheet, which is now describing the past. */
-  onDone?: () => Promise<void> | void
 }) {
+  const report = useResult()
   const [result, setResult] = useState<HelmUninstallResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -52,8 +52,13 @@ export function HelmUninstallSheet({
     setError(null)
     try {
       const answer = await uninstallHelmRelease(cluster.id, release.name, release.namespace)
+      followWrite()
+      if (answer.removed) {
+        report({ tone: 'ok', title: 'Uninstalled', body: answer.message })
+        onClose()
+        return
+      }
       setResult(answer)
-      await onDone?.()
     } catch (err) {
       // The cluster's own words, or KubeMG's own refusal. A scoped grant is
       // told before the first delete which object it may not remove, and
@@ -70,7 +75,8 @@ export function HelmUninstallSheet({
       onClose={onClose}
       eyebrow={`Revision ${release.revision} in ${release.namespace}`}
       title={`Uninstall ${release.name}`}
-      width="lg"
+      // What was left behind is a table of objects, which needs the room.
+      width={result ? 'lg' : 'md'}
       footer={
         result ? (
           <Button variant="ghost" onClick={onClose}>
@@ -78,7 +84,7 @@ export function HelmUninstallSheet({
           </Button>
         ) : (
           <>
-            <Button variant="ghost" onClick={onClose} disabled={busy}>
+            <Button variant="ghost" onClick={onClose} disabled={busy} data-autofocus>
               Cancel
             </Button>
             <Button variant="danger" onClick={run} disabled={busy}>
@@ -96,11 +102,7 @@ export function HelmUninstallSheet({
       <div className="flex flex-col gap-3">
         {result ? (
           <>
-            {result.removed ? (
-              <Notice tone="ok">{result.message}</Notice>
-            ) : (
-              <Notice tone="error">{result.error ?? result.message}</Notice>
-            )}
+            <Notice tone="error">{result.error ?? result.message}</Notice>
             <Notice tone="info">{result.hook_notice}</Notice>
             {result.objects ? <HelmObjectTable objects={result.objects} /> : null}
           </>

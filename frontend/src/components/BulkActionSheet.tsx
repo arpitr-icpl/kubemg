@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Ban,
   Check,
@@ -27,7 +27,9 @@ import {
   managedSelectionNotice,
 } from '../lib/managedBy'
 import type { BulkActionName, SelectedRow } from '../lib/selection'
+import { followWrite } from '../lib/live'
 import { BULK_ACTION_LABEL } from '../lib/selection'
+import { useResult } from '../state/result-context'
 import { Button, Notice, Sheet } from './primitives'
 
 /*
@@ -45,6 +47,10 @@ import { Button, Notice, Sheet } from './primitives'
  * reports per row rather than as one success or one failure. Four deleted, one
  * refused by RBAC and three still pending is the honest outcome of a mixed
  * selection, and no single response could carry it.
+ *
+ * A run where everything landed closes itself: the result is said in the corner
+ * and the page behind re-reads quietly. It stays open only to say what was
+ * refused, which is the one outcome that needs reading row by row.
  *
  * The calls are sequential. A selection is small (it is what fits on a screen
  * and was ticked by hand), and the thing on the other end is somebody's API
@@ -75,13 +81,31 @@ const ACTION_ICON: Record<BulkActionName, typeof Trash2> = {
  * the list when it comes back.
  */
 const ACTION_BLURB: Record<BulkActionName, string> = {
-  delete: 'Removes these objects and anything they own. A controller may replace them.',
+  delete: 'Anything they own goes with them. A controller may replace them.',
   restart: 'Replaces every pod these workloads own, one batch at a time.',
   suspend: 'Stops the schedule firing. Runs in flight continue.',
   resume: 'The schedule fires again at its next time. Missed runs are not made up.',
   cordon: 'Stops new pods landing on this node. Running pods stay.',
   uncordon: 'New pods can land on this node again.',
   run: 'Creates a Job now from the template. Delete it yourself when done.',
+}
+
+/** The same, over one object. */
+const ONE_BLURB: Record<BulkActionName, string> = {
+  ...ACTION_BLURB,
+  delete: 'Anything it owns goes with it. A controller may replace it.',
+  restart: 'Replaces every pod it owns, one batch at a time.',
+}
+
+/** The same acts once they landed. A delete is still only a request. */
+const ACTION_DONE: Record<BulkActionName, string> = {
+  delete: 'Marked for deletion',
+  restart: 'Restarting',
+  suspend: 'Suspended',
+  resume: 'Resumed',
+  cordon: 'Cordoned',
+  uncordon: 'Uncordoned',
+  run: 'Job created',
 }
 
 /**
@@ -103,18 +127,24 @@ export function BulkActionSheet({
   action,
   rows,
   onClose,
-  onDone,
 }: {
   cluster: Cluster
   action: BulkActionName
   rows: SelectedRow[]
   onClose: () => void
-  /** Re-reads the list behind this sheet, which is now describing the past. */
-  onDone?: () => Promise<void> | void
 }) {
+  const report = useResult()
   const [outcomes, setOutcomes] = useState<Record<string, RowOutcome>>({})
   const [busy, setBusy] = useState(false)
   const [ran, setRan] = useState(false)
+  // Closing does not stop a run, so what it came to has to be said elsewhere.
+  const open = useRef(true)
+  useEffect(() => {
+    open.current = true
+    return () => {
+      open.current = false
+    }
+  }, [])
 
   const Icon = ACTION_ICON[action]
   const destructive = action === 'delete'
@@ -125,9 +155,11 @@ export function BulkActionSheet({
   // One Kind, or several. "3 Pods" is worth saying; "5 objects" is what a mixed
   // selection honestly is, and inventing a plural for it would be worse.
   const kinds = new Set(rows.map((row) => row.label))
-  const subject =
-    kinds.size === 1
-      ? `${rows.length} ${[...kinds][0]}${rows.length === 1 ? '' : 's'}`
+  const only = rows.length === 1 ? rows[0] : null
+  const subject = only
+    ? only.label
+    : kinds.size === 1
+      ? `${rows.length} ${[...kinds][0]}s`
       : `${rows.length} objects`
 
   async function run() {
@@ -136,10 +168,13 @@ export function BulkActionSheet({
     setRan(true)
     setOutcomes(Object.fromEntries(rows.map((row) => [row.key, { state: 'pending' as const }])))
 
+    let refused = 0
+    let message = ''
     for (const row of rows) {
       setOutcomes((current) => ({ ...current, [row.key]: { state: 'running' } }))
       try {
         const result = await runOne(cluster.id, action, row)
+        message = result
         setOutcomes((current) => ({
           ...current,
           [row.key]: { state: 'done', message: result },
@@ -149,6 +184,7 @@ export function BulkActionSheet({
         // answering — the call is impersonated like every other — and
         // translating that into "something went wrong" would hide the one
         // sentence that says what to do about it.
+        refused += 1
         setOutcomes((current) => ({
           ...current,
           [row.key]: { state: 'failed', message: errorMessage(err, 'The cluster refused this.') },
@@ -157,9 +193,23 @@ export function BulkActionSheet({
     }
 
     setBusy(false)
-    // Refreshed once, at the end: a list re-read after every row would redraw
-    // the table under the panel eight times.
-    await onDone?.()
+    // Once, at the end: a page re-read after every row would redraw the table
+    // behind this eight times.
+    if (refused < rows.length) followWrite()
+    if (refused === 0) {
+      report({
+        tone: 'ok',
+        title: ACTION_DONE[action],
+        // Firing a schedule made something with a name of its own.
+        body: only ? (action === 'run' ? message : only.name) : subject,
+      })
+      if (open.current) onClose()
+    } else if (!open.current) {
+      report({
+        tone: refused === rows.length ? 'error' : 'warn',
+        title: `${label} ${subject}: ${refused} of ${rows.length} refused`,
+      })
+    }
   }
 
   const failed = rows.filter((row) => outcomes[row.key]?.state === 'failed').length
@@ -167,14 +217,19 @@ export function BulkActionSheet({
 
   return (
     <Sheet
-      width="lg"
       eyebrow={cluster.name}
       title={`${label} ${subject}`}
       onClose={onClose}
       footer={
         <>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            {ran && !busy ? 'Close' : 'Cancel'}
+          {/* A destructive question opens on its way out, as a confirmation does. */}
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onClose}
+            data-autofocus={destructive ? true : undefined}
+          >
+            {ran ? 'Close' : 'Cancel'}
           </Button>
           {ran ? null : (
             <Button
@@ -182,28 +237,29 @@ export function BulkActionSheet({
               variant={destructive ? 'danger' : 'primary'}
               onClick={() => void run()}
               disabled={busy || rows.length === 0}
+              data-autofocus={destructive ? undefined : true}
             >
               <Icon aria-hidden="true" className="size-4" />
-              {label} {subject}
+              {only ? label : `${label} ${subject}`}
             </Button>
           )}
         </>
       }
     >
-      <Notice tone={destructive ? 'warn' : 'info'}>{ACTION_BLURB[action]}</Notice>
+      {ran ? null : (
+        <p className="text-body text-muted">
+          {only ? ONE_BLURB[action] : ACTION_BLURB[action]}
+          {only ? null : ' Each one is a separate call, and some may be refused.'}
+        </p>
+      )}
 
       {/* Before the click, like the RBAC line below: something else writing
           these objects is a reason to stop, not something to learn afterwards. */}
       {managed && !ran ? <Notice tone={managed.tone}>{managed.text}</Notice> : null}
 
-      {ran ? null : (
-        <p className="text-meta text-muted">Each one is a separate call. Some may be refused.</p>
-      )}
-
-      {ran && !busy ? (
-        <Notice tone={failed > 0 ? (done > 0 ? 'warn' : 'error') : 'ok'}>
-          {done} of {rows.length} went through
-          {failed > 0 ? `, ${failed} refused` : ''}.
+      {ran && !busy && failed > 0 && !only ? (
+        <Notice tone={done > 0 ? 'warn' : 'error'}>
+          {done} of {rows.length} went through, {failed} refused.
         </Notice>
       ) : null}
 
@@ -218,7 +274,7 @@ export function BulkActionSheet({
             <li key={row.key} className="flex items-start gap-2.5 px-3 py-2">
               <OutcomeGlyph state={outcome?.state} />
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-data text-body text-fg">{row.name}</span>
+                <span className="block font-data text-body break-all text-fg">{row.name}</span>
                 <span className="block truncate text-meta text-faint">
                   {row.label}
                   {row.namespace ? ` · ${row.namespace}` : ''}
