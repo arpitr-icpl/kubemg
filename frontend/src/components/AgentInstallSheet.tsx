@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AlertTriangle, Download } from 'lucide-react'
-import { errorMessage, fetchAgentInstall } from '../api/client'
-import type { AgentInstall, Cluster } from '../api/types'
+import { confirmAgentTeamGroups, errorMessage, fetchAgentInstall } from '../api/client'
+import type { AgentInstall, AgentTeamGroups, Cluster } from '../api/types'
 import { downloadLinkState, saveManifest } from '../lib/agentInstall'
-import { Button, CodeBlock, DetailList, Notice, Sheet } from './primitives'
+import { Button, CodeBlock, DetailList, InfoTip, Notice, Sheet } from './primitives'
 import { CardSkeleton } from './SkeletonLoader'
 import { YamlView } from './YamlView'
 
@@ -190,7 +190,96 @@ export function AgentInstallSheet({
       {error ? <Notice tone="error">{error}</Notice> : null}
       {!install && !error ? <CardSkeleton lines={4} label="Rendering the install package" /> : null}
       {install ? <AgentInstallBody install={install} onRenew={renew} /> : null}
+      {install ? (
+        <TeamGroupsPanel
+          cluster={cluster}
+          install={install}
+          onConfirmed={(state) => setInstall({ ...install, ...state })}
+        />
+      ) : null}
     </Sheet>
+  )
+}
+
+function GroupList({ names }: { names: string[] }) {
+  return (
+    <>
+      {names.map((name, i) => (
+        <span key={name}>
+          {i > 0 ? ', ' : null}
+          <code className="font-data">kubemg:g:{name}</code>
+        </span>
+      ))}
+    </>
+  )
+}
+
+/**
+ * TeamGroupsPanel says which KubeMG groups this package lets the agent assert,
+ * and which of them KubeMG actually asserts yet.
+ *
+ * The agent may only impersonate groups its ClusterRole names, so a group's
+ * first grant on a cluster needs this package re-applied there. Until then the
+ * group is *waiting*: KubeMG leaves it off every call, because the cluster would
+ * refuse the whole call - base role included - for a group the agent may not
+ * claim. Nothing can observe the re-apply from here (the agent may not read its
+ * own ClusterRole), so the administrator who ran it says so. What is confirmed
+ * is the list this package shows, never more.
+ */
+export function TeamGroupsPanel({
+  cluster,
+  install,
+  onConfirmed,
+}: {
+  cluster: Cluster
+  install: AgentInstall
+  onConfirmed: (state: AgentTeamGroups) => void
+}) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const teams = install.team_groups ?? []
+  const waiting = install.waiting_team_groups ?? []
+  const confirmed = install.confirmed_team_groups ?? []
+  if (teams.length === 0) return null
+
+  const confirm = () => {
+    setBusy(true)
+    setError(null)
+    confirmAgentTeamGroups(cluster.id, teams)
+      .then(onConfirmed)
+      .catch((err) => setError(errorMessage(err, 'Could not record the re-apply.')))
+      .finally(() => setBusy(false))
+  }
+
+  return (
+    <section className="flex flex-col gap-2.5 border-t border-line-soft pt-4">
+      <h3 className="flex items-center gap-1 text-heading text-fg">
+        Team groups
+        <InfoTip
+          label="About Team groups"
+          tip="The cluster sees a group's members under this name, so a Role bound to it applies to the whole team."
+        />
+      </h3>
+      {confirmed.length > 0 ? (
+        <p className="text-body text-muted">
+          Active: <GroupList names={confirmed} />
+        </p>
+      ) : null}
+      {waiting.length > 0 ? (
+        <Notice tone="warn">
+          Waiting for the agent re-apply: <GroupList names={waiting} />. Apply this package, then
+          confirm. Members keep their role meanwhile.
+        </Notice>
+      ) : null}
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {waiting.length > 0 ? (
+        <div>
+          <Button variant="primary" onClick={confirm} disabled={busy}>
+            {busy ? 'Recording...' : 'I re-applied this package'}
+          </Button>
+        </div>
+      ) : null}
+    </section>
   )
 }
 

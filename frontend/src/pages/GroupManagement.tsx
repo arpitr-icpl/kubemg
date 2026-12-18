@@ -9,6 +9,7 @@ import {
   fetchGroups,
   fetchUsers,
   removeGroupMember,
+  updateGroupK8sName,
 } from '../api/client'
 import type { Group, SystemRole, User } from '../api/types'
 import { AppShell } from '../components/AppShell'
@@ -18,6 +19,7 @@ import {
   EmptyState,
   Field,
   IconButton,
+  InfoTip,
   Notice,
   Panel,
   Pill,
@@ -26,6 +28,7 @@ import {
   StatTile,
   TextInput,
 } from '../components/primitives'
+import { teamGroupSlug, validTeamGroupName } from '../lib/teamGroup'
 import { relativeAge } from '../lib/time'
 import { useConfirm } from '../state/confirm-context'
 import { useResult } from '../state/result-context'
@@ -103,11 +106,23 @@ export function GroupManagement() {
     }
   }
 
+  async function rename(group: Group, k8sName: string) {
+    await run(
+      group.id,
+      `Could not set the Kubernetes name of ${group.name}.`,
+      () => updateGroupK8sName(group.id, k8sName),
+      {
+        title: `Set the Kubernetes name of ${group.name}`,
+        body: `Clusters see it as kubemg:g:${k8sName} once the agent re-apply is confirmed there.`,
+      },
+    )
+  }
+
   async function remove(group: Group) {
     const confirmed = await confirm({
       eyebrow: 'Group',
       title: `Delete ${group.name}?`,
-      body: 'Members lose every cluster grant they only held through this group, at their next call. Grants they hold directly are unaffected.',
+      body: `Members lose every cluster grant they only held through this group, at their next call. Grants they hold directly are unaffected.${group.team_group ? ` Role bindings in clusters stay bound to ${group.team_group}: remove them too, or a group later created under this name inherits them.` : ''}`,
       confirmLabel: 'Delete',
     })
     if (!confirmed) return
@@ -195,6 +210,7 @@ export function GroupManagement() {
                   )
                 }
                 onDelete={() => remove(group)}
+                onRename={(k8sName) => rename(group, k8sName)}
               />
             ))}
           </div>
@@ -222,6 +238,7 @@ function GroupCard({
   onAdd,
   onRemove,
   onDelete,
+  onRename,
 }: {
   group: Group
   users: User[]
@@ -230,6 +247,7 @@ function GroupCard({
   onAdd: (userId: number) => Promise<void>
   onRemove: (userId: number) => Promise<void>
   onDelete: () => void
+  onRename: (k8sName: string) => Promise<void>
 }) {
   const [pending, setPending] = useState('')
 
@@ -255,6 +273,7 @@ function GroupCard({
         </IconButton>
       }
     >
+      <KubernetesName group={group} busy={busy} onRename={onRename} />
       <ul className="flex flex-col">
         {members.map((member) => (
           <li
@@ -311,6 +330,69 @@ function GroupCard({
   )
 }
 
+const K8S_NAME_INFO =
+  'Clusters see the group under this name, so a Role can be bound to the team. It is fixed once a cluster confirms it.'
+
+/**
+ * The name a cluster is told, so an operator binding a Role to this team can
+ * copy it. It can be set until a cluster has confirmed it; after that it is
+ * fixed, because Role bindings there are bound to it.
+ */
+function KubernetesName({
+  group,
+  busy,
+  onRename,
+}: {
+  group: Group
+  busy: boolean
+  onRename: (k8sName: string) => Promise<void>
+}) {
+  const [draft, setDraft] = useState(group.k8s_name)
+  const name = draft.trim()
+  const valid = validTeamGroupName(name)
+  const id = `k8s-name-${group.id}`
+
+  if (group.k8s_name_locked) {
+    return (
+      <div className="border-b border-line-soft px-5 py-3">
+        <span className="flex min-h-5 items-center gap-1">
+          <span className="label">Kubernetes name</span>
+          <InfoTip
+            label="About Kubernetes name"
+            tip="Fixed, because a cluster confirmed it and Role bindings may be bound to it."
+          />
+        </span>
+        <code className="font-data text-body break-all text-fg">{group.team_group}</code>
+      </div>
+    )
+  }
+
+  return (
+    <form
+      className="border-b border-line-soft px-5 py-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void onRename(name)
+      }}
+    >
+      <Field
+        label="Kubernetes name"
+        htmlFor={id}
+        info={K8S_NAME_INFO}
+        hint={group.team_group || 'Not set, so clusters do not see this group.'}
+        error={name && !valid ? "Lowercase letters, digits and '-', at most 63." : undefined}
+      >
+        <div className="flex items-center gap-2">
+          <TextInput id={id} value={draft} onChange={(event) => setDraft(event.target.value)} />
+          <Button type="submit" disabled={busy || !valid || name === group.k8s_name}>
+            Save
+          </Button>
+        </div>
+      </Field>
+    </form>
+  )
+}
+
 function CreateGroupSheet({
   onClose,
   onCreated,
@@ -319,16 +401,27 @@ function CreateGroupSheet({
   onCreated: () => Promise<void>
 }) {
   const [name, setName] = useState('')
+  // The Kubernetes name follows the display name until somebody types one: it is
+  // what Role bindings on the clusters are bound to.
+  const [k8sName, setK8sName] = useState('')
+  const [k8sNameEdited, setK8sNameEdited] = useState(false)
   const [description, setDescription] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const kubernetesName = k8sNameEdited ? k8sName : teamGroupSlug(name)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!validTeamGroupName(kubernetesName)) {
+      setError(
+        'The Kubernetes name must be at most 63 lowercase letters, digits and "-", starting and ending with a letter or digit.',
+      )
+      return
+    }
     setBusy(true)
     setError(null)
     try {
-      await createGroup(name.trim(), description.trim())
+      await createGroup(name.trim(), description.trim(), kubernetesName)
       await onCreated()
     } catch (err) {
       setError(errorMessage(err, 'Could not create the group.'))
@@ -357,9 +450,27 @@ function CreateGroupSheet({
           id="group_name"
           required
           autoFocus
-          placeholder="platform"
+          placeholder="Platform Team"
           value={name}
           onChange={(event) => setName(event.target.value)}
+        />
+      </Field>
+
+      <Field
+        label="Kubernetes name"
+        htmlFor="group_k8s_name"
+        info={K8S_NAME_INFO}
+        hint={`kubemg:g:${kubernetesName || '<name>'}`}
+      >
+        <TextInput
+          id="group_k8s_name"
+          required
+          placeholder="platform-team"
+          value={kubernetesName}
+          onChange={(event) => {
+            setK8sName(event.target.value)
+            setK8sNameEdited(true)
+          }}
         />
       </Field>
 
