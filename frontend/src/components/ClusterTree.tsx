@@ -121,7 +121,7 @@ const PAGE_ROWS: readonly PageEntry[] = [
   { page: 'integrations', label: 'Integrations', icon: Plug },
   // The shell is deliberately absent: it is not a page somebody browses to, it
   // is what they reach for mid-question from whatever page raised the question.
-  // It lives as one icon in the header instead — see AppShell.
+  // It lives as one icon in the header instead — see Deck.
 ]
 
 const INSIGHT_ROWS: readonly PageEntry[] = [
@@ -320,6 +320,19 @@ export function ClusterTree({
     },
     [collapsed, needle, selected, page],
   )
+
+  // Arriving somewhere spends the search that found it, and opens the section
+  // the new page is in if it had been folded away: the current row is never out
+  // of sight. What else is folded stays as the reader left it.
+  const [lastPath, setLastPath] = useState(pathname)
+  if (lastPath !== pathname) {
+    setLastPath(pathname)
+    setFilter('')
+    const holding = groups.filter((group) => holdsSelection(group, selected, page))
+    if (holding.some((group) => collapsed[group.id])) {
+      setCollapsed({ ...collapsed, ...Object.fromEntries(holding.map((group) => [group.id, false])) })
+    }
+  }
 
   return (
     <div className="flex min-h-0 flex-col">

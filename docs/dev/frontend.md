@@ -72,6 +72,29 @@ Streaming reads - logs and the terminal - use `fetch` and `WebSocket` against th
 proxy URL directly, bypassing axios. `PodTerminal` is **lazy-loaded**, because
 xterm is about 290 kB and must not sit in the main bundle.
 
+## Moving between pages
+
+`Deck` is the sidebar, the search bar and the footer. It is mounted once, by
+`RequireAuth`, and stays while the page inside it changes. A page draws
+`AppShell`, which is only its heading row and body. Do not draw a page's own
+chrome around it: what is rebuilt on a click loses its scroll, its folded
+sections and its footer, and the reader sees it happen.
+
+Every page is a file of its own, listed in `pages/registry.ts` and fetched when
+it is first wanted. A new page is added there, not imported in `App.tsx`;
+`registry.test.ts` fails otherwise. Once the open page has settled the rest are
+fetched one at a time, administration only for administrators, so the next click
+rarely waits. When it does, the page on screen stays until the next is ready.
+
+A tab left open across an upgrade asks for a file the new release does not have.
+The server answers 404 rather than the console's HTML, and `PageBoundary` offers
+a reload. It does not reload by itself, because that would close a terminal open
+in the shell dock.
+
+A skeleton keeps its place from the first frame but shows itself after 120 ms.
+Most reads answer sooner, and a skeleton drawn for a tenth of a second is a
+flash.
+
 ## Surfaces
 
 Every editing surface is a `Sheet`. Widths are `md`, `lg`, `xl`, `2xl` and

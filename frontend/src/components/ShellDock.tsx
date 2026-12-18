@@ -139,7 +139,7 @@ export function ShellDock() {
        * It sits over the *work surface*, not over the whole window: the rail and
        * the tree stay reachable, which is what makes "open a shell, go look at
        * something, come back" work at all. `--deck-main-inset` is where that
-       * surface starts, published by AppShell — the dock cannot read the tree's
+       * surface starts, published by Deck — the dock cannot read the tree's
        * collapsed state directly, because it is deliberately mounted outside it.
        *
        * z-30 puts it over the header and the tree and under a Sheet and the

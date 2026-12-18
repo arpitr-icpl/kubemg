@@ -10,10 +10,10 @@ import { createContext, useContext } from 'react'
  * console, the shape AWS CloudShell and a browser's own devtools both settle
  * on, and it keeps running while they navigate.
  *
- * That last part is why this is a context rather than component state: `AppShell`
- * is rendered by each page, so a dock living inside it would be torn down and
- * its session dropped on every click. The dock is mounted once, above the
- * router's outlet, and the header button reaches it through here.
+ * That last part is why this is a context rather than component state: the
+ * deck is not drawn on every address, and a dock living inside it would drop its
+ * session on the way through one that has none. The dock is mounted once, above
+ * the router's outlet, and the header button reaches it through here.
  */
 export interface ShellDockState {
   /** Whether the dock is on screen. */
