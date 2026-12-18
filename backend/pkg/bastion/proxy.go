@@ -378,6 +378,9 @@ func (p *Proxy) Handle(c *gin.Context) {
 	// followed log needs one that stays open. Both are streams, and neither
 	// fits the request/response pair below.
 	switch {
+	case spdySession(c.Request, parsed, path):
+		p.refuseSPDYSession(c, tunnel, &event, header)
+		return
 	case wantsUpgrade(parsed):
 		event.Streaming = true
 		// One id for the whole session, carried on both of its audit records and

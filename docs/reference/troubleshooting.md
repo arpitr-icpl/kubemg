@@ -101,6 +101,13 @@ causes, most likely first:
 **`kubectl` fails with a TLS or "bearer token over http" error, but the console works.**
 This is the TLS-off case above. Enable TLS on the bastion.
 
+**`kubectl exec` or `attach` fails naming `KUBECTL_REMOTE_COMMAND_WEBSOCKETS=true`.**
+
+- Cause: your `kubectl` (before 1.31, or with the flag off) uses the older SPDY
+  transport, which is not proxied.
+- Fix: upgrade `kubectl`, or set `KUBECTL_REMOTE_COMMAND_WEBSOCKETS=true`. Any
+  other refusal of an `exec` is the cluster's own answer, in its own words.
+
 **`kubectl port-forward` fails with HTTP `501` naming `KUBECTL_PORT_FORWARD_WEBSOCKETS=true`.**
 
 - Cause: your `kubectl` (before 1.31, or with the flag off) uses the older SPDY
