@@ -10,7 +10,7 @@ import {
 } from '../../api/client'
 import type { SMTPRelay, SMTPSecurity } from '../../api/types'
 import { Button, Field, Notice, Panel, Select, TextInput } from '../../components/primitives'
-import { SettingsLayout } from '../../components/settings/SettingsLayout'
+import { SettingsGrid, SettingsLayout } from '../../components/settings/SettingsLayout'
 import { useUnsavedGuard } from '../../lib/unsavedGuard'
 import { useAuth } from '../../state/auth-context'
 import { useConfirm } from '../../state/confirm-context'
@@ -221,9 +221,11 @@ export function EmailSettings() {
         {notice && !dirty ? <Notice tone="ok">{notice}</Notice> : null}
         {loading ? <p className="text-body text-muted">Loading…</p> : null}
 
+        <SettingsGrid>
         {relay ? (
           <Panel
             title="SMTP relay"
+            className={stored ? undefined : 'xl:col-span-2'}
             info="Password reminders go out 14, 7, 3, 1 and 0 days before expiry. Without a relay no mail is sent."
             bodyClassName="flex flex-col gap-4 p-4"
           >
@@ -336,6 +338,7 @@ export function EmailSettings() {
         {stored ? (
           <Panel
             title="Send a test message"
+            className="self-start"
             bodyClassName="flex flex-col gap-4 p-4"
           >
             <Field
@@ -363,6 +366,7 @@ export function EmailSettings() {
             </div>
           </Panel>
         ) : null}
+        </SettingsGrid>
       </form>
     </SettingsLayout>
   )

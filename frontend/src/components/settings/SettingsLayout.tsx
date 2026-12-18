@@ -7,10 +7,10 @@ import type { DocTarget } from '../../lib/docs'
 import { AppShell } from '../AppShell'
 
 /**
- * The shared frame every settings page renders through: one column at a reading
- * width, its actions in the header.
+ * The shared frame every settings page renders through: the page's full column,
+ * its actions in the header over the same right edge.
  *
- * There is no second column restating what is in force. A field shows its
+ * There is no side column restating what is in force. A field shows its
  * default as its placeholder and an override as its value, which is the same
  * answer in the place somebody is already looking.
  */
@@ -40,12 +40,21 @@ export function SettingsLayout({
       parent={{ label: 'Settings', to: '/admin/settings/general' }}
       actions={actions}
     >
-      <div className="flex min-w-0 max-w-5xl flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         {attention ? <DeploymentAttention /> : null}
         {children}
       </div>
     </AppShell>
   )
+}
+
+/**
+ * A settings form's panels, two to a row where there is room. A single field
+ * stretched over the whole column is as hard to read as one stranded in half of
+ * it. A panel that needs the width takes `xl:col-span-2`.
+ */
+export function SettingsGrid({ children }: { children: ReactNode }) {
+  return <div className="grid min-w-0 gap-4 xl:grid-cols-2">{children}</div>
 }
 
 /**

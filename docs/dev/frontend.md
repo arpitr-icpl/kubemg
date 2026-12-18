@@ -59,6 +59,11 @@ Live reads (`lib/live.ts`) follow five rules:
   reading for a namespace-scoped grant (`cluster.namespaces` non-empty), a
   namespace the grant does not name - the page says so and does not read.
 
+A metrics, logs or alerts read asks `useSource` first. It answers from the
+cluster's registered datasources, so a cluster without one is told so under the
+reading's own title and sent no query: each would be a refused row in the audit
+trail, and a frame that flashes before it says nothing is connected.
+
 State reads as a word, never a spinner. The YAML tab, the logs and terminal tab,
 the fleet capacity fan-out and the wizard's handshake step are deliberately not
 live.
@@ -139,9 +144,17 @@ There are no font CDN calls, and adding one would be a privacy regression rather
 than a convenience.
 
 The sidebar is one card floating 12px in from the window: the cluster rail and
-the panel side by side. The row you are on, and the row under the pointer, fill
-with the `nav-pill` utility (a lime gradient with an ink label, lit by
-`aria-current`); the rail's current cluster carries the `rail-arc` corner.
+the panel side by side. The row you are on fills with the `nav-pill` utility (a
+lime gradient with an ink label, lit by `aria-current`), and the row under the
+pointer takes a tint of it (`rail-hover`), so only one row reads as current. The
+rail's current cluster carries the `rail-arc` corner.
+
+A page's body has one of two widths, and the address decides which
+(`lib/pageWidth.ts`), never the page. A cluster's resource lists, Workloads and
+everything under it in the sidebar, are **wide**: they are short of room for
+columns. Everything else is **centred** at 1440px: the fleet, Administration and
+its settings, your own pages, and the sidebar's Cluster and Insights groups. No page caps itself narrower than its
+column; a settings form puts its panels two to a row with `SettingsGrid`.
 
 A dashboard opens on a `slab` - the one dark plate on a page, ink into moss on
 both decks, with its own `slab-*` text and state tokens and `Button`'s `slab`
@@ -165,7 +178,8 @@ that matches decides what happens to a sentence:
    title.
 
 `src/copyBudget.test.ts` counts the words in each of those places and fails on
-one over its budget. An exception is a row in `copyBudget.allow.ts` with its
+one over its budget. It also refuses a sentence written directly under a section
+title, and more than four words under a tile's figure. An exception is a row in `copyBudget.allow.ts` with its
 reason, and that list may only shrink. `Panel` and `AppShell` take no
 `description`.
 

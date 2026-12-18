@@ -982,7 +982,7 @@ export function Explore() {
     <InsightTrend
       cluster={cluster}
       namespace={namespace}
-      onConfigure={() => navigate(clusterPageHref(cluster.id, 'dashboard'))}
+      onConfigure={() => navigate(clusterPageHref(cluster.id, 'integrations'))}
     />
   ) : undefined
   // The namespace block goes wherever the trend does, over every list whose
@@ -1021,7 +1021,6 @@ export function Explore() {
       // leaf it landed on. "Explore" as a page title would name a destination
       // that no longer exists in the chrome.
       title={item.label}
-      fullWidth
       timeRange
       scope={
         // Namespace is a scope control of the same class as the cluster and

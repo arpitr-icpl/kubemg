@@ -8,7 +8,7 @@ export function SsoSettings() {
     <SettingsLayout
       title="SSO"
     >
-      <div className="flex min-w-0 max-w-5xl flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <SsoSettingsPanel />
       </div>
     </SettingsLayout>

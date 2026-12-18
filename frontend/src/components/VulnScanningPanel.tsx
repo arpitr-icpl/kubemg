@@ -262,9 +262,6 @@ function VulnScanningSheet({
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <h3 className="text-body font-semibold text-fg">Alerts on</h3>
-                    <p className="text-meta text-muted">
-                      Off keeps the connection and stops reading the reports.
-                    </p>
                   </div>
                   <Switch
                     label="Read this cluster's vulnerability reports"
@@ -329,10 +326,6 @@ function VulnScanningSheet({
             ) : step === 'connect' ? (
               <>
                 <h3 className="text-body font-semibold text-fg">Connect</h3>
-                <p className="text-body text-muted">
-                  Trivy Operator&rsquo;s reports are served here. Connecting turns the alerts on for
-                  this cluster; kubemg checks again before it saves.
-                </p>
                 <div>
                   <Button
                     variant="primary"

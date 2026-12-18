@@ -11,7 +11,7 @@ export function AlertingSettings() {
     <SettingsLayout
       title="Alerting"
     >
-      <div className="flex min-w-0 max-w-5xl flex-col gap-4">
+      <div className="flex min-w-0 flex-col gap-4">
         <AlarmSettingsPanel clusters={clusters} />
       </div>
     </SettingsLayout>

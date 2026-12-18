@@ -1,11 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
-import { ExternalLink, Plus, RefreshCw, Table2 } from 'lucide-react'
+import { ExternalLink, RefreshCw, Table2 } from 'lucide-react'
 import type { Cluster, MetricKind, MetricResult, MetricSeries } from '../api/types'
 import { formatCPU, formatMemory } from '../lib/units'
 import { PLOT_FULL, useMetricsQuery } from '../lib/metrics'
 import type { PlotGeometry } from '../lib/metrics'
 import { formatClock, formatInstant } from '../lib/time'
-import { Button, EmptyState, Notice } from './primitives'
+import { MetricsMissing } from './MetricsMissing'
+import { Button, Notice } from './primitives'
 
 /*
  * A time-series chart, drawn as SVG against the deck's own tokens.
@@ -66,12 +67,6 @@ export function MetricsChart({
   pod,
   /** Rendered instead of the chart when the cluster has no metrics datasource. */
   onConfigure,
-  /**
-   * When true and the datasource is absent, renders nothing instead of an empty
-   * state card. Use on sibling charts when a neighbouring chart already carries
-   * the "no datasource" message, so it appears exactly once per section.
-   */
-  suppressMissing,
 }: {
   cluster: Cluster
   title: string
@@ -79,7 +74,6 @@ export function MetricsChart({
   namespace?: string
   pod?: string
   onConfigure?: () => void
-  suppressMissing?: boolean
 }) {
   const { result, loading, error, missing, explore, reload: load } = useMetricsQuery({
     cluster,
@@ -89,24 +83,7 @@ export function MetricsChart({
   })
   const [showTable, setShowTable] = useState(false)
 
-  if (missing) {
-    if (suppressMissing) return null
-    return (
-      <div className="card p-4">
-        <EmptyState
-          title="Not connected"
-          action={
-            onConfigure ? (
-              <Button type="button" onClick={onConfigure}>
-                Connect
-                <Plus aria-hidden="true" className="size-4" />
-              </Button>
-            ) : undefined
-          }
-        />
-      </div>
-    )
-  }
+  if (missing) return <MetricsMissing title={title} onConfigure={onConfigure} />
 
   const series = result?.series ?? []
   const empty = !loading && series.every((entry) => entry.points.length === 0)

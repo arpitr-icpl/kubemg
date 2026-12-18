@@ -63,6 +63,13 @@ describe('SeverityStrip', () => {
     expect(screen.getByText('1 open')).toBeTruthy()
   })
 
+  it('does not say the same figure twice', () => {
+    render(
+      <SeverityStrip distribution={severityDistribution([finding()])} selected={null} onSelect={() => {}} />,
+    )
+    expect(screen.queryByText('1 open')).toBeNull()
+  })
+
   it('says so when a band is fully acknowledged', () => {
     render(
       <SeverityStrip

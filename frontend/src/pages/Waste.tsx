@@ -605,7 +605,6 @@ export function Waste() {
     <AppShell
       title="Cost & waste"
       docs={DOCS.pages.waste}
-      fullWidth
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <Segmented

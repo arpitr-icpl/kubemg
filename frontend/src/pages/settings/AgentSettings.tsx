@@ -4,7 +4,7 @@ import { RotateCcw } from 'lucide-react'
 import { errorMessage, fetchSettings, updateSettings } from '../../api/client'
 import type { SettingsResponse } from '../../api/types'
 import { Button, Field, InfoTip, Notice, Panel, TextInput } from '../../components/primitives'
-import { SettingsLayout } from '../../components/settings/SettingsLayout'
+import { SettingsGrid, SettingsLayout } from '../../components/settings/SettingsLayout'
 import { useUnsavedGuard } from '../../lib/unsavedGuard'
 
 type Draft = {
@@ -159,6 +159,7 @@ export function AgentSettings() {
 
         {settings ? (
           <>
+            <SettingsGrid>
             <Panel
               title="Agent install"
               bodyClassName="flex flex-col gap-4 p-4"
@@ -212,6 +213,7 @@ export function AgentSettings() {
                 long it lives — are the agent's questions. */}
             <Panel
               title="Browser shell"
+              className="xl:row-span-2"
               bodyClassName="flex flex-col gap-4 p-4"
             >
               <span className="flex items-start gap-1">
@@ -306,6 +308,7 @@ export function AgentSettings() {
                 />
               </Field>
             </Panel>
+            </SettingsGrid>
 
             <Notice tone="info">
               A change applies to new install commands. Re-apply the manifest to update running agents.

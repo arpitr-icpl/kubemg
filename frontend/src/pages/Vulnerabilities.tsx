@@ -94,7 +94,6 @@ export function Vulnerabilities() {
   return (
     <AppShell
       title="Vulnerabilities"
-      fullWidth
       actions={
         <>
           {admin ? (

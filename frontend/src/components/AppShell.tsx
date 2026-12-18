@@ -62,6 +62,7 @@ import { ClusterMenu } from './ClusterMenu'
 import { ClusterSwitcher } from './ClusterSwitcher'
 import { ClusterTree } from './ClusterTree'
 import { AccountCard } from './AccountCard'
+import { PAGE_COLUMN, pageWidth } from '../lib/pageWidth'
 import { AppFooter } from './AppFooter'
 import { CommandPalette } from './CommandPalette'
 import { EnvironmentBanner } from './EnvironmentBanner'
@@ -335,7 +336,6 @@ export function AppShell({
   timeRange = false,
   scope,
   scopeAction,
-  fullWidth = false,
   children,
 }: {
   title: string
@@ -369,13 +369,6 @@ export function AppShell({
    * page of its own, and the link belongs next to the thing it is about.
    */
   scopeAction?: ReactNode
-  /**
-   * Drops the 1440px reading-width cap on the content column. Prose and forms
-   * read worse stretched to a wide monitor's full span, but a resource table
-   * has the opposite shape — its columns are what is starved of room, so a
-   * page built around one asks to use whatever the window has.
-   */
-  fullWidth?: boolean
   children: ReactNode
 }) {
   const { user, signOut } = useAuth()
@@ -383,6 +376,7 @@ export function AppShell({
   const { categories } = useInventory()
   const { theme, toggle } = useTheme()
   const { pathname } = useLocation()
+  const width = pageWidth(pathname)
 
   const railScroll = useKeptScroll('rail')
   const panelCluster = clusterIdFromPath(pathname)
@@ -706,7 +700,7 @@ export function AppShell({
         </header>
 
         <main className="min-w-0 flex-1 px-4 pt-5 pb-4 lg:pl-0 xl:pr-6 xl:pb-6">
-          <div className={`mx-auto min-w-0 ${fullWidth ? '' : 'max-w-[1440px]'}`}>
+          <div className={PAGE_COLUMN[width]}>
             {/* The page's own heading row: where you are, and what this page
                 is scoped by and offers. It scrolls with the page; only the
                 search bar above it stays. */}
@@ -764,7 +758,7 @@ export function AppShell({
 
         {/* Below the work rather than beside it, on every page: what release
             this is and where its manual is. See AppFooter. */}
-        <AppFooter />
+        <AppFooter width={width} />
       </div>
 
       <CommandPalette

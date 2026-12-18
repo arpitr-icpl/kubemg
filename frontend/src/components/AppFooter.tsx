@@ -3,6 +3,8 @@ import { ExternalLink, MessageSquarePlus } from 'lucide-react'
 
 import { fetchServerVersion } from '../api/client'
 import type { ServerVersion } from '../api/types'
+import { PAGE_COLUMN } from '../lib/pageWidth'
+import type { PageWidth } from '../lib/pageWidth'
 import { useBranding } from '../state/branding-context'
 import { FeedbackSheet } from './FeedbackSheet'
 
@@ -21,7 +23,7 @@ import { FeedbackSheet } from './FeedbackSheet'
  * loudest. The version is set as data because it is data, like every other version in
  * this console.
  */
-export function AppFooter() {
+export function AppFooter({ width = 'centred' }: { width?: PageWidth }) {
   const [info, setInfo] = useState<ServerVersion | null>(null)
   const [feedback, setFeedback] = useState(false)
   const { branding, loaded } = useBranding()
@@ -49,8 +51,8 @@ export function AppFooter() {
   if (!info && !notice) return null
 
   return (
-    <footer className="mt-2 border-t border-line px-4 py-3 xl:px-6">
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-x-4 gap-y-1">
+    <footer className="mt-2 border-t border-line px-4 py-3 lg:pl-0 xl:pr-6">
+      <div className={`${PAGE_COLUMN[width]} flex flex-wrap items-center gap-x-4 gap-y-1`}>
         {info ? (
           <span className="font-data text-meta text-faint">
             kubemg <span className="text-muted">{info.version}</span>

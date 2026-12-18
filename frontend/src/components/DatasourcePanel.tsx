@@ -36,6 +36,7 @@ import type {
   ObservabilityResponse,
   ObservabilitySource,
 } from '../api/types'
+import { invalidateQueries, queryKey } from '../lib/query'
 import {
   DATASOURCE_KINDS,
   KIND_LABEL,
@@ -93,6 +94,9 @@ export function DatasourcePanel({
   const clusterId = cluster.id
 
   const load = useCallback(async () => {
+    // Every change on this panel ends in this read, and the charts elsewhere ask
+    // the same question through the cache (`useSource`) before they read.
+    invalidateQueries(queryKey('observability', clusterId))
     try {
       setState(await fetchObservability(clusterId))
       setError(null)

@@ -7,7 +7,7 @@ import { BANNER_TONE_CLASS, bannerTone, hasBanner } from '../../lib/branding'
 import { Button, Field, Notice, Panel, Select, TextInput } from '../../components/primitives'
 import { Lockup } from '../../components/Mark'
 import { OrganisationIdentityView } from '../../components/OrganisationIdentity'
-import { SettingsLayout } from '../../components/settings/SettingsLayout'
+import { SettingsGrid, SettingsLayout } from '../../components/settings/SettingsLayout'
 import { useBranding } from '../../state/branding-context'
 import { useUnsavedGuard } from '../../lib/unsavedGuard'
 
@@ -139,8 +139,10 @@ export function BrandingSettings() {
         {error ? <Notice tone="error">{error}</Notice> : null}
         {saved && !dirty ? <Notice tone="ok">Saved.</Notice> : null}
 
+        <SettingsGrid>
         <Panel
           title="Organisation"
+          className="xl:row-span-2"
           bodyClassName="flex flex-col gap-4 p-4"
         >
           <Field
@@ -272,6 +274,7 @@ export function BrandingSettings() {
             </span>
           </label>
         </Panel>
+        </SettingsGrid>
       </form>
     </SettingsLayout>
   )
