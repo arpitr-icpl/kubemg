@@ -70,7 +70,8 @@ export function ClustersProvider({ children }: { children: ReactNode }) {
   const pending = clusters.some(waiting)
   useLiveTick(
     useCallback(() => reload(true), [reload]),
-    { interval: pending ? FLEET_PENDING_INTERVAL : FLEET_INTERVAL },
+    // Nothing written into a cluster changes the fleet's own list.
+    { interval: pending ? FLEET_PENDING_INTERVAL : FLEET_INTERVAL, follow: false },
   )
 
   // The public reload is the loaded one, and its identity is stable: it is held

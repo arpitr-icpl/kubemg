@@ -10,13 +10,13 @@ const COPY: Record<VulnIntelKind, { title: string; body: string; file: string }>
   kev: {
     title: 'Known exploited (CISA KEV)',
     body:
-      'CISA’s catalogue of vulnerabilities being exploited in the wild. A finding on it makes its workload red, whatever its severity, and a workload that starts running one can raise the vulnerability_kev alarm.',
+      'Vulnerabilities exploited in the wild. A finding on it turns its workload red.',
     file: 'known_exploited_vulnerabilities.json',
   },
   epss: {
     title: 'Exploit prediction (FIRST EPSS)',
     body:
-      'The probability each CVE is exploited in the next 30 days. It orders the findings in a workload’s panel; it colours nothing. Scores under 1% are not kept.',
+      'Chance each CVE is exploited in the next 30 days. Orders findings; scores under 1% are dropped.',
     file: 'epss_scores-current.csv.gz',
   },
 }
@@ -33,12 +33,8 @@ export function VulnIntelSheet({ onClose }: { onClose: () => void }) {
   const data = current ?? state.data ?? null
 
   return (
-    <Sheet title="Exploit intelligence" eyebrow="Vulnerability alerts" width="lg" onClose={onClose}>
+    <Sheet title="Exploit intelligence" width="lg" onClose={onClose}>
       <div className="flex flex-col gap-5">
-        <p className="text-[13px] text-muted">
-          Two public lists decide which findings come first. They apply to every cluster with vulnerability alerts.
-          Turning one on lets this server download it once a day; an uploaded file is used whether or not that is on.
-        </p>
         {state.error ? <Notice tone="error">{errorMessage(state.error, 'Could not read the lists.')}</Notice> : null}
         {data
           ? data.sources.map((source) => <IntelSource key={source.kind} source={source} onChange={setCurrent} />)
@@ -77,7 +73,7 @@ function IntelSource({ source, onChange }: { source: VulnIntelSource; onChange: 
   return (
     <section className="card flex flex-col gap-3 px-4 py-4">
       <header className="flex flex-wrap items-center gap-3">
-        <h3 className="text-[14px] font-semibold text-fg">{copy.title}</h3>
+        <h3 className="text-body font-semibold text-fg">{copy.title}</h3>
         {source.entries > 0 ? (
           <Pill tone={failed ? 'warn' : 'ok'}>
             {source.entries.toLocaleString()} {source.kind === 'kev' ? 'entries' : 'scores'}
@@ -85,7 +81,7 @@ function IntelSource({ source, onChange }: { source: VulnIntelSource; onChange: 
         ) : (
           <Pill tone="idle">no list</Pill>
         )}
-        <span className="ml-auto flex items-center gap-2 text-[12.5px] text-muted">
+        <span className="ml-auto flex items-center gap-2 text-meta text-muted">
           Download daily
           <Switch
             checked={source.enabled}
@@ -95,9 +91,9 @@ function IntelSource({ source, onChange }: { source: VulnIntelSource; onChange: 
           />
         </span>
       </header>
-      <p className="text-[12.5px] text-muted">{copy.body}</p>
+      <p className="text-meta text-muted">{copy.body}</p>
       {source.synced_at ? (
-        <p className="text-[12.5px] text-muted">
+        <p className="text-meta text-muted">
           {source.origin === 'upload' ? 'Uploaded' : 'Downloaded'} <Age iso={source.synced_at} />
           {source.version ? <> - list version {source.version}</> : null}.
         </p>
@@ -109,11 +105,11 @@ function IntelSource({ source, onChange }: { source: VulnIntelSource; onChange: 
         </Notice>
       ) : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
-      <Field label="Address" htmlFor={`intel-url-${source.kind}`} hint="Leave empty for the default. KEV defaults to CISA's GitHub publication of the catalogue; the cisa.gov feed is the same file.">
+      <Field label="Address" htmlFor={`intel-url-${source.kind}`} hint="Empty uses the default.">
         <div className="flex flex-wrap gap-2">
           <TextInput
             id={`intel-url-${source.kind}`}
-            className="min-w-0 flex-1 font-mono text-[12.5px]"
+            className="min-w-0 flex-1 font-mono text-code"
             value={url}
             onChange={(event) => setUrl(event.target.value)}
           />
@@ -135,7 +131,7 @@ function IntelSource({ source, onChange }: { source: VulnIntelSource; onChange: 
           <Upload aria-hidden="true" className="size-4" />
           {busy === 'upload' ? 'Uploading…' : 'Upload a file'}
         </Button>
-        <span className="text-[12px] text-muted">
+        <span className="text-meta text-muted">
           e.g. <span className="font-mono">{copy.file}</span>
         </span>
         <input ref={file} type="file" className="sr-only" onChange={pick} aria-label={`Upload ${copy.title}`} />

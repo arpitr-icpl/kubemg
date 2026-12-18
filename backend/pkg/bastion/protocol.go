@@ -38,6 +38,11 @@ const (
 	// response_part frames ahead of the response that ends it, instead of as
 	// one frame. See ResponsePart.
 	CapabilityResponseParts = "response-parts"
+	// CapabilityBinaryStreamData sends stream_data as a binary WebSocket
+	// message, the chunk's raw bytes behind a short header, instead of base64
+	// inside a JSON envelope. Every other frame stays JSON. See
+	// encodeStreamData.
+	CapabilityBinaryStreamData = "binary-stream-data"
 )
 
 // ResponsePartSize is the largest slice of a response body one frame carries
@@ -163,6 +168,12 @@ type Welcome struct {
 	// Capabilities is the subset of the hello's that this server accepts. The
 	// agent uses nothing it does not find here.
 	Capabilities []string `json:"capabilities,omitempty"`
+	// MaxResponseBytes is the most one response may be once its parts are
+	// joined, announced when the operator set the ceiling. The agent sends no
+	// more than the lower of this and its own cap, so one setting on the server
+	// raises both. Zero is the default every agent already uses, 8 MiB; an agent
+	// that predates the field ignores it and keeps that.
+	MaxResponseBytes int `json:"max_response_bytes,omitempty"`
 }
 
 // Request is one HTTP call to replay against the in-cluster API server. Path
@@ -192,7 +203,7 @@ type ResponsePart struct {
 }
 
 // supportedCapabilities is what this server accepts from an agent.
-var supportedCapabilities = []string{CapabilityResponseParts}
+var supportedCapabilities = []string{CapabilityResponseParts, CapabilityBinaryStreamData}
 
 // negotiateCapabilities answers a hello's capabilities with the ones this
 // server accepts, in the agent's order. An unknown capability is not an error:

@@ -62,7 +62,7 @@ describe('ShellDock', () => {
     renderDock()
 
     expect(await screen.findByText('https://kubemg.internal')).not.toBeNull()
-    expect(screen.getByText(/not to the agent address/)).not.toBeNull()
+    expect(screen.getByText(/kubectl here connects to/)).not.toBeNull()
   })
 
   it('says nothing of it when agents dial the public URL too', async () => {
@@ -70,6 +70,6 @@ describe('ShellDock', () => {
     renderDock()
 
     expect(await screen.findByText(/The shell is starting/)).not.toBeNull()
-    expect(screen.queryByText(/not to the agent address/)).toBeNull()
+    expect(screen.queryByText(/kubectl here connects to/)).toBeNull()
   })
 })

@@ -304,7 +304,7 @@ fan-out limit) rather than listing the whole cluster.
 | `POST /restart` | Stamps `kubectl.kubernetes.io/restartedAt`. `409` a kind with no pod template. |
 | `POST /suspend` | CronJob only. A request for the state the object is already in is answered without a write. |
 | `POST /cronjob/run` | Body `{name,namespace?}`. Builds a Job from the CronJob's own `spec.jobTemplate` and posts it to the Jobs collection - `generateName`, `cronjob.kubernetes.io/instantiate: manual`, and deliberately **no** `ownerReferences` so the CronJob's history limits cannot reap it. `201` with the name the cluster generated. |
-| `GET /describe` | Metadata, `status.conditions`, a bounded flatten of spec/status, the object's own events (both legacy and `events.k8s.io` shapes), and `managed_by` - what reconciles it (`controller`/`argocd`/`flux`/`helm`, its name, namespace, and `reverts`), absent when nothing does. The workload, Job, CronJob and ReplicaSet list rows carry the same field. |
+| `GET /describe` | Metadata, `status.conditions`, a bounded flatten of spec/status, the spec's lists of objects a row each (`spec_lists`, at most 8 lists of 20 rows; a kind without a spec, such as a Role, answers with its own top-level fields, never `data`), the object's own events (both legacy and `events.k8s.io` shapes), and `managed_by` - what reconciles it (`controller`/`argocd`/`flux`/`helm`, its name, namespace, and `reverts`), absent when nothing does. The workload, Job, CronJob and ReplicaSet list rows carry the same field. |
 | `GET /events` | Filters `range/since/until, kind?, name?, type?`. |
 | `GET /posture` | Fixed posture rules per workload; `findings` are never dropped, only acknowledged. |
 | `POST` / `DELETE .../posture/ack` | Requires an edit-or-above grant (`403` for `view`). `reason` is mandatory. Audited. |
@@ -436,7 +436,7 @@ See [Runtime settings](../reference/settings.md) for what each field means.
 | Method & path | Auth | Notes |
 | --- | --- | --- |
 | `GET /audit` | Session, narrows | Filters `verb[], status, from/to, since/until,` or a fixed range preset. Non-admin forced to their own `user_id`; the query cannot widen it. Each row carries `name` (the object addressed; for a `create`, the name the cluster answered with, absent when it refused); `q` matches it too. `q` reads every row in its window, so it needs a start (`since`/`from`, or a range other than `all`); without one it is refused `400`. |
-| `GET /audit/summary` | Admin | 24-hour rollup: `{total, failed, streams, window_hours}`. |
+| `GET /audit/summary` | Admin | 24-hour rollup: `{total, failed, streams, recorded, window_hours}`. `recorded` is whether the trail holds any record at all, so a quiet day reads apart from an empty install. |
 | `GET /audit/export` | Session, narrows | The same filter as `GET /audit`, as CSV. `limit`/`offset` ignored - paging is the page's, not the file's. Bounded at 5000 rows; past that the file says so and `X-Kubemg-Export-Truncated` carries the bound. Not itself audited. |
 | `GET /audit/recording-policy` | Session | `{enabled, input_recorded, encrypted, retention_days}` - disclosed to anyone, since anyone might be recorded. |
 | `GET /audit/terminal-sessions` | Session, narrows | `recording_enabled: false` is distinct from a genuinely empty list. |

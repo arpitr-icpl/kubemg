@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { History, RefreshCw, Undo2, X } from 'lucide-react'
+import { RefreshCw, Undo2, X } from 'lucide-react'
 import { errorMessage, fetchWorkloadHistory, rollbackWorkload } from '../api/client'
 import type { Cluster, ManagedBy, WorkloadRevision } from '../api/types'
 import type { ResourceKey } from '../lib/resources'
@@ -119,13 +119,13 @@ export function WorkloadHistoryPanel({
       {error ? <Notice tone="error">{error}</Notice> : null}
       {done ? <Notice tone="ok">{done}</Notice> : null}
       {truncated && !done ? (
-        <Notice tone="info">Only the most recent revisions the cluster kept are listed here.</Notice>
+        <Notice tone="info">Showing the most recent revisions. This list is partial.</Notice>
       ) : null}
 
       {pending ? (
         <div className="flex flex-col gap-3 rounded-card border border-accent/40 bg-accent-soft/40 p-3">
           <div className="flex items-start gap-2">
-            <h3 className="min-w-0 flex-1 text-[13.5px] font-semibold text-fg">
+            <h3 className="min-w-0 flex-1 text-body font-semibold text-fg">
               Roll back to revision {pending.revision}
             </h3>
             <button
@@ -138,15 +138,9 @@ export function WorkloadHistoryPanel({
             </button>
           </div>
 
-          <p className="text-[13px] leading-relaxed text-muted">
-            Revision {pending.revision}’s pod template will be written back onto this{' '}
-            {label.toLowerCase()}, through the agent tunnel under your own identity. The cluster’s RBAC
-            decides whether you may, and the write is in the audit trail.
+          <p className="text-body text-muted">
+            Revision {pending.revision}’s pod template is written back. The controller does the rollout.
           </p>
-          <Notice tone="warn">
-            kubemg writes the pod template and stops there - the controller performs the rollout from
-            it, exactly as <span className="font-mono">kubectl rollout undo</span> leaves it to.
-          </Notice>
           <ManagedByNotice managed={managedBy} label={label} act="change" />
 
           <div className="flex items-center justify-end gap-2">
@@ -167,7 +161,7 @@ export function WorkloadHistoryPanel({
       ) : null}
 
       {loading && revisions.length === 0 ? (
-        <p className="text-[13px] text-muted">Reading the rollout history…</p>
+        <p className="text-body text-muted">Reading the rollout history…</p>
       ) : (
         <Table>
           <thead>
@@ -189,12 +183,12 @@ export function WorkloadHistoryPanel({
                 <Row key={entry.revision}>
                   <Td className="font-data">
                     {entry.revision}
-                    {isCurrent ? <span className="ml-2 text-[12px] text-muted">current</span> : null}
+                    {isCurrent ? <span className="ml-2 text-meta text-muted">current</span> : null}
                   </Td>
                   <Td className="font-data text-muted" title={entry.created_at}>
                     {entry.created_at ? <Age iso={entry.created_at} /> : '-'}
                   </Td>
-                  <Td className="truncate font-data text-[12.5px]" title={entry.images.join(', ')}>
+                  <Td className="truncate font-data text-body" title={entry.images.join(', ')}>
                     {entry.images.length > 0 ? entry.images.join(', ') : '-'}
                   </Td>
                   <Td className="hidden truncate text-muted md:table-cell" title={entry.change_cause}>
@@ -222,11 +216,6 @@ export function WorkloadHistoryPanel({
         </Table>
       )}
 
-      <p className="flex items-center gap-1.5 text-[12px] text-muted">
-        <History aria-hidden="true" className="size-3.5" />
-        Every revision is already in the cluster - a ReplicaSet or a ControllerRevision - and nothing
-        here is stored by kubemg.
-      </p>
     </>
   )
 }

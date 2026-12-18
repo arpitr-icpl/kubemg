@@ -109,17 +109,6 @@ export const KIND_LABEL: Record<DatasourceKind, string> = {
   gitops: 'GitOps',
 }
 
-/** What each kind is *for*, said once rather than in every panel. */
-export const KIND_PURPOSE: Record<DatasourceKind, string> = {
-  metrics:
-    'History behind the live meters. Without it kubemg can only show the last couple of minutes the cluster keeps itself.',
-  logs: 'Searchable logs across pods. Without it a log is only readable while the pod that wrote it is still alive.',
-  alerts:
-    'What is firing and what is silenced, on every object. It is also what alarms need: an alarm is a PrometheusRule carrying the labels the cluster\'s Prometheus loads rules by.',
-  gitops:
-    'What an object Argo CD tracks should look like, field by field, next to what it is. Sync state shows without it; the comparison needs it.',
-}
-
 export const DATASOURCE_KINDS: DatasourceKind[] = ['metrics', 'logs', 'alerts', 'gitops']
 
 /** Whether a kind is read with a credential and nothing else: Argo CD answers

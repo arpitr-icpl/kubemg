@@ -54,7 +54,6 @@ export function Profile() {
   return (
     <AppShell
       title="My profile"
-      description="Your account, details and password."
     >
       {editing ? (
         <ProfileSheet
@@ -175,11 +174,6 @@ export function ProfileBody({
     <div className="flex min-w-0 flex-col gap-4">
       <Panel
         title="Account"
-        description={
-          federated
-            ? 'Your identity provider vouches for this account, so its details are the directory’s and are refreshed at every sign-in.'
-            : 'Who you are signed in as. Your role and capabilities are granted by an administrator.'
-        }
         actions={
           can.editDetails ? (
             <Button size="sm" onClick={onEdit}>
@@ -191,11 +185,11 @@ export function ProfileBody({
         bodyClassName="flex flex-col gap-5 p-4"
       >
         <div className="flex min-w-0 items-center gap-3.5">
-          <span className="grid size-14 shrink-0 place-items-center rounded-full border border-accent-line bg-accent-soft font-data text-[17px] font-semibold text-fg">
+          <span className="grid size-14 shrink-0 place-items-center rounded-full border border-accent-line bg-accent-soft font-data text-heading text-fg">
             {initials}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-data text-[18px] font-semibold text-fg">{user.username}</p>
+            <p className="truncate font-data text-title text-fg">{user.username}</p>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <Pill tone={user.system_role === 'user' ? 'idle' : 'accent'}>
                 {ROLE_WORD[user.system_role] ?? user.system_role}
@@ -232,7 +226,7 @@ export function ProfileBody({
 
       <Panel
         title="Password"
-        bodyClassName="px-5 py-4 text-[13px] leading-relaxed text-muted"
+        bodyClassName="px-5 py-4 text-body text-muted"
         actions={
           can.changePassword ? (
             <Button size="sm" onClick={onChangePassword}>
@@ -271,13 +265,13 @@ export function ProfileBody({
           to={ACCESS_HOME}
           icon={<Timer aria-hidden="true" className="size-4" />}
           title="My access"
-          body="The clusters you can reach, and elevated access you have asked for."
+          body="Clusters you can reach."
         />
         <Door
           to={CREDENTIALS_HOME}
           icon={<FileKey aria-hidden="true" className="size-4" />}
           title="My credentials"
-          body="The kubeconfigs issued to you, and revoking one you have lost."
+          body="Kubeconfigs issued to you."
         />
       </div>
     </div>
@@ -303,11 +297,6 @@ function SecondFactorPanel({
   return (
     <Panel
       title="Two-factor authentication"
-      description={
-        status?.required
-          ? 'Your organisation requires a second factor for this account.'
-          : 'A security key or a code from an authenticator app after your password, so a password alone does not open your account.'
-      }
       actions={
         status ? (
           <Button size="sm" onClick={onAdd}>
@@ -316,27 +305,28 @@ function SecondFactorPanel({
           </Button>
         ) : null
       }
-      bodyClassName="flex flex-col gap-3 px-5 py-4 text-[13px] leading-relaxed text-muted"
+      bodyClassName="flex flex-col gap-3 px-5 py-4 text-body text-muted"
     >
       {!status ? (
         <p>Loading…</p>
       ) : !status.enrolled ? (
-        <p>Sign-in asks for your password only.</p>
+        <p>{status.required ? 'Your organisation requires a second factor.' : 'Sign-in asks for your password only.'}</p>
       ) : (
         <>
+          {status.required ? <p>Your organisation requires a second factor.</p> : null}
           <ul className="flex flex-col divide-y divide-line-soft">
             {status.factors.map((factor) => (
               <li key={factor.id} className="flex min-w-0 items-center gap-3 py-2 first:pt-0">
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13.5px] text-fg">{factor.name}</span>
-                  <span className="block text-[12px] text-muted">
+                  <span className="block truncate text-body text-fg">{factor.name}</span>
+                  <span className="block text-meta text-muted">
                     {factorKindLabel(factor)} · added {relativeAge(factor.created_at)}
                     {factor.last_used_at ? ` · last used ${relativeAge(factor.last_used_at)}` : ''}
                   </span>
                   {keyIsStale(factor, status) ? (
-                    <span className="block text-[12px] text-warn">
-                      Registered at <span className="font-data">{factor.rp_id}</span> - this console
-                      moved, and the key answers only there. Add it again and remove this one.
+                    <span className="block text-meta text-warn">
+                      Registered at <span className="font-data">{factor.rp_id}</span>, which this
+                      console has left. Add it again and remove this one.
                     </span>
                   ) : null}
                 </span>
@@ -372,8 +362,8 @@ function Door({ to, icon, title, body }: { to: string; icon: React.ReactNode; ti
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[14px] font-semibold text-fg">{title}</span>
-        <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">{body}</span>
+        <span className="block text-body font-semibold text-fg">{title}</span>
+        <span className="mt-0.5 block text-meta text-muted">{body}</span>
       </span>
       <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-faint group-hover:text-fg" />
     </Link>
@@ -397,7 +387,7 @@ function Fact({
       <p className="label text-faint">{label}</p>
       <p
         title={title}
-        className={`mt-1 min-w-0 truncate text-[13px] text-fg ${data ? 'font-data text-[12.5px]' : ''}`}
+        className={`mt-1 min-w-0 truncate text-body text-fg ${data ? 'font-data text-body' : ''}`}
       >
         {value}
       </p>

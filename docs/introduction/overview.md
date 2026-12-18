@@ -106,7 +106,7 @@ The fleet page opens on four figures, each a link onto the rows it counts:
 | Kubeconfigs expiring · 24h | The credentials register, narrowed to those running out within a day |
 | Agents behind | The clusters table, narrowed to agents older than the newest in the fleet |
 
-A figure kubemg could not read shows a dash, never a zero. Counts are read when the page opens. A banner above lists what waits on an administrator (a closed tunnel, a cluster that never dialled in, a request to approve, an agent behind), or says how many clusters are linked. **Fleet capacity**, **Links across the fleet** and **Recent activity** sit beside the clusters table.
+A figure kubemg could not read shows a dash, never a zero. Counts are read when the page opens. A banner above lists what waits on an administrator (a closed tunnel, a cluster that never dialled in, a request to approve, an agent behind), or says how many clusters are linked. **Capacity** and **Recent activity** sit beside the clusters table.
 
 ## Feature tour
 

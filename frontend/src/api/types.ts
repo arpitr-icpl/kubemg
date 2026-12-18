@@ -269,6 +269,16 @@ export interface Group {
   description?: string
   member_ids: number[]
   created_at: string
+  /** The name clusters know the group by. It can be set or changed until a
+      cluster has confirmed it (k8s_name_locked), and not after: Role bindings on
+      the clusters are bound to it. Empty for a group that has none yet. */
+  k8s_name: string
+  /** True once a cluster has confirmed the name, even if that confirmation was
+      withdrawn since. The name is fixed from then on. */
+  k8s_name_locked: boolean
+  /** The Kubernetes group this group is asserted as on the agent clusters it
+      is granted (kubemg:g:<k8s_name>), or empty before it has a name. */
+  team_group: string
 }
 
 /** A permission targets either one account or every member of a group. */
@@ -491,6 +501,8 @@ export interface Branding {
   banner_text?: string
   banner_tone?: BannerTone
   footer_notice?: string
+  /** Hides the footer's Feedback link, which opens a public GitHub discussion. */
+  feedback_hidden?: boolean
 }
 
 /** How loudly a banner is drawn. The deck's semantic three, never the accent:
@@ -572,6 +584,9 @@ export interface AuditEvent {
   name?: string
   impersonated_user?: string
   impersonated_groups: string[]
+  /** Team groups the caller's grant named that KubeMG did not assert, because
+      the cluster's agent was not yet confirmed to allow them. */
+  withheld_team_groups?: string[]
   status: number
   duration_ms: number
   /** A long-lived call: exec, attach, watch, logs -f. Recorded on open and close. */
@@ -749,6 +764,9 @@ export interface AuditSummary {
   total: number
   failed: number
   streams: number
+  /** Whether the trail holds anything at all, in the window or not. Absent
+      from a server that predates it. */
+  recorded?: boolean
   window_hours: number
 }
 
@@ -1029,28 +1047,6 @@ export interface OptionalList<T> {
   items: T[]
   available: boolean
   reason?: string
-}
-
-/**
- * How many of one kind a cluster holds, as the counts route answers it.
- *
- * `count` is absent for two different reasons and both are honest: the kind is
- * unavailable to this caller — not served by the cluster, or refused by its RBAC
- * — or the cluster paginated the list without reporting a remainder, which is
- * `available` with no total. Neither is drawn as a number, because a guess in a
- * nav column is worse than a blank.
- */
-export interface ResourceCount {
-  count?: number
-  available: boolean
-  reason?: string
-  /**
-   * Set when the total came from the API server's own remainingItemCount rather
-   * than from a page holding the whole list. Kubernetes documents that number as
-   * an estimate; with no selector on the read it is exact in practice, so the
-   * sidebar prints it plainly and this is here for anyone reading the API.
-   */
-  approximate?: boolean
 }
 
 /**
@@ -1607,6 +1603,9 @@ export interface AccessReviewResult {
 export interface GrantIdentity {
   subject: string
   groups: string[]
+  /** Team groups this caller's grant names that are not asserted yet, because
+      the cluster's agent has not been re-applied with them. */
+  withheld_team_groups?: string[]
   k8s_role: string
   namespaces: string[]
   cluster: string
@@ -1741,6 +1740,13 @@ export interface ResourceField {
   value: string
 }
 
+/** `rows` is cut on a long list; `total` is how many the object has. */
+export interface ResourceList {
+  path: string
+  rows: ResourceField[][]
+  total: number
+}
+
 /**
  * `kubectl describe`, generically. KubeMG has no per-kind describer — kubectl
  * hand-writes one for every kind, which would be the wrong shape here and
@@ -1761,6 +1767,8 @@ export interface ResourceDescribeResult {
   conditions: ResourceCondition[]
   spec_summary: ResourceField[]
   spec_truncated?: boolean
+  /** The lists of objects `spec_summary` only counts, a row per entry. */
+  spec_lists?: ResourceList[]
   status_summary: ResourceField[]
   status_truncated?: boolean
   events: K8sEvent[]
@@ -2258,6 +2266,22 @@ export interface AgentInstall {
       none. */
   image_pull_secret?: string
   pull_secret_command?: string
+  /** The KubeMG groups this package lets the agent assert as kubemg:g:<name>:
+      every group granted the cluster whose name is a valid team group. */
+  team_groups: string[]
+  /** Those an administrator confirmed the applied agent allows. Only these are
+      asserted on calls to the cluster. */
+  confirmed_team_groups: string[]
+  /** The rest: granted, in this package, but not asserted until the package is
+      re-applied and the re-apply confirmed. */
+  waiting_team_groups: string[]
+}
+
+/** The team group state of a cluster after a re-apply was confirmed. */
+export interface AgentTeamGroups {
+  team_groups: string[]
+  confirmed_team_groups: string[]
+  waiting_team_groups: string[]
 }
 
 /** A rotated agent credential: the package the agent now needs, and whether

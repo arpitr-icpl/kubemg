@@ -404,13 +404,15 @@ export function useCachedQuery<T>(
    *
    * Nor does it re-ask a question that was refused. The refusal stays on screen
    * until the key changes, Refresh asks again, or the page is opened again.
+   *
+   * After a write the age does not matter: the answer on hand is from before it.
    */
   useLiveTick(
-    useCallback(() => {
+    useCallback((followed?: boolean) => {
       if (key === null || inFlight.current || refusedKey.current === key) return
       const age = entryAge(key)
-      if (age !== null && age < interval / 2) return
-      return run(key, false, true)
+      if (!followed && age !== null && age < interval / 2) return
+      return run(key, followed === true, true)
     }, [key, interval, run]),
     { enabled: live && key !== null, interval },
   )

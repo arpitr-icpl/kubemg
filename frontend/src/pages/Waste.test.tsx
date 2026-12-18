@@ -58,7 +58,6 @@ function section(data: ClusterWaste, isAdmin: boolean) {
     <MemoryRouter>
       <WorkloadsSection
         report={data}
-        span="7d"
         busy={false}
         isAdmin={isAdmin}
         clusterId={4}
@@ -78,17 +77,17 @@ describe('the workloads section', () => {
     })
     section(data, true)
     expect(screen.getByText(/no metrics datasource registered/)).toBeTruthy()
-    const link = screen.getByRole('link', { name: /register a metrics datasource/i })
-    expect(link.getAttribute('href')).toBe('/clusters/4/dashboard')
+    const link = screen.getByRole('link', { name: /connect metrics/i })
+    expect(link.getAttribute('href')).toBe('/clusters/4/integrations')
   })
 
-  it('tells a non-admin who can fix it rather than linking a page they cannot use', () => {
+  it('tells a non-admin why, without linking a page they cannot use', () => {
     section(report({ workloads_available: false, workloads_reason: 'No datasource.' }), false)
-    expect(screen.queryByRole('link', { name: /register/i })).toBeNull()
-    expect(screen.getByText(/An administrator can register/)).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /connect/i })).toBeNull()
+    expect(screen.getByText(/No datasource/)).toBeTruthy()
   })
 
-  it('explains an empty list by what was checked and what was not sized', () => {
+  it('says how much of an empty list was not sized', () => {
     const data = report({
       summary: {
         reclaimable_cpu: 0,
@@ -101,9 +100,24 @@ describe('the workloads section', () => {
       },
     })
     const { container } = section(data, false)
-    expect(container.textContent).toMatch(/Checked 12 workloads/)
-    expect(container.textContent).toMatch(/2 have less than a day of history/)
-    expect(container.textContent).toMatch(/1 had no usage recorded/)
+    expect(container.textContent).toMatch(/3 of 12 not sized yet/)
+  })
+
+  it('never calls a cluster well-sized when nothing could be measured', () => {
+    const data = report({
+      summary: {
+        reclaimable_cpu: 0,
+        reclaimable_memory: 0,
+        unused_storage: 0,
+        idle_load_balancers: 0,
+        workloads_checked: 10,
+        workloads_short_history: 10,
+        workloads_unmeasured: 0,
+      },
+    })
+    const { container } = section(data, false)
+    expect(container.textContent).not.toMatch(/None/)
+    expect(container.textContent).toMatch(/Not enough history/)
   })
 
   it('lists what each workload gives back, with a dash where it gives back nothing', () => {
@@ -116,14 +130,14 @@ describe('the workloads section', () => {
 
 describe('the workload sheet', () => {
   it('draws an unmeasured reading as a dash carrying its reason, never a zero', () => {
-    render(<WorkloadSheet workload={workload} report={report({})} onClose={() => {}} />)
+    render(<WorkloadSheet workload={workload} onClose={() => {}} />)
     const dashes = screen.getAllByTitle('No usage was recorded for this container in the window.')
     expect(dashes.length).toBe(2)
     expect(screen.getAllByTitle('No request is declared').length).toBe(2)
   })
 
   it('shows the patch for the over-asked request only', () => {
-    render(<WorkloadSheet workload={workload} report={report({})} onClose={() => {}} />)
+    render(<WorkloadSheet workload={workload} onClose={() => {}} />)
     const patch = screen.getByText(/cpu: 145m/)
     expect(patch.textContent).not.toMatch(/memory:/)
     expect(screen.getByText(/kubectl -n shop patch deployment web/)).toBeTruthy()
@@ -131,9 +145,9 @@ describe('the workload sheet', () => {
 
   it('says when a rollout is in progress', () => {
     render(
-      <WorkloadSheet workload={{ ...workload, rollout: true }} report={report({})} onClose={() => {}} />,
+      <WorkloadSheet workload={{ ...workload, rollout: true }} onClose={() => {}} />,
     )
-    expect(screen.getByText(/a rollout is in progress/)).toBeTruthy()
+    expect(screen.getByText(/rollout is in progress/i)).toBeTruthy()
   })
 })
 
@@ -155,34 +169,22 @@ const reserved = {
   ],
 }
 
-function reservedSection(data: ClusterWaste, isAdmin: boolean, onSetRates = () => {}) {
+function reservedSection(data: ClusterWaste) {
   return render(
     <ReservedSection
       report={data}
       busy={false}
-      isAdmin={isAdmin}
       onOpen={() => {}}
-      onSetRates={onSetRates}
     />,
   )
 }
 
 describe('the reserved section', () => {
-  it('answers in cores and bytes without rates, and offers an admin the rates', () => {
-    const onSetRates = vi.fn()
-    reservedSection(report({ reserved }), true, onSetRates)
+  it('answers in cores and bytes without rates, and counts the unplaced apart', () => {
+    reservedSection(report({ reserved }))
     expect(screen.getByText('shop')).toBeTruthy()
     expect(screen.queryByText('Per month')).toBeNull()
-    expect(screen.getByText(/No rates are set for this cluster/)).toBeTruthy()
-    expect(screen.getByText(/1 pod is waiting for a node/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: /Set rates/ }))
-    expect(onSetRates).toHaveBeenCalled()
-  })
-
-  it('tells a non-admin who sets the rates rather than offering a button', () => {
-    reservedSection(report({ reserved }), false)
-    expect(screen.queryByRole('button', { name: /Set rates/ })).toBeNull()
-    expect(screen.getByText(/An administrator can set them/)).toBeTruthy()
+    expect(screen.getByText(/1 pod is not placed yet/)).toBeTruthy()
   })
 
   it('prices each namespace when the cluster has rates', () => {
@@ -200,11 +202,9 @@ describe('the reserved section', () => {
           hours_per_month: 730,
         },
       }),
-      true,
     )
     expect(screen.getByText('Per month')).toBeTruthy()
     expect(container.textContent).toMatch(/1,204/)
-    expect(screen.queryByText(/No rates are set/)).toBeNull()
   })
 })
 

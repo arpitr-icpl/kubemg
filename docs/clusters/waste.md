@@ -1,17 +1,17 @@
 # Cost & waste
 
-The cost & waste page (`/clusters/:id/waste`) shows what a cluster reserves, what that costs, and what it reserves without using. The [capacity page](capacity.md) can tell you a node is mostly reserved and half idle. This page tells you whose reservation that is, and what to change. It has four sections:
+The cost & waste page (`/clusters/:id/waste`) shows what a cluster reserves, what that costs, and what it reserves without using. The [capacity page](capacity.md) can tell you a node is mostly reserved and half idle. This page tells you whose reservation that is, and what to change. It opens on four totals, with a tab for each section:
 
 | Section | What it lists | Needs |
 |---|---|---|
-| **What it reserves** | The requests of every pod placed on a node, by namespace and workload | The cluster alone |
+| **Reserved** | The requests of every pod placed on a node, by namespace and workload | The cluster alone |
 | **Over-requested workloads** | Deployments, StatefulSets and DaemonSets whose containers request well past what they used | A [metrics datasource](../observability/datasources.md) |
-| **Storage nothing uses** | Claims no running pod mounts, and volumes left released or never bound | The cluster alone |
+| **Unused storage** | Claims no running pod mounts, and volumes left released or never bound | The cluster alone |
 | **Idle load balancers** | `type: LoadBalancer` Services with no ready endpoint behind them | The cluster alone |
 
 The page **recommends and never writes**. Amounts of money appear only once an administrator has [set the cluster's rates](#rates). Until then, everything is stated in cores and bytes, because a price depends on your contract, not on the cluster.
 
-## What it reserves
+## Reserved
 
 Every pod that is placed on a node reserves its requests there, whether it uses them or not. On a cluster billed by the node, that reservation is what you pay for: it decides how many nodes the cluster needs. This section totals it per namespace. Open a namespace to see its workloads. A Deployment's pods are counted under the Deployment, a Job's under the Job, and a bare pod under its own name.
 
@@ -62,7 +62,7 @@ The live Metrics API keeps only the last few minutes, which is not a basis for a
 
 A datasource whose series carry no `container` label can size a single-container pod only. A pod with several containers is counted as not measured, and the page explains why.
 
-## Storage nothing uses
+## Unused storage
 
 - **Not mounted:** a bound claim that no running pod mounts. When the claim's name follows a StatefulSet's pattern (`<template>-<statefulset>-<ordinal>`), the page names the StatefulSet. If the ordinal is past its replicas, the claim was **kept by a scale-down** on purpose and is reattached if the StatefulSet scales back up. Deleting the claim deletes that data.
 - **Released:** a PersistentVolume whose claim was deleted while the data was kept (reclaim policy `Retain`). The page names the claim it belonged to.
@@ -92,7 +92,7 @@ CPU and memory are set together. A compute price covers both, and pricing only o
 
 The rates are yours, not a provider's list price. Take them from your bill or contract. Where a provider prices only whole nodes, split the node's hourly price between its cores and its memory. Providers that price the two separately charge about as much for one core as for 8 to 9 GiB of memory. For example, taking 8, a node at $0.192 an hour with 4 cores and 16 GiB works out to $0.032 per core-hour and $0.004 per GiB-hour: 4 × 0.032 + 16 × 0.004 = 0.192.
 
-Each cluster has its own rates, since clusters in different regions, clouds or data centres do not cost the same. Anyone granted the cluster can see the rates under **Where these numbers come from**, so every figure can be checked against the rate behind it. Only an administrator can change or remove them.
+Each cluster has its own rates, since clusters in different regions, clouds or data centres do not cost the same. Anyone granted the cluster can see the rates under the **Reserved** tab, so every figure can be checked against the rate behind it. Only an administrator can change or remove them.
 
 With rates set, the waste sections are priced too. A sentence above them sums up what the page finds unused each month, broken down into over-requested workloads, storage and load balancers, and names anything left out. Over-requested workloads are priced by what they would give back. Storage is priced by the claim's or volume's size. Each idle load balancer is priced at the load balancer rate.
 
@@ -100,4 +100,4 @@ With rates set, the waste sections are priced too. A sentence above them sums up
 
 The page is open to anyone granted the cluster, and so are its rates. Setting the rates is administrative. Every read goes through the agent tunnel as you, so the cluster's own permissions apply and each read lands in the [audit trail](../audit/trail.md). A namespace-scoped grant is answered over its own namespaces, including the usage history. A grant covering more than 25 namespaces is asked to narrow down.
 
-The page is not refreshed automatically. A 30-day history read is the most expensive question kubemg asks a metrics backend, so it runs when the page opens or when you press **Refresh**. **Where these numbers come from**, at the bottom of the page, shows the three queries that were asked (CPU, memory, and when each container's history starts) and the rates every amount was computed from.
+The page is not refreshed automatically. A 30-day history read is the most expensive question kubemg asks a metrics backend, so it runs when the page opens or when you press **Refresh**. The [API](../dev/api.md) response carries the three queries that were asked (CPU, memory, and when each container's history starts).

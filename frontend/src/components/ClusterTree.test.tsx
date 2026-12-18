@@ -45,4 +45,11 @@ describe('ClusterTree', () => {
     )
     expect(screen.getByText('Audit trail')).toBeTruthy()
   })
+
+  it('links Integrations as a page of the cluster', () => {
+    renderTree('/clusters/3/integrations')
+    const row = screen.getByRole('link', { name: 'Integrations' })
+    expect(row.getAttribute('href')).toBe('/clusters/3/integrations')
+    expect(row.getAttribute('aria-current')).toBe('page')
+  })
 })

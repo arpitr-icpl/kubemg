@@ -1203,6 +1203,9 @@ func podState(pod podView) (string, string) {
 	if podReady(pod) {
 		return trafficOK, ""
 	}
+	if pod.Phase == "Terminating" {
+		return trafficWarn, "terminating"
+	}
 	for _, container := range pod.Containers {
 		if !container.Ready && container.State != "running" && container.State != "" {
 			if pod.Phase == "Pending" && (container.State == "pending" || container.State == "ContainerCreating") {

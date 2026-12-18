@@ -114,8 +114,8 @@ export function Setup() {
       <header className="border-b border-line-soft">
         <div className="mx-auto flex max-w-4xl flex-wrap items-baseline gap-x-3 gap-y-1 px-5 py-5">
           <Lockup className="text-[18px] text-fg" />
-          <h1 className="text-[20px] font-bold text-fg">Set up this bastion</h1>
-          <p className="ml-auto text-[13px] text-muted">
+          <h1 className="text-title text-fg">Set up this bastion</h1>
+          <p className="ml-auto text-body text-muted">
             Signed in as <span className="font-data text-fg">{user?.username}</span>
           </p>
         </div>
@@ -127,7 +127,7 @@ export function Setup() {
         {error ? <Notice tone="error">{error}</Notice> : null}
 
         {loading ? (
-          <p className="flex items-center gap-2 text-[13px] text-muted">
+          <p className="flex items-center gap-2 text-body text-muted">
             <Spinner className="size-4" />
             Reading this server’s configuration…
           </p>
@@ -238,12 +238,7 @@ function AdministratorStep({
     <form onSubmit={save}>
       <Panel
         eyebrow="Step 1"
-        title="Choose an administrator password"
-        description={
-          pristine
-            ? 'This account still has the password it was created with - generated at first boot and printed to the server log, or taken from KUBEMG_ADMIN_PASSWORD. Setup will not finish until it is changed.'
-            : 'This password has already been changed. Set a new one here or carry on.'
-        }
+        title="Administrator password"
       >
         <div className="flex flex-col gap-4 p-4">
           {error ? <Notice tone="error">{error}</Notice> : null}
@@ -253,7 +248,7 @@ function AdministratorStep({
               <span className="font-data">{user?.username}</span> until this is changed.
             </Notice>
           ) : (
-            <Notice tone="ok">The bootstrap password is no longer in force.</Notice>
+            <Notice tone="ok">Password changed.</Notice>
           )}
 
           <Field
@@ -347,8 +342,7 @@ function AddressStep({
     <form onSubmit={save}>
       <Panel
         eyebrow="Step 2"
-        title="Where do clusters reach this bastion?"
-        description="Not the address your browser is using - the one a pod inside a target cluster can dial. It is written into every agent install command and every generated kubeconfig."
+        title="Server address"
       >
         <div className="flex flex-col gap-4 p-4">
           {error ? <Notice tone="error">{error}</Notice> : null}
@@ -361,12 +355,12 @@ function AddressStep({
           <Field
             label="Server URL"
             htmlFor="public_url"
-            hint={`Leave empty to use ${settings.defaults.public_url}.`}
+            hint="An address a pod in your clusters can reach."
           >
             <TextInput
               id="public_url"
               autoFocus
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder="https://kubemg.internal:8443"
               value={value}
               onChange={(event) => setValue(event.target.value)}
@@ -375,11 +369,8 @@ function AddressStep({
 
           <Effective label="In use" value={settings.effective.public_url} />
 
-          <p className="text-[12.5px] leading-relaxed text-muted">
-            Every other name the certificate has to be valid for goes in{' '}
-            <span className="font-mono text-faint">KUBEMG_TLS_HOSTS</span>, which is read at boot -
-            a cluster dialling a name the certificate does not cover fails its handshake rather than
-            reaching a wrong address.
+          <p className="text-meta text-muted">
+            Other certificate names go in <span className="font-mono text-faint">KUBEMG_TLS_HOSTS</span>.
           </p>
         </div>
 
@@ -444,8 +435,7 @@ function ImagesStep({
     <form onSubmit={save}>
       <Panel
         eyebrow="Step 3"
-        title="Where does the agent come from?"
-        description="The image your target clusters pull, and the namespace it installs into. This host never pulls it."
+        title="Agent image"
       >
         <div className="flex flex-col gap-4 p-4">
           {error ? <Notice tone="error">{error}</Notice> : null}
@@ -453,11 +443,11 @@ function ImagesStep({
           <Field
             label="Agent image"
             htmlFor="agent_image"
-            hint={`Leave empty to use ${settings.defaults.agent_image}.`}
+            hint={`Default ${settings.defaults.agent_image}.`}
           >
             <TextInput
               id="agent_image"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder={settings.defaults.agent_image}
               value={image}
               onChange={(event) => setImage(event.target.value)}
@@ -467,11 +457,11 @@ function ImagesStep({
           <Field
             label="Agent namespace"
             htmlFor="agent_namespace"
-            hint={`Leave empty to use ${settings.defaults.agent_namespace}.`}
+            hint={`Default ${settings.defaults.agent_namespace}.`}
           >
             <TextInput
               id="agent_namespace"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
               placeholder={settings.defaults.agent_namespace}
               value={namespace}
               onChange={(event) => setNamespace(event.target.value)}
@@ -479,11 +469,8 @@ function ImagesStep({
           </Field>
 
           <Notice tone="info">
-            An air-gapped install mirrors three images and nothing else is fetched at runtime:{' '}
-            <span className="font-mono">kubemg</span> and{' '}
-            <span className="font-mono">postgres:16-alpine</span> on this host, and the agent above
-            on your clusters. The console’s fonts are served from the binary, so no page calls an
-            external host.
+            Air-gapped installs mirror three images: <span className="font-mono">kubemg</span>,{' '}
+            <span className="font-mono">postgres:16-alpine</span> and the agent.
           </Notice>
         </div>
 
@@ -594,10 +581,6 @@ function TrailStep({
       />
 
       <div className="card overflow-hidden">
-        <p className="px-4 py-3 text-[13px] leading-relaxed text-muted">
-          These are worth deciding now rather than later: shortening a retention window deletes what
-          is already past it, so the cheapest moment to choose one is before there is a trail.
-        </p>
         <StepActions>
           <Button type="button" variant="ghost" onClick={onBack}>
             <ArrowLeft aria-hidden="true" className="size-4" />
@@ -630,11 +613,6 @@ function SignInStep({ onBack, onNext }: { onBack: () => void; onNext: () => void
       <SsoSettingsPanel />
 
       <div className="card overflow-hidden">
-        <p className="px-4 py-3 text-[13px] leading-relaxed text-muted">
-          Optional. Skip it and everyone signs in with a local account you create under Users -
-          a provider can be added from Settings at any point, and adding one does not disable the
-          local accounts already in use.
-        </p>
         <StepActions>
           <Button type="button" variant="ghost" onClick={onBack}>
             <ArrowLeft aria-hidden="true" className="size-4" />
@@ -697,15 +675,13 @@ function PreflightStep({
     <div className="flex flex-col gap-5">
       <Panel
         eyebrow="Step 6"
-        title="What setup could not decide for you"
-        description="These were read once when the server started, from an environment it cannot rewrite. Nothing on this page can change them - this is where they are said out loud instead."
+        title="Checks"
         bodyClassName="flex flex-col gap-3 p-4"
       >
         {error ? <Notice tone="error">{error}</Notice> : null}
         {pristine ? (
           <Notice tone="warn">
-            The bootstrap administrator still has its original password. Setup cannot be finished
-            until it is changed - go back to step one.
+            The administrator still has the original password. Change it in step one.
           </Notice>
         ) : null}
 
@@ -719,10 +695,6 @@ function PreflightStep({
       </Panel>
 
       <div className="card overflow-hidden">
-        <p className="px-4 py-3 text-[13px] leading-relaxed text-muted">
-          Finishing stamps this install as configured. This wizard does not come back - every field
-          in it lives on its own page under Settings from here on.
-        </p>
         <StepActions>
           <Button type="button" variant="ghost" onClick={onBack}>
             <ArrowLeft aria-hidden="true" className="size-4" />
@@ -742,7 +714,7 @@ function Effective({ label, value }: { label: string; value: string }) {
   return (
     <p className="flex flex-wrap items-baseline gap-2 rounded-control bg-raised px-3 py-2">
       <span className="label">{label}</span>
-      <span className="min-w-0 truncate font-data text-[12.5px] text-fg">{value}</span>
+      <span className="min-w-0 truncate font-data text-body text-fg">{value}</span>
     </p>
   )
 }

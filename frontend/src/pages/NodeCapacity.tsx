@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { ChevronDown, Cpu, Server } from 'lucide-react'
+import { useParams } from 'react-router'
+import { ChevronDown, Server } from 'lucide-react'
 import { errorMessage, fetchClusterCapacity } from '../api/client'
 import type {
   CapacityDimension,
@@ -8,7 +8,9 @@ import type {
   NodeCapacity as NodeCapacityRow,
   PlacementSummary,
 } from '../api/types'
+import { DOCS } from '../lib/docs'
 import { AppShell } from '../components/AppShell'
+import { ClusterUnavailable } from '../components/ClusterUnavailable'
 import { CapacityHeatmap } from '../components/CapacityHeatmap'
 import {
   AllocationLine,
@@ -19,7 +21,7 @@ import {
   SlotLine,
 } from '../components/CapacityVisuals'
 import { LiveRefresh } from '../components/LiveRefresh'
-import { Disclosure, EmptyState, Notice, Pill } from '../components/primitives'
+import { EmptyState, Notice, Pill, Segmented } from '../components/primitives'
 import { TableSkeleton } from '../components/SkeletonLoader'
 import {
   fitShare,
@@ -29,10 +31,8 @@ import {
   qosSegments,
   relativeShare,
 } from '../lib/capacityView'
-import { useDisclosureState } from '../lib/disclosures'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { formatCPU, formatMemory } from '../lib/units'
-import { useAuth } from '../state/auth-context'
 import { useClusters } from '../state/clusters-context'
 
 /**
@@ -116,11 +116,11 @@ function NodeRow({
           aria-hidden="true"
           className={`size-2 shrink-0 rounded-full ${SEVERITY_DOT[node.severity]}`}
         />
-        <span className="min-w-0 truncate font-data text-[13.5px] font-semibold text-fg">
+        <span className="min-w-0 truncate font-data text-body font-semibold text-fg">
           {node.name}
         </span>
         {node.roles.map((role) => (
-          <span key={role} className="text-[12px] text-faint">
+          <span key={role} className="text-meta text-faint">
             {role}
           </span>
         ))}
@@ -154,7 +154,7 @@ function NodeRow({
         </div>
         <div className="flex min-w-0 flex-col justify-center gap-2">
           <SegmentBar label="QoS" segments={qosSegments(node.qos)} compact />
-          <p className="text-[11.5px] text-faint">
+          <p className="text-meta text-faint">
             Free{' '}
             {node.placeable ? (
               <span className="font-data text-fg tabular-nums">
@@ -179,7 +179,7 @@ function NodeRow({
               type="button"
               aria-expanded={open}
               onClick={() => setOpen((current) => !current)}
-              className="ml-auto inline-flex items-center gap-1 text-[12px] text-accent hover:underline"
+              className="ml-auto inline-flex items-center gap-1 text-meta text-accent hover:underline"
             >
               <ChevronDown
                 aria-hidden="true"
@@ -210,7 +210,7 @@ function NodeDetail({ node }: { node: NodeCapacityRow }) {
   return (
     <div className="mt-3 grid gap-4 rounded-control border border-line-soft bg-sunken p-3 lg:grid-cols-2">
       {node.concerns.length > 0 || node.taints.length > 0 ? (
-        <ul className="flex flex-col gap-1.5 text-[12.5px] leading-relaxed text-muted lg:col-span-2">
+        <ul className="flex flex-col gap-1.5 text-meta text-muted lg:col-span-2">
           {node.concerns.map((concern) => (
             <li key={concern.code}>
               <span className="font-medium text-fg">{concern.title}.</span> {concern.detail}
@@ -219,7 +219,7 @@ function NodeDetail({ node }: { node: NodeCapacityRow }) {
           {node.taints.length > 0 ? (
             <li>
               <span className="font-medium text-fg">Taints.</span>{' '}
-              <span className="font-mono text-[12px]">{node.taints.join(', ')}</span>
+              <span className="font-mono text-code">{node.taints.join(', ')}</span>
               {node.placeable
                 ? ' - none keeps an ordinary pod off.'
                 : ' - only pods that tolerate them land here.'}
@@ -359,7 +359,7 @@ function Placement({ placement }: { placement: PlacementSummary }) {
   if (placement.placeable_nodes === 0 || !placement.largest_cpu || !placement.largest_memory) {
     return (
       <Notice tone="warn">
-        No node takes an ordinary pod right now - each is not Ready, cordoned, tainted or full.
+        No node can take an ordinary pod.
       </Notice>
     )
   }
@@ -380,7 +380,7 @@ function Placement({ placement }: { placement: PlacementSummary }) {
         free={formatMemory(free.memory)}
         node={memory.node}
       />
-      <p className="text-[11.5px] text-faint">
+      <p className="text-meta text-faint">
         <span className="font-data tabular-nums">{placement.placeable_nodes}</span>{' '}
         {placement.placeable_nodes === 1 ? 'node takes' : 'nodes take'} ordinary pods
       </p>
@@ -391,7 +391,7 @@ function Placement({ placement }: { placement: PlacementSummary }) {
 /** The one key every picture on the page shares. */
 function RingLegend() {
   return (
-    <span className="flex flex-wrap items-center gap-x-3 text-[11.5px] text-faint">
+    <span className="flex flex-wrap items-center gap-x-3 text-meta text-faint">
       <span className="inline-flex items-center gap-1.5">
         <span aria-hidden="true" className="h-2 w-4 rounded-full bg-ok" />
         reserved
@@ -408,16 +408,12 @@ function RingLegend() {
   )
 }
 
+type NodeView = 'heatmap' | 'list'
+
 export function NodeCapacity() {
-  const { user } = useAuth()
   const { clusters, loading: clustersLoading } = useClusters()
   const params = useParams<{ id: string }>()
   const clusterId = Number(params.id)
-  const [methodologyOpen, setMethodologyOpen] = useDisclosureState(
-    'node-capacity.methodology',
-    user?.id ?? null,
-  )
-
   const cluster =
     clusters.find(
       (entry) =>
@@ -426,6 +422,7 @@ export function NodeCapacity() {
   const unreachable = cluster ? null : (clusters.find((entry) => entry.id === clusterId) ?? null)
   // Which row the heatmap last asked for, and how many times — a counter so
   // asking for the same node twice still brings it back into view.
+  const [view, setView] = useState<NodeView>('heatmap')
   const [focused, setFocused] = useState<{ name: string; count: number } | null>(null)
   // Node capacity is cluster-wide, which a namespace-scoped grant is refused.
   // The answer is known before asking, so it is said rather than requested — a
@@ -446,32 +443,7 @@ export function NodeCapacity() {
   if (!clustersLoading && !cluster) {
     return (
       <AppShell title="Capacity">
-        <div className="card">
-          <EmptyState
-            icon={<Cpu aria-hidden="true" className="size-5" />}
-            title={
-              unreachable
-                ? `${unreachable.name} has no live connection`
-                : 'That cluster is not registered'
-            }
-          >
-            {unreachable ? (
-              <>
-                Allocation is read on demand through the agent tunnel, so a cluster without one has
-                nothing to show.{' '}
-                <Link
-                  to={`/clusters/${unreachable.id}/summary`}
-                  className="text-accent hover:underline"
-                >
-                  Open the cluster
-                </Link>{' '}
-                to check its connection.
-              </>
-            ) : (
-              <>Pick a cluster from the fleet list to read its capacity.</>
-            )}
-          </EmptyState>
-        </div>
+        <ClusterUnavailable cluster={unreachable} />
       </AppShell>
     )
   }
@@ -480,13 +452,7 @@ export function NodeCapacity() {
     return (
       <AppShell title="Capacity">
         <div className="card">
-          <EmptyState
-            icon={<Cpu aria-hidden="true" className="size-5" />}
-            title="Capacity is a cluster-wide reading"
-          >
-            Your access to {cluster.name} is limited to {cluster.namespaces.join(', ')}, and node
-            allocation covers every namespace on a node, so it is not read for a namespace grant.
-          </EmptyState>
+          <EmptyState title="Capacity needs access to the whole cluster" />
         </div>
       </AppShell>
     )
@@ -503,7 +469,7 @@ export function NodeCapacity() {
   return (
     <AppShell
       title="Capacity"
-      fullWidth
+      docs={DOCS.pages.capacity}
       actions={<LiveRefresh query={report} />}
     >
       <div className="flex min-w-0 flex-col gap-4">
@@ -536,7 +502,7 @@ export function NodeCapacity() {
             <div className="card grid min-w-0 gap-6 px-5 py-5 lg:grid-cols-[minmax(0,3fr)_minmax(0,1.4fr)]">
               <section aria-labelledby="capacity-reserved" className="flex min-w-0 flex-col">
                 <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                  <h2 id="capacity-reserved" className="text-[16px] font-bold text-fg">
+                  <h2 id="capacity-reserved" className="text-heading text-fg">
                     Reserved
                   </h2>
                   <RingLegend />
@@ -582,10 +548,10 @@ export function NodeCapacity() {
 
               <div className="flex min-w-0 flex-col gap-5 border-line-soft lg:border-l lg:pl-6">
                 <section aria-labelledby="capacity-nodes" className="min-w-0">
-                  <h2 id="capacity-nodes" className="mb-2 flex items-baseline gap-2 text-[13px] font-semibold text-fg">
+                  <h2 id="capacity-nodes" className="mb-2 flex items-baseline gap-2 text-body font-semibold text-fg">
                     <Server aria-hidden="true" className="size-3.5 self-center text-muted" />
                     Nodes
-                    <span className="font-data text-[13px] text-fg tabular-nums">{summary.nodes}</span>
+                    <span className="font-data text-body text-fg tabular-nums">{summary.nodes}</span>
                     {attention > 0 ? (
                       <span className="ml-auto">
                         <Pill tone="warn">{attention} need attention</Pill>
@@ -600,45 +566,38 @@ export function NodeCapacity() {
                 <section aria-labelledby="capacity-fit" className="min-w-0">
                   <h2
                     id="capacity-fit"
-                    className="mb-2 text-[13px] font-semibold text-fg"
-                    title="The most one node can take, against what is free across every node that takes ordinary pods. A pod asking for more will not schedule, however much is free in total."
+                    className="mb-2 text-body font-semibold text-fg"
                   >
                     Largest pod that fits
                   </h2>
                   <Placement placement={summary.placement} />
                 </section>
                 <section aria-labelledby="capacity-qos" className="min-w-0">
-                  <h2 id="capacity-qos" className="mb-2 text-[13px] font-semibold text-fg">
+                  <h2 id="capacity-qos" className="mb-2 text-body font-semibold text-fg">
                     QoS
                   </h2>
                   <SegmentBar label="Pods by QoS class" segments={qosSegments(summary.qos)} />
                 </section>
               </div>
             </div>
-
-            <div className="card min-w-0 px-5 pt-4 pb-5">
-              <h2 className="mb-3 text-[16px] font-bold text-fg">Heatmap</h2>
-              <CapacityHeatmap
-                nodes={nodes}
-                usageAvailable={usageAvailable}
-                onSelect={(name) =>
-                  setFocused((current) => ({
-                    name,
-                    count: current?.name === name ? current.count + 1 : 1,
-                  }))
-                }
-              />
-            </div>
           </>
         ) : null}
 
         <div className="card min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 className="text-[16px] font-bold text-fg">Nodes</h2>
-            <RingLegend />
+            <h2 className="text-heading text-fg">Nodes</h2>
+            <Segmented<NodeView>
+              ariaLabel="Node view"
+              value={view}
+              onChange={setView}
+              options={[
+                { value: 'heatmap', label: 'Heatmap' },
+                { value: 'list', label: 'List' },
+              ]}
+            />
             {loading ? (
-              <span role="status" className="text-[12.5px] text-muted">
-                Reading the cluster…
+              <span role="status" className="text-meta text-muted">
+                Loading…
               </span>
             ) : null}
           </div>
@@ -648,12 +607,28 @@ export function NodeCapacity() {
           ) : null}
 
           {!loading && loaded && nodes.length === 0 ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
-              This cluster reports no nodes.
+            <p className="px-4 py-10 text-center text-body text-muted">
+              No nodes
             </p>
           ) : null}
 
-          {nodes.length > 0 ? (
+          {nodes.length > 0 && view === 'heatmap' ? (
+            <div className="px-5 py-4">
+              <CapacityHeatmap
+                nodes={nodes}
+                usageAvailable={usageAvailable}
+                onSelect={(name) => {
+                  setView('list')
+                  setFocused((current) => ({
+                    name,
+                    count: current?.name === name ? current.count + 1 : 1,
+                  }))
+                }}
+              />
+            </div>
+          ) : null}
+
+          {nodes.length > 0 && view === 'list' ? (
             <ul className="divide-y divide-line-soft">
               {nodes.map((node) => (
                 <NodeRow
@@ -667,22 +642,6 @@ export function NodeCapacity() {
           ) : null}
         </div>
 
-        <Disclosure
-          open={methodologyOpen}
-          onOpenChange={setMethodologyOpen}
-          summary="Where these numbers come from"
-        >
-          <p className="text-[12px] leading-relaxed text-muted">
-            Reserved and limit figures are read from the pod specs and are exact - the same
-            arithmetic the scheduler does, sidecars and pod overhead included. Live usage comes
-            from the cluster's Metrics API and is a single sample rather than a series; a pod
-            using more than it reserved is read from the same API, per pod. QoS classes are the
-            ones the cluster wrote on each pod. Where a pod could still be placed considers only
-            requests, pod slots, cordons and NoSchedule/NoExecute taints - node selectors,
-            affinity, topology spread and tolerations are not read. Nothing here estimates a cost
-            or changes anything on the cluster.
-          </p>
-        </Disclosure>
       </div>
     </AppShell>
   )

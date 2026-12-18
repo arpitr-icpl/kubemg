@@ -92,6 +92,21 @@ func TestFingerprintedAssetsAreCachedHard(t *testing.T) {
 	}
 }
 
+// A tab open across an upgrade asks for a page of the release it was loaded from.
+// The shell in its place is HTML where a script was expected, cached or not.
+func TestAGoneAssetIsA404(t *testing.T) {
+	for _, path := range []string{"/assets/Explore-0ld0ld0l.js", "/fonts/gone.woff2"} {
+		rec := serve(t, http.MethodGet, path)
+
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("GET %s: status %d, want 404", path, rec.Code)
+		}
+		if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+			t.Fatalf("GET %s Cache-Control %q, want no-store", path, got)
+		}
+	}
+}
+
 // Only a browser navigating can be answered with a page; a write to a path
 // nothing registered is a 404.
 func TestWriteToAnUnroutedPathIs404(t *testing.T) {

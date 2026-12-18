@@ -73,7 +73,7 @@ export function CliCommands({
                 href={entry.path}
                 download
                 title={`SHA-256 ${entry.sha256}`}
-                className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-2.5 py-1.5 text-[12.5px] text-fg transition-colors hover:border-accent-line"
+                className="inline-flex items-center gap-1.5 rounded-control border border-line bg-surface px-2.5 py-1.5 text-body text-fg transition-colors hover:border-accent-line"
               >
                 <Download aria-hidden="true" className="size-3.5" />
                 {OS_WORD[entry.os] ?? entry.os} {entry.arch}
@@ -89,7 +89,7 @@ export function CliCommands({
           ) : null}
         </div>
       ) : showInstall ? (
-        <p className="text-[13px] leading-relaxed text-muted">
+        <p className="text-body text-muted">
           Download <span className="font-mono">kubemg</span> for your system from the{' '}
           <a
             className="text-accent underline-offset-2 hover:underline"
@@ -106,10 +106,7 @@ export function CliCommands({
       {fingerprints.length > 0 ? (
         <div className="flex flex-col gap-1.5">
           <CodeBlock label="This server’s certificate (SHA-256)" value={fingerprints.join('\n')} wrap />
-          <p className="text-[12.5px] leading-relaxed text-muted">
-            The first sign-in shows the fingerprint of the certificate it reached and asks before
-            trusting it. Answer yes only if it matches this one.
-          </p>
+          <p className="text-meta text-muted">Answer yes at sign-in only if the fingerprint matches.</p>
         </div>
       ) : null}
       {cluster ? (
@@ -117,17 +114,11 @@ export function CliCommands({
       ) : (
         <div className="flex flex-col gap-1.5">
           <CodeBlock label="Add clusters to your kubeconfig" value="kubemg update-kubeconfig" wrap />
-          <p className="text-[12.5px] leading-relaxed text-muted">
-            Lists the clusters you can reach and asks which to add. Name one to skip the question,
-            or pass <span className="font-mono">--all</span>; <span className="font-mono">kubemg clusters</span>{' '}
-            lists them.
+          <p className="text-meta text-muted">
+            Name a cluster to skip the question, or pass <span className="font-mono">--all</span>.
           </p>
         </div>
       )}
-      <p className="text-[12.5px] leading-relaxed text-muted">
-        Then use kubectl, k9s or helm as usual. kubemg hands them a fifteen-minute credential at a
-        time and nothing long-lived is written to disk.
-      </p>
     </div>
   )
 }

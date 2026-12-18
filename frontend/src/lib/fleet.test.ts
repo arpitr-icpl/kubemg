@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AuditEvent, Cluster } from '../api/types'
-import { activityLine, activityRefused, fleetLinkCounts, nameBesidePath } from './fleet'
+import { activityLine, activityRefused, fleetLinkCounts, fleetQueue, nameBesidePath } from './fleet'
 
 function cluster(over: Partial<Cluster> = {}): Cluster {
   return {
@@ -137,5 +137,22 @@ describe('activityRefused', () => {
     expect(activityRefused(event({ status: 403 }))).toBe(true)
     expect(activityRefused(event({ status: 200, error: 'stream reset' }))).toBe(true)
     expect(activityRefused(event({ status: 201 }))).toBe(false)
+  })
+})
+
+describe('fleetQueue', () => {
+  it('sends a cluster that never connected, and one behind, to the install command', () => {
+    const items = fleetQueue(
+      [
+        cluster({ id: 1, agent_version: '0.18.0' }),
+        cluster({ id: 2, agent_version: '0.17.0' }),
+        cluster({ id: 3, status: 'pending', agent_attached: false }),
+      ],
+      0,
+    )
+    expect(items.map((item) => [item.detail, item.to])).toEqual([
+      ['Never connected', '/clusters/3/dashboard?install=1'],
+      ['Agent 0.17.0, newest 0.18.0', '/clusters/2/dashboard?install=1'],
+    ])
   })
 })

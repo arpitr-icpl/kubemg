@@ -103,7 +103,7 @@ export function syncElsewhereNote(record: GitopsRecord): string | null {
 export function perObjectNote(tool: GitopsTool): string | null {
   switch (tool) {
     case 'flux-kustomization':
-      return 'Flux corrects drift rather than recording it, so the state of each object is unknown here.'
+      return 'Flux corrects drift without recording it. Per-object state is unknown.'
     case 'flux-helmrelease':
       return 'helm-controller does not report the objects a release made.'
     default:

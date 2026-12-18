@@ -78,7 +78,6 @@ export function CliSessionsPanel({
   return (
     <Panel
       title="CLI sessions"
-      description="Command lines signed in with kubemg login. Each hands kubectl fifteen-minute credentials until it expires or is ended here."
       actions={<Terminal aria-hidden="true" className="size-4 text-muted" />}
     >
       {error ? (
@@ -107,15 +106,15 @@ export function CliSessionsPanel({
                 {showHolder ? <Td className="truncate font-data text-fg">{row.username}</Td> : null}
                 <Td className="truncate">
                   <span className="font-data text-fg">{row.client_host || 'unnamed'}</span>
-                  {row.client_os ? <span className="ml-1.5 text-[12px] text-muted">{row.client_os}</span> : null}
+                  {row.client_os ? <span className="ml-1.5 text-meta text-muted">{row.client_os}</span> : null}
                 </Td>
-                <Td className="hidden truncate font-data text-[12.5px] text-muted md:table-cell">
+                <Td className="hidden truncate font-data text-meta text-muted md:table-cell">
                   {row.source_ip || '-'}
                 </Td>
-                <Td className="hidden text-[12.5px] text-muted lg:table-cell">
+                <Td className="hidden text-meta text-muted lg:table-cell">
                   <Age iso={row.created_at} />
                 </Td>
-                <Td className="hidden text-[12.5px] text-muted lg:table-cell">
+                <Td className="hidden text-meta text-muted lg:table-cell">
                   <Age iso={row.last_used_at} />
                 </Td>
                 <Td>
@@ -129,7 +128,7 @@ export function CliSessionsPanel({
                       {busy === row.id ? 'Ending…' : 'End'}
                     </Button>
                   ) : (
-                    <span className="text-[12px] text-muted">-</span>
+                    <span className="text-meta text-muted">-</span>
                   )}
                 </Td>
               </Row>
@@ -137,11 +136,7 @@ export function CliSessionsPanel({
           </tbody>
         </Table>
       ) : !loading && !error ? (
-        <EmptyState icon={<Terminal aria-hidden="true" className="size-5" />} title="No CLI sessions">
-          {activeOnly
-            ? 'Nothing is signed in with kubemg login right now.'
-            : 'No command line has signed in with kubemg login within the audit window.'}
-        </EmptyState>
+        <EmptyState title="No CLI sessions" />
       ) : null}
     </Panel>
   )

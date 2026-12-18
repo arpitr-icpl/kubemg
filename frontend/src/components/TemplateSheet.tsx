@@ -260,7 +260,7 @@ export function TemplateSheet({
         <TemplatePicker templates={templates} error={listError} onPick={pick} />
       ) : !objects ? (
         <div className="flex flex-col gap-4">
-          {selected.description ? <p className="text-[13px] text-muted">{selected.description}</p> : null}
+          {selected.description ? <p className="text-body text-muted">{selected.description}</p> : null}
           {renderError ? <Notice tone="error">{renderError}</Notice> : null}
           {selected.parameters.length === 0 ? (
             <Notice tone="info">This template declares no parameters - it renders exactly as stored.</Notice>
@@ -314,7 +314,6 @@ export function TemplateSheet({
             <Field
               label="Namespace"
               htmlFor="tpl_namespace"
-              hint="Where every namespaced object below is created - the namespace is the address, not a line in any of the manifests."
               error={missingNamespace ? 'No namespace is available for this cluster and grant.' : undefined}
             >
               <Select
@@ -350,7 +349,7 @@ export function TemplateSheet({
                     <Td>
                       <ObjectStatusPill status={statuses[index]} />
                       {statuses[index]?.state === 'refused' ? (
-                        <p className="mt-1 text-[12px] leading-snug text-danger">
+                        <p className="mt-1 text-meta text-danger">
                           {statuses[index].message}
                         </p>
                       ) : null}
@@ -366,8 +365,7 @@ export function TemplateSheet({
               <span className="inline-flex items-start gap-1.5">
                 <Check aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
                 <span>
-                  Created what the cluster accepted. Open a row from the list behind this to see what
-                  it stored, including everything it filled in itself.
+                  Created what the cluster accepted.
                 </span>
               </span>
             </Notice>
@@ -379,10 +377,10 @@ export function TemplateSheet({
           <div className="flex flex-col gap-4">
             {objects.map((object, index) => (
               <div key={`${object.kind}/${object.name}/${index}`} className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-medium text-fg">
+                <span className="text-body font-medium text-fg">
                   {object.kind} <span className="font-data text-muted">{object.name}</span>
                   {object.namespace ? (
-                    <span className="ml-1.5 font-data text-[12px] text-faint">{object.namespace}</span>
+                    <span className="ml-1.5 font-data text-meta text-faint">{object.namespace}</span>
                   ) : null}
                 </span>
                 <YamlView
@@ -433,12 +431,11 @@ function TemplatePicker({
   onPick: (template: AppTemplate) => void
 }) {
   if (error) return <Notice tone="error">{error}</Notice>
-  if (!templates) return <p className="text-[13px] text-muted">Reading the template catalogue…</p>
+  if (!templates) return <p className="text-body text-muted">Reading the template catalogue…</p>
   if (templates.length === 0) {
     return (
       <Notice tone="info">
-        No templates yet. An admin adds one from the app templates page - or by saving one from an
-        object already in a cluster.
+        No templates yet. An admin adds them.
       </Notice>
     )
   }
@@ -454,13 +451,13 @@ function TemplatePicker({
           >
             <span className="flex items-center gap-2">
               <LayoutTemplate aria-hidden="true" className="size-4 shrink-0 text-muted" />
-              <span className="truncate text-[13.5px] font-medium text-fg">
+              <span className="truncate text-body font-medium text-fg">
                 {templateDisplayName(template)}
               </span>
               {template.seeded ? <Pill tone="idle">seeded</Pill> : null}
             </span>
             {template.description ? (
-              <span className="truncate text-[12.5px] text-muted">{template.description}</span>
+              <span className="truncate text-meta text-muted">{template.description}</span>
             ) : null}
           </button>
         </li>

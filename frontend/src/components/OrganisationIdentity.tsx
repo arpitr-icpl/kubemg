@@ -44,7 +44,7 @@ export function OrganisationIdentityView({ tone, name, mark }: { tone: Tone; nam
       {/* Sixty characters do not fit a 240px panel; the whole name stays one
           hover away. */}
       {shownName ? (
-        <span title={shownName} className={`min-w-0 truncate text-[13px] ${text}`}>
+        <span title={shownName} className={`min-w-0 truncate text-body ${text}`}>
           {shownName}
         </span>
       ) : null}

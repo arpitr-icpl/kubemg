@@ -32,6 +32,7 @@ import {
   Select,
   Sheet,
   StatTile,
+  StatTiles,
   Table,
   Td,
   Th,
@@ -183,7 +184,7 @@ export function SessionRecordings() {
     const confirmed = await confirm({
       eyebrow: 'Session recording',
       title: `Delete the recording of ${session.username}'s session in ${sessionTarget(session)}?`,
-      body: 'It is audit evidence and there is no second copy: deleting it cannot be undone. The audit records of the session itself stay.',
+      body: 'There is no second copy. Deleting cannot be undone; the audit records stay.',
       confirmLabel: 'Delete',
     })
     if (!confirmed) return
@@ -212,7 +213,6 @@ export function SessionRecordings() {
   return (
     <AppShell
       title="Session recordings"
-      description="Every shell session, replayable. Watching one is audited."
       docs={DOCS.pages.recordings}
       actions={
         <Button onClick={() => void load()} disabled={loading}>
@@ -224,7 +224,7 @@ export function SessionRecordings() {
       <div className="flex min-w-0 flex-col gap-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatTiles counts={[total]} className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <StatTile icon={SquareTerminal} label="Recorded sessions" value={total} />
           <StatTile
             icon={MonitorPlay}
@@ -232,7 +232,6 @@ export function SessionRecordings() {
             value={enabled ? 'On' : 'Off'}
             data={false}
             tone={enabled ? 'ok' : 'warn'}
-            sub={enabled ? 'every new exec and attach' : 'nothing new is recorded'}
           />
           <StatTile
             icon={Eye}
@@ -240,23 +239,21 @@ export function SessionRecordings() {
             value={scopedToSelf ? 'Your own sessions' : 'Every session'}
             data={false}
           />
-        </div>
+        </StatTiles>
 
         {/* An empty list means two entirely different things, and the server says
             which: nobody opened a shell, or nobody was recording when they did. */}
         {!enabled ? (
           <Notice tone="warn">
-            Session recording is switched off on this server, so nothing new is being recorded.
-            Sessions still appear in the audit trail. Turn it on with{' '}
-            <span className="font-mono">KUBEMG_SESSION_RECORDING_ENABLED</span> and a writable{' '}
+            Session recording is off, so nothing new is recorded. Set{' '}
+            <span className="font-mono">KUBEMG_SESSION_RECORDING_ENABLED</span> and{' '}
             <span className="font-mono">KUBEMG_SESSION_RECORDING_DIR</span>.
           </Notice>
         ) : null}
 
         {scopedToSelf ? (
           <Notice tone="info">
-            You are seeing your own sessions. Replaying somebody else&rsquo;s is a capability of
-            its own, separate from administering kubemg, and only a super admin can grant it.
+            You see your own sessions. Only a super admin can grant replay of others.
           </Notice>
         ) : null}
 
@@ -310,7 +307,7 @@ export function SessionRecordings() {
               Open now
             </Chip>
 
-            <span className="ml-auto text-[13px] text-muted">
+            <span className="ml-auto text-body text-muted">
               {total} {total === 1 ? 'session' : 'sessions'}
             </span>
           </div>
@@ -333,22 +330,22 @@ export function SessionRecordings() {
             <tbody>
               {sessions.map((session) => (
                 <Row key={session.id} title={session.error || sessionTarget(session)}>
-                  <Td className="truncate text-[12.5px] text-muted">
+                  <Td className="truncate text-meta text-muted">
                     <Age iso={session.started_at} />
                   </Td>
-                  <Td className="truncate font-data text-[12.5px] text-fg">
+                  <Td className="truncate font-data text-body text-fg">
                     {session.username || '-'}
                   </Td>
-                  <Td className="hidden truncate font-data text-[12.5px] text-muted md:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted md:table-cell">
                     {session.cluster || '-'}
                   </Td>
-                  <Td className="hidden truncate font-data text-[12px] text-muted lg:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted lg:table-cell">
                     {sessionTarget(session)}
                   </Td>
-                  <Td className="truncate font-data text-[12.5px] text-muted">
+                  <Td className="truncate font-data text-meta text-muted">
                     {session.open ? 'running' : formatDuration(session.duration_seconds)}
                   </Td>
-                  <Td className="hidden truncate font-data text-[12.5px] text-muted md:table-cell">
+                  <Td className="hidden truncate font-data text-meta text-muted md:table-cell">
                     {formatMemory(session.byte_count)}
                   </Td>
                   <Td>
@@ -411,23 +408,16 @@ export function SessionRecordings() {
           </Table>
 
           {loading && sessions.length === 0 ? (
-            <p className="px-4 py-8 text-center text-[13px] text-muted">Loading…</p>
+            <p className="px-4 py-8 text-center text-body text-muted">Loading…</p>
           ) : null}
 
           {!loading && sessions.length === 0 ? (
-            <EmptyState
-              icon={<MonitorPlay aria-hidden="true" className="size-5" />}
-              title={enabled ? 'No sessions recorded yet' : 'Recording is switched off'}
-            >
-              {enabled
-                ? 'Every exec and attach through the proxy is recorded in full and lands here, whether it was opened from the console or from kubectl.'
-                : 'Sessions opened while recording is off are still in the audit trail, but there is no recording to replay.'}
-            </EmptyState>
+            <EmptyState title={enabled ? 'No sessions recorded' : 'Recording is off'} />
           ) : null}
 
           {total > PAGE_SIZE ? (
             <div className="flex items-center justify-between border-t border-line-soft px-4 py-3">
-              <span className="text-[12.5px] text-muted">
+              <span className="text-meta text-muted">
                 Page {page} of {pages}
               </span>
               <div className="flex items-center gap-2">
@@ -452,20 +442,11 @@ export function SessionRecordings() {
           ) : null}
         </div>
 
-        <p className="text-[12px] text-muted">
-          A recording is what was done in a shell, not just that one was opened - the audit trail
-          says the second, this says the first. Only output is drawn on the terminal; what was typed
-          has its own view, because a pty echoes keystrokes back and drawing both would double every
-          character. Recordings are pruned on the same retention window as the audit trail.
-        </p>
-        <p className="text-[12px] text-muted">
-          Watching a recording is itself audited - the trail records who replayed which session,
-          refusals included - and a recording written under a recording key is encrypted at rest.
-        </p>
       </div>
 
       {replaying ? (
         <Sheet
+          beside
           width="wide"
           eyebrow={`${replaying.cluster} · ${replaying.username} · ${relativeAge(
             replaying.started_at,
@@ -473,7 +454,7 @@ export function SessionRecordings() {
           title={sessionTarget(replaying)}
           onClose={() => setReplaying(null)}
         >
-          <Suspense fallback={<p className="text-[13px] text-muted">Loading the player…</p>}>
+          <Suspense fallback={<p className="text-body text-muted">Loading the player…</p>}>
             <TerminalSessionPlayer sessionId={replaying.session_id} session={replaying} />
           </Suspense>
         </Sheet>

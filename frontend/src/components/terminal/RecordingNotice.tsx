@@ -13,7 +13,7 @@ import type { RecordingPolicy } from '../../api/types'
  */
 export function RecordingNotice({ policy }: { policy: RecordingPolicy }) {
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control border border-line-soft bg-raised/60 px-2.5 py-1.5 text-[12px] text-muted">
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control border border-line-soft bg-raised/60 px-2.5 py-1.5 text-meta text-muted">
       <Circle aria-hidden="true" className="size-3 shrink-0 fill-danger text-danger" />
       <span className="text-fg">This session is being recorded.</span>
       <span>

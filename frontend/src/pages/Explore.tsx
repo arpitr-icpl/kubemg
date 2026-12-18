@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { VulnIndexContext } from '../components/VulnBadge'
 import { indexVulnSummaries, mayAskForVulns } from '../lib/vulnFindings'
-import { Boxes, CheckSquare, LayoutTemplate, Plus, X } from 'lucide-react'
+import { ArrowUpRight, CheckSquare, LayoutTemplate, Plus, X } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   errorMessage,
@@ -45,7 +45,10 @@ import type { ConfigEntry, HelmRelease, Namespace } from '../api/types'
 import { useAuth } from '../state/auth-context'
 import { AccessReviewPanel } from '../components/AccessReviewPanel'
 import { AppShell } from '../components/AppShell'
+import { ClusterUnavailable } from '../components/ClusterUnavailable'
 import { BulkActionSheet } from '../components/BulkActionSheet'
+import { WorkloadActionDialog } from '../components/WorkloadActionDialog'
+import type { WorkloadActionTarget } from '../components/WorkloadActionDialog'
 import { CreateResourceSheet } from '../components/CreateResourceSheet'
 import { HelmInstallSheet } from '../components/HelmInstallSheet'
 import { HelmUninstallSheet } from '../components/HelmUninstallSheet'
@@ -65,8 +68,8 @@ import {
   Button,
   Chip,
   EmptyState,
+  LinkButton,
   Notice,
-  Pill,
   SearchInput,
   Select,
 } from '../components/primitives'
@@ -110,12 +113,19 @@ import {
 } from '../lib/insights'
 import { canCreateResource } from '../lib/manifests'
 import { recordRecentCluster } from '../lib/recents'
+import { followWrite } from '../lib/live'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { podUsageIndex } from '../lib/units'
 import { workloadKeyFor } from '../lib/workloads'
 import type { BulkActionName, SelectedRow } from '../lib/selection'
 import { BULK_ACTION_LABEL, bulkActions } from '../lib/selection'
-import { clusterPageHref, eventsHref, namespaceHref, resourceHref } from '../lib/navigation'
+import {
+  NAMESPACE_PARAM,
+  clusterPageHref,
+  eventsHref,
+  namespaceHref,
+  resourceHref,
+} from '../lib/navigation'
 import { useClusters } from '../state/clusters-context'
 import { useInventory } from '../state/inventory-context'
 
@@ -263,9 +273,9 @@ async function loadResource(
  */
 const SKELETON_COLUMNS: Partial<Record<string, number>> = {
   pods: 6,
-  deployments: 5,
-  statefulsets: 5,
-  daemonsets: 5,
+  deployments: 4,
+  statefulsets: 4,
+  daemonsets: 4,
   jobs: 5,
   cronjobs: 5,
   replicasets: 6,
@@ -493,7 +503,7 @@ const NAMESPACE_KEY = 'kubemg_preferred_namespace'
 /** The namespace query parameter — what puts "the Services in `payments`" into
     a link, distinct from the remembered habit in `NAMESPACE_KEY`, which is
     what a bare `/explore` falls back to. */
-const NS_PARAM = 'ns'
+const NS_PARAM = NAMESPACE_PARAM
 
 /** What Explore opens on, and what it falls back to when a selection goes away. */
 const DEFAULT_ITEM = resourceItem('pods')!
@@ -647,11 +657,13 @@ export function Explore() {
   // from there it is the same per-object create call Create itself makes.
   const [templating, setTemplating] = useState(false)
 
-  // One drawer for every kind and every action, opened on whichever tab or
-  // panel the row asked for. A pod and a Helm release each carry their row
-  // along, because the list already holds what their panels need without a
-  // second read; a workload carries the write it was asked for, which opens as
-  // a panel inside the drawer rather than as a second surface over it.
+  // A scale or a restart asked for from a row. It is one short question, so it
+  // is asked on its own rather than by opening the object to ask it.
+  const [acting, setActing] = useState<WorkloadActionTarget | null>(null)
+
+  // One drawer for every kind, opened on whichever tab the row asked for. A pod
+  // and a Helm release each carry their row along, because the list already
+  // holds what their panels need without a second read.
   const [detail, setDetail] = useState<DetailTarget | null>(null)
 
   // Listing namespaces is its own read with its own failure — a grant can browse
@@ -843,9 +855,6 @@ export function Explore() {
     (list.error
       ? errorMessage(list.error, `Could not read ${item.label.toLowerCase()} from this cluster.`)
       : null)
-  // Refresh, and what a write comes back to: it skips this cache and the
-  // server's, so it really does ask the cluster.
-  const load = list.refresh
 
   // A drawer belongs to the list it was opened from; switching resources closes
   // it rather than leaving it open over a list it does not come from. The
@@ -865,6 +874,13 @@ export function Explore() {
     setCreating(false)
     setInstalling(false)
     setTemplating(false)
+    // Nor does a question about an object outlive its cluster: Back can change
+    // the cluster under an open dialog, and a workload of the same name may be
+    // running on the next one.
+    setActing(null)
+    setBulk(null)
+    setUninstalling(null)
+    setRevealing(null)
   }, [resource, namespace, clusterId])
 
   // Membership is a set because the checkbox column asks about every row it
@@ -898,13 +914,7 @@ export function Explore() {
     return (
       <AppShell title={item.label}>
         <div className="card">
-          <EmptyState
-            icon={<Boxes aria-hidden="true" className="size-5" />}
-            title="No cluster is reachable right now"
-          >
-            Live resources are read on demand through an agent tunnel. Register a cluster in agent
-            mode and wait for its agent to dial in.
-          </EmptyState>
+          <EmptyState title="No connected cluster" action={<LinkButton to="/">All clusters</LinkButton>} />
         </div>
       </AppShell>
     )
@@ -916,33 +926,7 @@ export function Explore() {
   if (!clustersLoading && clusterId !== null && !cluster) {
     return (
       <AppShell title={item.label}>
-        <div className="card">
-          <EmptyState
-            icon={<Boxes aria-hidden="true" className="size-5" />}
-            title={
-              unreadable
-                ? `${unreadable.name} has no live connection`
-                : 'That cluster is not registered'
-            }
-          >
-            {unreadable ? (
-              <>
-                {unreadable.connection_mode === 'agent'
-                  ? 'Its agent has not dialled in, so there is no tunnel to read through. '
-                  : 'It is registered in direct mode, which has no agent tunnel for live reads. '}
-                <Link
-                  to={clusterPageHref(unreadable.id, 'dashboard')}
-                  className="text-accent hover:underline"
-                >
-                  Open the cluster
-                </Link>{' '}
-                to check its connection, or pick another cluster from the fleet list.
-              </>
-            ) : (
-              <>Pick a cluster from the fleet list to read its resources.</>
-            )}
-          </EmptyState>
-        </div>
+        <ClusterUnavailable cluster={unreadable} />
       </AppShell>
     )
   }
@@ -1007,7 +991,7 @@ export function Explore() {
     <InsightTrend
       cluster={cluster}
       namespace={namespace}
-      onConfigure={() => navigate(clusterPageHref(cluster.id, 'dashboard'))}
+      onConfigure={() => navigate(clusterPageHref(cluster.id, 'integrations'))}
     />
   ) : undefined
   // The namespace block goes wherever the trend does, over every list whose
@@ -1046,7 +1030,6 @@ export function Explore() {
       // leaf it landed on. "Explore" as a page title would name a destination
       // that no longer exists in the chrome.
       title={item.label}
-      fullWidth
       timeRange
       scope={
         // Namespace is a scope control of the same class as the cluster and
@@ -1086,9 +1069,11 @@ export function Explore() {
         cluster && namespaced && namespace && namespace !== ALL_NAMESPACES ? (
           <Link
             to={namespaceHref(cluster.id, namespace)}
-            className="text-[12.5px] text-accent hover:underline"
+            title={`Open namespace ${namespace}`}
+            aria-label={`Open namespace ${namespace}`}
+            className="grid size-8 place-items-center rounded-control text-muted transition-colors duration-300 hover:bg-raised hover:text-accent"
           >
-            Open namespace
+            <ArrowUpRight aria-hidden="true" className="size-4" />
           </Link>
         ) : undefined
       }
@@ -1105,9 +1090,8 @@ export function Explore() {
             note asks for. */}
         {truncatedAt !== null ? (
           <Notice tone="warn">
-            This cluster has more {item.label.toLowerCase()} than one read returns, so this is the
-            first {truncatedAt.toLocaleString()} of them and everything on this page describes only
-            those. Pick a single namespace, or filter by name, to see a complete answer.
+            This list is partial: the first {truncatedAt.toLocaleString()} {item.label.toLowerCase()}.
+            Pick a namespace to narrow it.
           </Notice>
         ) : null}
 
@@ -1205,35 +1189,10 @@ export function Explore() {
 
         <div className="card min-w-0 overflow-hidden">
           <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-            <h2 className="text-[16px] font-bold text-fg">{item.label}</h2>
-            <span className="font-data text-[12.5px] text-faint">
+            <h2 className="text-heading text-fg">{item.label}</h2>
+            <span className="font-data text-meta text-faint">
               {count !== totalCount ? `${count} of ${totalCount}` : count}
             </span>
-            {namespaced && namespace ? (
-              <span className="text-[12.5px] text-muted">
-                {allNamespaces ? (
-                  scoped ? (
-                    'across your granted namespaces'
-                  ) : (
-                    'across every namespace'
-                  )
-                ) : (
-                  <>
-                    in <span className="font-data">{namespace}</span>
-                  </>
-                )}
-              </span>
-            ) : null}
-            {!namespaced ? (
-              <Pill tone="idle" dot={false}>
-                cluster-scoped
-              </Pill>
-            ) : null}
-            {scoped && namespaced ? (
-              <Pill tone="accent" dot={false}>
-                scoped to your grant
-              </Pill>
-            ) : null}
             {bucketLabel ? (
               <Chip active onClick={() => setBucket(null)}>
                 {bucketLabel}
@@ -1241,7 +1200,7 @@ export function Explore() {
                 <span className="sr-only">Show every {item.label.toLowerCase()}</span>
               </Chip>
             ) : null}
-            {loading ? <span className="text-[12px] text-muted">Reading the cluster…</span> : null}
+            {loading ? <span className="text-meta text-muted">Loading…</span> : null}
             {totalCount > 0 ? (
               <SearchInput
                 value={objectFilter}
@@ -1333,14 +1292,9 @@ export function Explore() {
               absent one. */}
           {selection ? (
             <div className="flex flex-wrap items-center gap-2 border-b border-line-soft bg-raised/40 px-4 py-2.5">
-              <span className="font-data text-[12.5px] text-fg">
+              <span className="font-data text-body text-fg">
                 {selected.length} selected
               </span>
-              {selected.length === 0 ? (
-                <span className="text-[12.5px] text-muted">
-                  Tick the rows you want to act on.
-                </span>
-              ) : null}
               <span className="ml-auto flex flex-wrap items-center gap-2">
                 {available.map((action) => (
                   <Button
@@ -1374,7 +1328,7 @@ export function Explore() {
               rather than a notice: metrics-server is missing on plenty of
               clusters and the pod list is still the thing being read. */}
           {loaded?.kind === 'pods' && loaded.usageReason && count > 0 ? (
-            <p className="border-b border-line-soft px-4 py-2 text-[12px] text-muted">
+            <p className="border-b border-line-soft px-4 py-2 text-meta text-muted">
               {loaded.usageReason}
             </p>
           ) : null}
@@ -1430,20 +1384,20 @@ export function Explore() {
                   editing,
                 })
               }
-              // A workload row carries its own Kind and its own desired count,
-              // which is everything the action panel needs — no second read to
-              // open it, and no guess about what "currently" is. It opens the
-              // object as well as the write: acting on something without seeing
-              // it is what the old stacked dialog got wrong.
+              // A workload row carries its own Kind, its own desired count and
+              // what else manages it, which is everything the dialog needs — no
+              // second read to open it, and no guess about what "currently" is.
               onAction={(name, workload) => {
                 const kind = workloadKeyFor(workload.kind)
                 if (!kind) return
-                setDetail({
+                setActing({
+                  action: name,
                   kind,
                   label: workload.kind,
                   name: workload.name,
                   namespace: workload.namespace,
-                  action: name,
+                  replicas: workload.desired,
+                  managedBy: workload.managed_by,
                 })
               }}
               onManifest={(name, rowNamespace, tab, editing) =>
@@ -1465,36 +1419,27 @@ export function Explore() {
           ) : null}
 
           {!loading && namespaced && !namespace ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
-              Select a namespace to read {item.label.toLowerCase()}.
+            <p className="px-4 py-10 text-center text-body text-muted">
+              Pick a namespace
             </p>
           ) : null}
 
           {!loading && !unavailable && loaded && count === 0 && needle ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               Nothing matches “{objectFilter}”
               {bucketLabel ? <> under {bucketLabel.toLowerCase()}</> : null}.
             </p>
           ) : null}
 
           {!loading && !unavailable && loaded && count === 0 && !needle && bucketLabel ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               No {item.label.toLowerCase()} under {bucketLabel.toLowerCase()}.
             </p>
           ) : null}
 
           {!loading && !unavailable && loaded && count === 0 && !needle && !bucketLabel ? (
-            <p className="px-4 py-10 text-center text-[13px] text-muted">
+            <p className="px-4 py-10 text-center text-body text-muted">
               No {item.label.toLowerCase()}
-              {allNamespaces || !namespaced ? (
-                ' in this cluster'
-              ) : (
-                <>
-                  {' '}
-                  in <span className="font-data">{namespace}</span>
-                </>
-              )}
-              .
             </p>
           ) : null}
 
@@ -1510,13 +1455,6 @@ export function Explore() {
             />
           ) : null}
         </div>
-
-        <p className="text-[12px] text-muted">
-          Read live through the agent tunnel under your own identity - the cluster&rsquo;s RBAC
-          decides what comes back, and every read is in the audit trail. Secrets are listed as
-          metadata only: a value leaves the cluster one key at a time, only when asked for, and
-          only for an account a super admin has granted that.
-        </p>
       </div>
 
       {detail && cluster ? (
@@ -1528,7 +1466,6 @@ export function Explore() {
           cluster={cluster}
           target={detail}
           onClose={() => setDetail(null)}
-          onRefresh={load}
           onOpen={setDetail}
           onCordon={(row) =>
             setBulk({ action: row.unschedulable ? 'uncordon' : 'cordon', rows: [row] })
@@ -1548,7 +1485,14 @@ export function Explore() {
             setBulk(null)
             setSelected([])
           }}
-          onDone={load}
+        />
+      ) : null}
+
+      {acting && cluster ? (
+        <WorkloadActionDialog
+          cluster={cluster}
+          target={acting}
+          onClose={() => setActing(null)}
         />
       ) : null}
 
@@ -1560,7 +1504,6 @@ export function Explore() {
           cluster={cluster}
           release={uninstalling}
           onClose={() => setUninstalling(null)}
-          onDone={load}
         />
       ) : null}
 
@@ -1588,7 +1531,7 @@ export function Explore() {
           namespace={namespaced && !allNamespaces ? namespace : undefined}
           namespaces={namespaces.map((entry) => entry.name)}
           onClose={() => setCreating(false)}
-          onCreated={load}
+          onCreated={followWrite}
         />
       ) : null}
 
@@ -1601,7 +1544,7 @@ export function Explore() {
           namespace={!allNamespaces ? namespace : ''}
           namespaces={namespaces.map((entry) => entry.name)}
           onClose={() => setInstalling(false)}
-          onInstalled={load}
+          onInstalled={followWrite}
         />
       ) : null}
 
@@ -1614,7 +1557,7 @@ export function Explore() {
           namespaces={namespaces.map((entry) => entry.name)}
           categories={categories}
           onClose={() => setTemplating(false)}
-          onCreated={load}
+          onCreated={followWrite}
         />
       ) : null}
     </AppShell>

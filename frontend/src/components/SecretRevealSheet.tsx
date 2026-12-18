@@ -24,10 +24,7 @@ import { Button, CodeBlock, Notice, Sheet } from './primitives'
  */
 
 /** What a reveal costs, said before the first click rather than after it. */
-const REVEAL_BLURB =
-  'Each value is read on its own and recorded on its own: the audit trail gets a line naming ' +
-  'you, this Secret and the key, written before the value is sent. Nothing caches it - closing ' +
-  'this view is the end of the copy here.'
+const REVEAL_BLURB = 'Each reveal is recorded in the audit trail.'
 
 export function SecretRevealSheet({
   cluster,
@@ -103,7 +100,7 @@ export function SecretKeyValues({
     }
   }
 
-  if (keys.length === 0) return <p className="text-[13px] text-muted">This secret holds no keys.</p>
+  if (keys.length === 0) return <p className="text-body text-muted">This secret holds no keys.</p>
 
   return (
     <div className="flex flex-col gap-3">
@@ -115,13 +112,13 @@ export function SecretKeyValues({
         return (
           <div key={key} className="flex flex-col gap-1.5">
             <div className="flex items-center justify-between gap-3">
-              <span className="truncate font-data text-[12.5px] text-fg">{key}</span>
+              <span className="truncate font-data text-body text-fg">{key}</span>
               {value ? (
-                <span className="shrink-0 text-[12px] text-faint">{value.bytes} bytes</span>
+                <span className="shrink-0 text-meta text-faint">{value.bytes} bytes</span>
               ) : (
                 <span className="flex shrink-0 items-center gap-2">
                   {bytes !== undefined ? (
-                    <span className="text-[12px] text-faint">{bytes} bytes</span>
+                    <span className="text-meta text-faint">{bytes} bytes</span>
                   ) : null}
                   <Button
                     variant="ghost"
@@ -148,8 +145,7 @@ export function SecretKeyValues({
             {value?.binary ? (
               <>
                 <Notice tone="info">
-                  This value is not text. It is shown base64-encoded, exactly as the cluster
-                  stores it.
+                  Not text. Shown base64-encoded.
                 </Notice>
                 <CodeBlock value={value.encoded ?? ''} wrap />
               </>

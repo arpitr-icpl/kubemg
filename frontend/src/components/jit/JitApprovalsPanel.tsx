@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Check, Clock, History, Inbox, Plus, ShieldOff, Timer, X } from 'lucide-react'
+import { Check, History, Inbox, Plus, ShieldOff, Timer, X } from 'lucide-react'
 import {
   approveJitRequest,
   errorMessage,
@@ -16,7 +16,9 @@ import {
   Age,
   Avatar,
   Button,
+  Dialog,
   EmptyState,
+  Field,
   IconButton,
   Notice,
   Panel,
@@ -26,6 +28,7 @@ import {
   StatTiles,
   Table,
   Td,
+  TextArea,
   Th,
 } from '../primitives'
 import { JitRequestModal } from './JitRequestModal'
@@ -85,6 +88,7 @@ export function JitApprovalsPanel({
   const [error, setError] = useState<string | null>(null)
   const [busyRow, setBusyRow] = useState<string | null>(null)
   const [requesting, setRequesting] = useState(false)
+  const [ending, setEnding] = useState<{ request: JitRequest; act: EndingAct } | null>(null)
   // The local clock the countdowns are drawn against; see the note above.
   const [tick, setTick] = useState(() => Date.now())
 
@@ -138,15 +142,8 @@ export function JitApprovalsPanel({
   async function decide(
     request: JitRequest,
     apply: (id: string, comment?: string) => Promise<JitRequest>,
-    prompt?: string,
+    comment?: string,
   ) {
-    let comment: string | undefined
-    if (prompt) {
-      const answer = window.prompt(prompt)
-      // A dismissed prompt is a cancelled decision, not an empty comment.
-      if (answer === null) return
-      comment = answer
-    }
     setBusyRow(request.id)
     setError(null)
     try {
@@ -196,19 +193,12 @@ export function JitApprovalsPanel({
         // list otherwise means either "nothing is happening" or "you cannot see
         // it", and those call for different actions.
         <Notice tone="info">
-          You are seeing your own access requests. Approving is administrative - ask an
-          administrator, or the channel your fleet routes approvals to.
+          You see your own requests. Ask an administrator to approve.
         </Notice>
       ) : null}
 
       <Panel
-        eyebrow="Waiting"
-        title={waiting.length === 1 ? '1 request waiting' : `${waiting.length} requests waiting`}
-        description={
-          canApprove
-            ? 'Somebody is blocked on each of these. Read the reason, then decide - you cannot approve your own request, whatever your role.'
-            : 'Requests you have submitted that nobody has decided yet.'
-        }
+        title="Waiting"
         actions={
           <Button variant="primary" onClick={() => setRequesting(true)}>
             <Plus aria-hidden="true" className="size-4" />
@@ -216,20 +206,9 @@ export function JitApprovalsPanel({
           </Button>
         }
       >
-        {loading && !list ? <p className="px-4 py-6 text-[13px] text-muted">Loading…</p> : null}
+        {loading && !list ? <p className="px-4 py-6 text-body text-muted">Loading…</p> : null}
         {!loading && waiting.length === 0 ? (
-          <EmptyState
-            icon={<Inbox aria-hidden="true" className="size-4" />}
-            title="Nothing waiting"
-            action={
-              <Button onClick={() => setRequesting(true)}>
-                <Plus aria-hidden="true" className="size-4" />
-                Request access
-              </Button>
-            }
-          >
-            Elevated access is asked for here and ends by itself. Nothing is pending right now.
-          </EmptyState>
+          <EmptyState title="Nothing waiting" />
         ) : null}
 
         {waiting.length > 0 ? (
@@ -241,26 +220,26 @@ export function JitApprovalsPanel({
               >
                 <div className="flex flex-wrap items-center gap-2">
                   <Avatar name={request.requester_username} />
-                  <span className="font-data text-[13.5px] font-semibold text-fg">
+                  <span className="font-data text-body font-semibold text-fg">
                     {request.requester_username}
                   </span>
-                  <span className="text-[13px] text-muted">wants</span>
+                  <span className="text-body text-muted">wants</span>
                   <Pill tone="warn" dot={false}>
                     <span className="font-data">{request.requested_role}</span>
                   </Pill>
-                  <span className="text-[13px] text-muted">on</span>
-                  <span className="font-data text-[13px] text-fg">{request.cluster_name}</span>
-                  <span className="text-[13px] text-muted">for</span>
-                  <span className="font-data text-[13px] text-fg">
+                  <span className="text-body text-muted">on</span>
+                  <span className="font-data text-body text-fg">{request.cluster_name}</span>
+                  <span className="text-body text-muted">for</span>
+                  <span className="font-data text-body text-fg">
                     {formatWindow(request.duration_minutes)}
                   </span>
-                  <span className="ml-auto text-[12.5px] text-muted">
+                  <span className="ml-auto text-meta text-muted">
                     asked <Age iso={request.created_at} />
                   </span>
                 </div>
 
                 {/* The reason, in full. It is the only thing an approver has. */}
-                <p className="max-w-3xl rounded-control bg-raised px-3 py-2 text-[13px] leading-relaxed text-fg">
+                <p className="max-w-3xl rounded-control bg-raised px-3 py-2 text-body text-fg">
                   {request.reason}
                 </p>
 
@@ -286,13 +265,10 @@ export function JitApprovalsPanel({
                     <Button
                       disabled={busyRow === request.id}
                       onClick={() =>
-                        void decide(
+                        setEnding({
                           request,
-                          rejectJitRequest,
-                          request.requester_id === user?.id
-                            ? 'Withdraw this request? You can add a note:'
-                            : 'Why is this being rejected? The requester sees this:',
-                        )
+                          act: request.requester_id === user?.id ? 'withdraw' : 'reject',
+                        })
                       }
                     >
                       <X aria-hidden="true" className="size-4" />
@@ -302,8 +278,8 @@ export function JitApprovalsPanel({
                 </div>
 
                 {canApprove && request.requester_id === user?.id ? (
-                  <p className="text-[12px] text-muted">
-                    This is your own request - an approval needs somebody else.
+                  <p className="text-meta text-muted">
+                    Somebody else has to approve your own request.
                   </p>
                 ) : null}
               </li>
@@ -312,20 +288,8 @@ export function JitApprovalsPanel({
         ) : null}
       </Panel>
 
-      <Panel
-        eyebrow="Live now"
-        title="Elevations in force"
-        description="Access somebody is holding beyond their standing grant, and how much of the window is left. Each ends by itself; handing one back early is one click."
-      >
-        {live.length === 0 ? (
-          <EmptyState
-            icon={<Clock aria-hidden="true" className="size-4" />}
-            title="No elevated access in force"
-          >
-            When a request is approved it appears here with its countdown, and disappears when the
-            window ends.
-          </EmptyState>
-        ) : (
+      {live.length > 0 ? (
+        <Panel title="Elevations in force">
           <Table>
             <thead>
               <tr>
@@ -345,21 +309,21 @@ export function JitApprovalsPanel({
                 const mine = request.requester_id === user?.id
                 return (
                   <Row key={request.id} title={request.reason}>
-                    <Td className="truncate font-data text-[13px]">{request.requester_username}</Td>
-                    <Td className="truncate font-data text-[13px]">{request.cluster_name}</Td>
+                    <Td className="truncate font-data text-body">{request.requester_username}</Td>
+                    <Td className="truncate font-data text-body">{request.cluster_name}</Td>
                     <Td>
                       <Pill tone="ok" dot={false}>
                         <span className="font-data">{request.requested_role}</span>
                       </Pill>
                     </Td>
-                    <Td className="hidden truncate font-data text-[12.5px] text-muted md:table-cell">
+                    <Td className="hidden truncate font-data text-meta text-muted md:table-cell">
                       {request.namespaces.length > 0 ? request.namespaces.join(', ') : 'all'}
                     </Td>
                     <Td>
                       {/* Amber under five minutes: the point at which somebody
                           mid-task needs to know they are about to lose it. */}
                       <span
-                        className={`font-data text-[13px] tabular-nums ${
+                        className={`font-data text-body tabular-nums ${
                           left < 300 ? 'text-warn' : 'text-fg'
                         }`}
                       >
@@ -371,13 +335,7 @@ export function JitApprovalsPanel({
                         <IconButton
                           label={mine ? 'Hand this access back' : 'Revoke this access'}
                           onClick={() =>
-                            void decide(
-                              request,
-                              revokeJitRequest,
-                              mine
-                                ? 'Hand this access back now? You can add a note:'
-                                : 'Why is this being revoked? It ends immediately:',
-                            )
+                            setEnding({ request, act: mine ? 'return' : 'revoke' })
                           }
                           disabled={busyRow === request.id}
                         >
@@ -390,17 +348,11 @@ export function JitApprovalsPanel({
               })}
             </tbody>
           </Table>
-        )}
-      </Panel>
+        </Panel>
+      ) : null}
 
-      <Panel
-        eyebrow="History"
-        title="Decided requests"
-        description="Kept for as long as the audit trail is. The trail itself carries who decided what, and when."
-      >
-        {history.length === 0 ? (
-          <EmptyState title="Nothing decided yet" />
-        ) : (
+      {history.length > 0 ? (
+        <Panel title="Decided">
           <Table>
             <thead>
               <tr>
@@ -415,22 +367,22 @@ export function JitApprovalsPanel({
             <tbody>
               {history.map((request) => (
                 <Row key={request.id} title={request.reason}>
-                  <Td className="truncate font-data text-[13px]">{request.requester_username}</Td>
-                  <Td className="truncate font-data text-[13px]">{request.cluster_name}</Td>
-                  <Td className="font-data text-[12.5px]">{request.requested_role}</Td>
+                  <Td className="truncate font-data text-body">{request.requester_username}</Td>
+                  <Td className="truncate font-data text-body">{request.cluster_name}</Td>
+                  <Td className="font-data text-body">{request.requested_role}</Td>
                   <Td>
                     <Pill tone={STATUS_TONE[request.status]}>{request.status}</Pill>
                   </Td>
-                  <Td className="hidden truncate text-[13px] text-muted md:table-cell">
+                  <Td className="hidden truncate text-body text-muted md:table-cell">
                     {request.approver_username ?? '-'}
                   </Td>
-                  <Td className="text-[12.5px] text-muted"><Age iso={request.updated_at} /></Td>
+                  <Td className="text-meta text-muted"><Age iso={request.updated_at} /></Td>
                 </Row>
               ))}
             </tbody>
           </Table>
-        )}
-      </Panel>
+        </Panel>
+      ) : null}
 
       {requesting ? (
         <JitRequestModal
@@ -444,16 +396,93 @@ export function JitApprovalsPanel({
         />
       ) : null}
 
+      {ending ? (
+        <EndingDialog
+          act={ending.act}
+          request={ending.request}
+          onClose={() => setEnding(null)}
+          onConfirm={(comment) => {
+            setEnding(null)
+            void decide(ending.request, ENDING[ending.act].apply, comment)
+          }}
+        />
+      ) : null}
+
       {/* A link from a chat notification names the request it is about. Saying so
           is honest about what this page did with it: it is a queue, not a detail
           view, and the row is above. */}
       {focusRequest && !requests.some((request) => request.id === focusRequest) ? (
         <Notice tone="warn">
-          The request this link names is not in your list any more - it may have been decided, or it
-          may belong to somebody else.
+          That request is no longer in your list.
         </Notice>
       ) : null}
     </div>
+  )
+}
+
+type EndingAct = 'reject' | 'withdraw' | 'revoke' | 'return'
+
+/** Ending a request or a grant: the same question, worded for who is asking. */
+const ENDING: Record<
+  EndingAct,
+  {
+    title: string
+    confirm: string
+    note: string
+    body?: string
+    apply: (id: string, comment?: string) => Promise<JitRequest>
+  }
+> = {
+  reject: { title: 'Reject request?', confirm: 'Reject', note: 'Reason', body: 'The requester sees the reason.', apply: rejectJitRequest },
+  withdraw: { title: 'Withdraw request?', confirm: 'Withdraw', note: 'Note', apply: rejectJitRequest },
+  revoke: { title: 'Revoke access?', confirm: 'Revoke', note: 'Reason', body: 'Access ends immediately.', apply: revokeJitRequest },
+  return: { title: 'Hand access back?', confirm: 'Hand back', note: 'Note', body: 'Access ends immediately.', apply: revokeJitRequest },
+}
+
+function EndingDialog({
+  act,
+  request,
+  onClose,
+  onConfirm,
+}: {
+  act: EndingAct
+  request: JitRequest
+  onClose: () => void
+  onConfirm: (comment: string) => void
+}) {
+  const [note, setNote] = useState('')
+  const { title, confirm, note: label, body } = ENDING[act]
+  return (
+    <Dialog
+      title={title}
+      subject={`${request.requester_username} · ${request.cluster_name}`}
+      tone="danger"
+      onClose={onClose}
+      footer={
+        <>
+          <Button type="button" variant="ghost" pill onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="button" variant="danger" pill onClick={() => onConfirm(note.trim())}>
+            {confirm}
+          </Button>
+        </>
+      }
+    >
+      <div className="flex flex-col gap-3">
+        {body ? <p>{body}</p> : null}
+        <Field label={`${label} (optional)`} htmlFor="jit-ending-note">
+          <TextArea
+            id="jit-ending-note"
+            prose
+            rows={3}
+            data-autofocus
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </Field>
+      </div>
+    </Dialog>
   )
 }
 

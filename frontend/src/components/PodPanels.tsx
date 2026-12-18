@@ -9,6 +9,7 @@ import {
 } from '../api/client'
 import type { Cluster, ContainerUsage, Pod, PodContainer, PodUsage } from '../api/types'
 import { MetricsChart } from './MetricsChart'
+import { MetricsPair } from './MetricsMissing'
 import { ArcGauge, Button, Chip, Meter, Notice, Panel, Pill, SearchInput } from './primitives'
 import { useLiveTick, useRefusalHold } from '../lib/live'
 import { formatCPU, formatMemory, podLimit, ratio } from '../lib/units'
@@ -99,13 +100,12 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
       {running ? (
         <Panel
           title="Usage"
-          eyebrow="Live"
           bodyClassName="flex flex-col gap-3 px-5 py-4"
         >
           {error ? <Notice tone="error">{error}</Notice> : null}
           {unavailable ? <Notice tone="info">{unavailable}</Notice> : null}
           {!usage && !unavailable && !error ? (
-            <p className="text-[12.5px] text-muted">Reading usage…</p>
+            <p className="text-meta text-muted">Reading usage…</p>
           ) : null}
 
           {usage ? (
@@ -133,7 +133,7 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
           Paired, the way the meters above them are: CPU throttling and a
           working set climbing are the same investigation, and stacked they
           were a scroll apart inside a drawer. Each chart is a card already. */}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <MetricsPair cluster={cluster}>
         <MetricsChart
           cluster={cluster}
           title="CPU per container"
@@ -148,7 +148,7 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
           namespace={pod.namespace}
           pod={pod.name}
         />
-      </div>
+      </MetricsPair>
 
       <Panel
         title="Containers"
@@ -167,13 +167,13 @@ export function PodOverview({ cluster, pod }: { cluster: Cluster; pod: Pod }) {
                   <Container className="size-4" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-data text-[13px] font-semibold text-fg">{entry.name}</p>
-                  <p className="truncate font-data text-[12px] text-muted" title={entry.image}>
+                  <p className="truncate font-data text-body font-semibold text-fg">{entry.name}</p>
+                  <p className="truncate font-data text-meta text-muted" title={entry.image}>
                     {entry.image}
                   </p>
                 </div>
                 {entry.restarts > 0 ? (
-                  <span className="shrink-0 font-data text-[12px] text-warn">
+                  <span className="shrink-0 font-data text-meta text-warn">
                     {entry.restarts} restarts
                   </span>
                 ) : null}
@@ -398,7 +398,7 @@ export function PodLogView({
         </Chip>
       </div>
 
-      <div className="flex items-center gap-2 text-[12px] text-muted">
+      <div className="flex items-center gap-2 text-meta text-muted">
         {following ? (
           <span className="flex items-center gap-2">
             <span aria-hidden="true" className="breathe size-1.5 rounded-full bg-ok" />
@@ -407,7 +407,7 @@ export function PodLogView({
         ) : (
           <span>last 200 lines</span>
         )}
-        <span className="ml-auto font-data text-[11.5px] text-faint tabular-nums">
+        <span className="ml-auto font-data text-meta text-faint tabular-nums">
           {filter.trim() !== '' ? `${matched} of ${total} lines` : `${total} lines`}
         </span>
       </div>
@@ -415,7 +415,7 @@ export function PodLogView({
       {error ? <Notice tone="error">{error}</Notice> : null}
 
       <pre
-        className={`max-h-[420px] min-h-[240px] flex-1 overflow-auto rounded-card border border-line bg-sunken px-3 py-2.5 font-mono text-[12px] leading-relaxed text-fg ${
+        className={`max-h-[420px] min-h-[240px] flex-1 overflow-auto rounded-card border border-line bg-sunken px-3 py-2.5 font-mono text-code text-fg ${
           wrap ? 'whitespace-pre-wrap' : 'whitespace-pre'
         }`}
       >

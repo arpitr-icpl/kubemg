@@ -63,14 +63,8 @@ function SignInEnrollment({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="text-[22px] font-bold tracking-[-0.02em] text-fg">Set up a second factor</h2>
-        <p className="mt-1.5 text-[13px] text-muted">
-          {kind === null
-            ? 'Your organisation requires one for this account. Choose what you will sign in with.'
-            : kind === 'webauthn'
-              ? 'Your organisation requires one for this account. Register a security key or a passkey on this device.'
-              : 'Your organisation requires one for this account. Scan the code with an authenticator app, then type the six digits it shows.'}
-        </p>
+        <h2 className="text-title text-fg">Set up a second factor</h2>
+        <p className="mt-1.5 text-body text-muted">Your organisation requires a second factor.</p>
       </div>
       {kind === null ? (
         <FactorKindChoice onChoose={setKind} />
@@ -132,8 +126,8 @@ function FactorKindButton({
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[13.5px] font-semibold text-fg">{title}</span>
-        <span className="mt-0.5 block text-[12.5px] leading-snug text-muted">{body}</span>
+        <span className="block text-body font-semibold text-fg">{title}</span>
+        <span className="mt-0.5 block text-meta text-muted">{body}</span>
       </span>
     </button>
   )
@@ -238,10 +232,9 @@ export function MfaCodeStep({
     const left = finished.recovery_codes_remaining ?? 0
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="text-[22px] font-bold tracking-[-0.02em] text-fg">Signed in with a recovery code</h2>
+        <h2 className="text-title text-fg">Signed in with a recovery code</h2>
         <Notice tone={left <= 3 ? 'warn' : 'info'}>
-          That code is spent. {left === 0 ? 'You have none left' : `You have ${left} left`} - make new
-          ones from your profile, and set up your factor again if the phone or key is gone.
+          That code is spent. {left === 0 ? 'None left' : `${left} left`}. Make new ones from your profile.
         </Notice>
         <Button type="button" variant="primary" className="h-10 w-full" onClick={() => void onSession(finished)}>
           Continue
@@ -258,7 +251,7 @@ export function MfaCodeStep({
   if (!offersKey && !offersApp && !offersRecovery) {
     return (
       <div className="flex flex-col gap-4">
-        <h2 className="text-[22px] font-bold tracking-[-0.02em] text-fg">Two-factor check</h2>
+        <h2 className="text-title text-fg">Two-factor check</h2>
         <Notice tone="warn">
           {methods.includes('webauthn')
             ? 'Your second factor is a security key, and this browser cannot use one. Sign in from a browser that can.'
@@ -275,11 +268,7 @@ export function MfaCodeStep({
     return (
       <div className="flex flex-col gap-4">
         <div>
-          <h2 className="text-[22px] font-bold tracking-[-0.02em] text-fg">Two-factor check</h2>
-          <p className="mt-1.5 text-[13px] text-muted">
-            Use the security key or passkey you registered for kubemg - touch the key, or confirm on
-            this device when the browser asks.
-          </p>
+          <h2 className="text-title text-fg">Two-factor check</h2>
         </div>
         {error ? <Notice tone="error">{error}</Notice> : null}
         <Button type="button" variant="primary" autoFocus disabled={busy} className="h-10 w-full" onClick={useKey}>
@@ -294,11 +283,11 @@ export function MfaCodeStep({
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <div>
-        <h2 className="text-[22px] font-bold tracking-[-0.02em] text-fg">Two-factor check</h2>
-        <p className="mt-1.5 text-[13px] text-muted">
+        <h2 className="text-title text-fg">Two-factor check</h2>
+        <p className="mt-1.5 text-body text-muted">
           {recovery
-            ? 'Type one of the recovery codes you saved when you set up your factor. Each works once.'
-            : 'Type the six-digit code your authenticator app shows for kubemg.'}
+            ? 'Enter a recovery code. Each works once.'
+            : 'Enter the six-digit code from your app.'}
         </p>
       </div>
       <Field label={recovery ? 'Recovery code' : 'Code'} htmlFor="mfa-code">
@@ -427,7 +416,7 @@ export function MfaEnrollBody({
   }
 
   if (!enrollment) {
-    return error ? <Notice tone="error">{error}</Notice> : <p className="text-[13px] text-muted">Preparing…</p>
+    return error ? <Notice tone="error">{error}</Notice> : <p className="text-body text-muted">Preparing…</p>
   }
 
   if (enrollment.webauthn) {
@@ -437,11 +426,9 @@ export function MfaEnrollBody({
       <div className="flex flex-col gap-4">
         <div className="flex items-start gap-3 rounded-card border border-line bg-raised p-4">
           <KeyRound aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-muted" />
-          <p className="text-[13px] leading-relaxed text-muted">
-            The browser asks which key to use. Touch a security key, or confirm with this
-            device&rsquo;s fingerprint, face or PIN to make a passkey. The key is bound to{' '}
-            <span className="font-data text-fg">{enrollment.webauthn.publicKey.rp.id}</span> and answers
-            nowhere else.
+          <p className="text-body text-muted">
+            Touch a security key, or confirm on this device. Bound to{' '}
+            <span className="font-data text-fg">{enrollment.webauthn.publicKey.rp.id}</span>.
           </p>
         </div>
         {error ? <Notice tone="error">{error}</Notice> : null}
@@ -463,7 +450,7 @@ export function MfaEnrollBody({
           alt="QR code to scan with an authenticator app"
           className="size-44 rounded-control"
         />
-        <p className="text-center text-[12px] text-muted">Cannot scan it? Type this key into the app instead.</p>
+        <p className="text-center text-meta text-muted">Cannot scan it? Type this key into the app instead.</p>
       </div>
       <CodeBlock value={enrollment.secret ?? ''} label="Setup key" wrap />
       <Field label="Code from the app" htmlFor="mfa-enroll-code">
@@ -517,8 +504,7 @@ export function RecoveryCodes({
   return (
     <div className="flex flex-col gap-4">
       <Notice tone="warn">
-        Save these recovery codes now - they are not shown again. Each signs in once if you lose your
-        phone or key. Keep them somewhere other than the phone or key itself.
+        Shown once. Each code signs in once if you lose your phone or key.
       </Notice>
       <CodeBlock value={codes.join('\n')} label="Recovery codes" />
       <Button type="button" size="sm" onClick={download} className="self-start">
@@ -533,7 +519,7 @@ export function RecoveryCodes({
           onChange={(event) => setSaved(event.target.checked)}
           className="mt-0.5 size-4 shrink-0 accent-[var(--color-accent)]"
         />
-        <span className="text-[13.5px] text-fg">I have saved these codes</span>
+        <span className="text-body text-fg">I have saved these codes</span>
       </label>
       <Button
         type="button"

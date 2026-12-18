@@ -1,6 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, Search } from 'lucide-react'
+import { panelLeft } from '../lib/placement'
+
+/** The panel's width, as `w-64` draws it. */
+const PANEL_WIDTH = 256
 
 /** A set of verbs under one heading in the picker. */
 export interface VerbGroup {
@@ -38,7 +42,7 @@ export function VerbPicker({
 
   function place() {
     const box = triggerRef.current?.getBoundingClientRect()
-    if (box) setRect({ top: box.bottom + 4, left: box.left })
+    if (box) setRect({ top: box.bottom + 4, left: panelLeft(box.left, PANEL_WIDTH, window.innerWidth) })
   }
 
   function close() {
@@ -101,13 +105,13 @@ export function VerbPicker({
           place()
           setOpen((current) => !current)
         }}
-        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control border px-2.5 text-[13px] transition-colors ${
+        className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-control border px-2.5 text-body transition-colors ${
           selected.length > 0
             ? 'border-accent-line bg-accent-soft font-medium text-accent'
             : 'border-line bg-surface text-muted hover:bg-raised hover:text-fg'
         }`}
       >
-        <span className={selected.length === 1 ? 'font-data text-[12.5px]' : undefined}>{label}</span>
+        <span className={selected.length === 1 ? 'font-data text-body' : undefined}>{label}</span>
         <ChevronDown aria-hidden="true" className="size-3.5" />
       </button>
       {open && rect
@@ -118,7 +122,7 @@ export function VerbPicker({
               role="dialog"
               aria-label="Verbs"
               style={{ top: rect.top, left: rect.left }}
-              className="pop-in card fixed z-40 flex max-h-[min(70vh,28rem)] w-64 flex-col p-1 lift"
+              className="pop-in card fixed z-40 flex max-h-[min(70vh,28rem)] w-64 max-w-[calc(100vw-1rem)] flex-col p-1 lift"
             >
               <label className="relative m-1 flex items-center">
                 <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 size-3.5 text-faint" />
@@ -129,7 +133,7 @@ export function VerbPicker({
                   onChange={(event) => setQuery(event.target.value)}
                   placeholder="Find a verb…"
                   aria-label="Find a verb"
-                  className="h-8 w-full rounded-control border border-line bg-surface pr-2 pl-8 text-[13px] text-fg placeholder:text-faint focus:border-accent focus:outline-none"
+                  className="h-8 w-full rounded-control border border-line bg-surface pr-2 pl-8 text-body text-fg placeholder:text-faint focus:border-accent focus:outline-none"
                 />
               </label>
               <div className="min-h-0 overflow-y-auto px-1 pb-1">
@@ -139,7 +143,7 @@ export function VerbPicker({
                     {group.verbs.map((verb) => (
                       <label
                         key={verb}
-                        className="flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-[13px] text-fg hover:bg-raised"
+                        className="flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-body text-fg hover:bg-raised"
                       >
                         <input
                           type="checkbox"
@@ -147,18 +151,18 @@ export function VerbPicker({
                           onChange={() => toggle(verb)}
                           className="size-3.5 accent-[var(--color-accent)]"
                         />
-                        <span className="font-data text-[12.5px]">{verb}</span>
+                        <span className="font-data text-body">{verb}</span>
                       </label>
                     ))}
                   </fieldset>
                 ))}
-                {shown.length === 0 ? <p className="px-2 py-3 text-[12.5px] text-muted">No verb matches.</p> : null}
+                {shown.length === 0 ? <p className="px-2 py-3 text-meta text-muted">No verb matches.</p> : null}
               </div>
               {selected.length > 0 ? (
                 <button
                   type="button"
                   onClick={() => onChange([])}
-                  className="m-1 rounded-control px-2 py-1.5 text-left text-[12.5px] text-accent hover:bg-raised"
+                  className="m-1 rounded-control px-2 py-1.5 text-left text-body text-accent hover:bg-raised"
                 >
                   Clear - every verb
                 </button>

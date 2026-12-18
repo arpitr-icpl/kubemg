@@ -330,13 +330,12 @@ export function WorkloadLogView({
 
   if (resolveError) return <Notice tone="error">{resolveError}</Notice>
   if (resolving && !resolved) {
-    return <p className="text-[13px] text-muted">Finding this {label.toLowerCase()}’s pods…</p>
+    return <p className="text-body text-muted">Finding this {label.toLowerCase()}’s pods…</p>
   }
   if (pods.length === 0) {
     return (
       <Notice tone="info">
-        This {label.toLowerCase()} has no pods right now, so there is nothing to read. Scale it up,
-        or look at its events to find out why the pods are not there.
+        No pods right now.
       </Notice>
     )
   }
@@ -431,7 +430,7 @@ export function WorkloadLogView({
                 )
               }
               title={reading ? `Stop reading ${pod.name}` : `Read ${pod.name}`}
-              className={`inline-flex h-7 max-w-56 min-w-0 items-center gap-1.5 rounded-chip border px-2 font-data text-[11.5px] transition-colors ${
+              className={`inline-flex h-7 max-w-56 min-w-0 items-center gap-1.5 rounded-chip border px-2 font-data text-meta transition-colors ${
                 reading
                   ? 'border-line bg-raised text-fg'
                   : 'border-line-soft bg-surface text-faint hover:text-muted'
@@ -451,7 +450,7 @@ export function WorkloadLogView({
 
       {overflow > 0 ? (
         <Notice tone="info">
-          {`${overflow} more ${overflow === 1 ? 'pod is' : 'pods are'} not being read: eight at a time is the limit, since each one is a stream of its own. Turn one off to make room.`}
+          {`${overflow} more ${overflow === 1 ? 'pod is' : 'pods are'} not being read. Eight at a time. Turn one off to make room.`}
         </Notice>
       ) : null}
 
@@ -462,7 +461,7 @@ export function WorkloadLogView({
         </Notice>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2 text-[12px] text-muted">
+      <div className="flex flex-wrap items-center gap-2 text-meta text-muted">
         {following ? (
           <span className="flex items-center gap-2">
             <span aria-hidden="true" className="breathe size-1.5 rounded-full bg-ok" />
@@ -474,7 +473,7 @@ export function WorkloadLogView({
             {targets.length === 1 ? 'pod' : 'pods'}
           </span>
         )}
-        <span className="ml-auto font-data text-[11.5px] text-faint tabular-nums">
+        <span className="ml-auto font-data text-meta text-faint tabular-nums">
           {filter.trim() !== '' ? `${matched} of ${total} lines` : `${total} lines`}
           {matched > VISIBLE_LINES ? ` · showing the last ${VISIBLE_LINES}` : ''}
         </span>
@@ -488,18 +487,18 @@ export function WorkloadLogView({
         </Notice>
       ) : null}
 
-      <div className="max-h-[420px] min-h-[240px] flex-1 overflow-auto rounded-card border border-line bg-sunken px-3 py-2.5 font-mono text-[12px] leading-relaxed text-fg">
+      <div className="max-h-[420px] min-h-[240px] flex-1 overflow-auto rounded-card border border-line bg-sunken px-3 py-2.5 font-mono text-code text-fg">
         {visible.length === 0 ? <span className="text-muted">{empty}</span> : null}
         {visible.map((entry) => {
           const slot = slotOf(entry.pod)
           return (
             <div key={entry.seq} className="flex gap-2">
-              <span className="shrink-0 text-[11.5px] text-faint tabular-nums">
+              <span className="shrink-0 text-meta text-faint tabular-nums">
                 {clockTime(entry.ts)}
               </span>
               <span
                 title={entry.pod}
-                className={`w-28 shrink-0 truncate text-[11.5px] ${
+                className={`w-28 shrink-0 truncate text-meta ${
                   slot >= 0 ? POD_STROKE[slot % POD_STROKE.length] : 'text-muted'
                 }`}
               >

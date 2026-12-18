@@ -129,14 +129,10 @@ export function AlarmComposer({
           <BellPlus aria-hidden="true" className="size-4" />
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-[15px] font-semibold text-fg">
+          <h3 className="text-body font-semibold text-fg">
             {editing ? 'Change alarm' : 'Create an alarm'} for{' '}
             <span className="font-data">{target.name}</span>
           </h3>
-          <p className="mt-0.5 text-[12.5px] text-muted">
-            Written to the cluster as a PrometheusRule in {target.namespace}. Its Prometheus evaluates it
-            and its Alertmanager routes it, so it keeps working while kubemg is down.
-          </p>
         </div>
         <IconButton label="Close" onClick={onClose}>
           <X aria-hidden="true" className="size-4" />
@@ -174,8 +170,8 @@ export function AlarmComposer({
                     onChange={() => setPicked(entry.key)}
                   />
                   <span className="min-w-0">
-                    <span className="block text-[13.5px] font-medium text-fg">{entry.label}</span>
-                    <span className="mt-0.5 block text-[12px] leading-snug text-muted">{entry.description}</span>
+                    <span className="block text-body font-medium text-fg">{entry.label}</span>
+                    <span className="mt-0.5 block text-meta text-muted">{entry.description}</span>
                   </span>
                 </label>
               )
@@ -234,7 +230,7 @@ export function AlarmComposer({
       ) : null}
 
       {condition ? (
-        <Field label="Note" htmlFor="alarm-note" hint="Optional. Added to the alert's description - who to call, what to check.">
+        <Field label="Note" htmlFor="alarm-note" hint="Optional.">
           <TextArea id="alarm-note" rows={2} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />
         </Field>
       ) : null}

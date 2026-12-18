@@ -15,6 +15,20 @@ import type { PostureFinding } from '../api/types'
  * order and its stripes would tell two different stories about the same finding.
  */
 
+/**
+ * What each rule means, in one line, said once over the rows it fired on. The
+ * server's own sentence per finding stays on the row's hover and in the export.
+ */
+export const RULE_LINE: Record<string, string> = {
+  privileged_container: 'Full control of the node.',
+  host_namespace: 'Sees the node’s processes, network or IPC.',
+  hostpath_volume: 'Reads or writes the node’s filesystem.',
+  namespace_no_network_policy: 'Every pod here is reachable from anywhere in the cluster.',
+  automount_default_service_account: 'Any process in the pod can act as this account.',
+  no_nonroot_declaration: 'The image decides the user. It may run as root.',
+  no_resource_limits: 'Can use all free CPU and memory on the node.',
+}
+
 /** The four bands a reader sorts into. They are names for ranges of `permits`,
     not a new opinion about severity. */
 export type PostureSeverity = 'critical' | 'high' | 'medium' | 'low'

@@ -99,6 +99,17 @@ function splitResource(input: string): { resource: string; subresource: string }
   return { resource, subresource }
 }
 
+/**
+ * withheldNote names the team groups this caller's grant carries that the
+ * cluster is not told yet, because its agent has not been re-applied with them.
+ * Said beside the identity, so an answer that would change after the re-apply
+ * does not read as the final word.
+ */
+function withheldNote(withheld: string[] | undefined): string {
+  if (!withheld || withheld.length === 0) return ''
+  return `; waiting for the agent re-apply: ${withheld.join(', ')}`
+}
+
 export function AccessReviewPanel({
   cluster,
   namespace,
@@ -214,9 +225,7 @@ export function AccessReviewPanel({
 
   return (
     <Panel
-      eyebrow="The cluster's verdict"
       title="Can this identity do that?"
-      description="Asked of the cluster's own authorizer as a SubjectAccessReview, not derived from the bindings below. Creating a review is itself a write in RBAC's eyes, so a grant that may not create one is refused - by the cluster, in its own words."
       bodyClassName="flex flex-col gap-4 p-4"
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -226,9 +235,9 @@ export function AccessReviewPanel({
             htmlFor="review-subject"
             hint={
               identity && subject.trim() === identity.subject
-                ? `You, as kubemg impersonates you here${
+                ? `You${
                     identity.groups.length > 0 ? ` (${identity.groups.join(', ')})` : ''
-                  }`
+                  }${withheldNote(identity.withheld_team_groups)}`
                 : 'A user, a group, or system:serviceaccount:<namespace>:<name>'
             }
           >
@@ -237,7 +246,7 @@ export function AccessReviewPanel({
               value={subject}
               onChange={(event) => setSubject(event.target.value)}
               placeholder="system:serviceaccount:payments:deployer"
-              className="font-data text-[12.5px]"
+              className="font-data text-body"
             />
           </Field>
         </div>
@@ -259,7 +268,7 @@ export function AccessReviewPanel({
         <Field
           label="Resource"
           htmlFor="review-resource"
-          hint="A subresource is written the way a Role writes it: pods/exec."
+          hint="Subresource as in a Role: pods/exec."
         >
           <TextInput
             id="review-resource"
@@ -267,7 +276,7 @@ export function AccessReviewPanel({
             value={resource}
             onChange={(event) => pickResource(event.target.value)}
             placeholder="pods"
-            className="font-data text-[12.5px]"
+            className="font-data text-body"
           />
           <datalist id="review-resources">
             {COMMON_RESOURCES.map((entry) => (
@@ -279,7 +288,7 @@ export function AccessReviewPanel({
         <Field
           label="API group"
           htmlFor="review-group"
-          hint="Empty means the core group, not any group - which is why picking a known resource fills this in."
+          hint="Empty is the core group."
         >
           <TextInput
             id="review-group"
@@ -289,7 +298,7 @@ export function AccessReviewPanel({
               setGroup(event.target.value)
             }}
             placeholder="apps"
-            className="font-data text-[12.5px]"
+            className="font-data text-body"
           />
         </Field>
 
@@ -304,14 +313,13 @@ export function AccessReviewPanel({
         </div>
       </div>
 
-      <p className="text-[12px] text-muted">
+      <p className="text-meta text-muted">
         {scope ? (
           <>
-            Asked in <span className="font-data">{scope}</span> - the namespace this page is open
-            on.
+            Asked in <span className="font-data">{scope}</span>.
           </>
         ) : (
-          'Asked cluster-wide, because this page is open across every namespace.'
+          'Asked cluster-wide.'
         )}
       </p>
 
@@ -353,13 +361,12 @@ function AccessReviewVerdict({ result }: { result: AccessReviewResult }) {
           <span className="flex items-start gap-2">
             <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
             <span>
-              The authorizer could not decide. That is not a denial, and treating it as one would
-              be wrong about the cluster.
+              The authorizer could not decide. This is not a denial.
             </span>
           </span>
         </Notice>
-        <p className="text-[12.5px] text-muted">{question}</p>
-        <p className="font-data text-[12px] text-muted">{result.evaluation_error}</p>
+        <p className="text-meta text-muted">{question}</p>
+        <p className="font-data text-meta text-muted">{result.evaluation_error}</p>
       </div>
     )
   }
@@ -385,7 +392,7 @@ function AccessReviewVerdict({ result }: { result: AccessReviewResult }) {
       {/* The authorizer's own explanation, which usually names the binding that
           decided it — the one piece of this that no inventory could produce. */}
       {result.reason ? (
-        <p className="font-data text-[12px] leading-relaxed text-muted">{result.reason}</p>
+        <p className="font-data text-meta text-muted">{result.reason}</p>
       ) : null}
     </div>
   )

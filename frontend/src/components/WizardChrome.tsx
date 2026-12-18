@@ -43,7 +43,7 @@ export function Stepper({
               }`}
             >
               <span
-                className={`grid size-6 shrink-0 place-items-center rounded-full font-data text-[11.5px] font-semibold ${
+                className={`grid size-6 shrink-0 place-items-center rounded-full font-data text-meta font-semibold ${
                   done
                     ? 'bg-ok-soft text-ok'
                     : active
@@ -54,7 +54,7 @@ export function Stepper({
                 {done ? <Check aria-hidden="true" className="size-3.5" /> : index + 1}
               </span>
               <span
-                className={`hidden truncate text-[13px] sm:block ${
+                className={`hidden truncate text-body sm:block ${
                   active ? 'font-medium text-fg' : 'text-muted'
                 }`}
               >

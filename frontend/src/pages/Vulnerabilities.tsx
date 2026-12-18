@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { Bug, Globe, RefreshCw, ShieldAlert } from 'lucide-react'
+import { useParams } from 'react-router'
+import { Globe, RefreshCw, ShieldAlert, Plus } from 'lucide-react'
 import { errorMessage, fetchVulnFindings } from '../api/client'
 import type { VulnWorkloadSummary } from '../api/types'
 import { AppShell } from '../components/AppShell'
@@ -9,7 +9,7 @@ import type { DetailTarget } from '../components/ResourceDetailDrawer'
 import {
   Age,
   Button,
-  EmptyState,
+  EmptyState, LinkButton,
   Notice,
   OBJECT_NAME,
   Pill,
@@ -82,10 +82,7 @@ export function Vulnerabilities() {
     return (
       <AppShell title="Vulnerabilities">
         <div className="card">
-          <EmptyState icon={<Bug aria-hidden="true" className="size-5" />} title="Nothing to show here">
-            Vulnerability findings are shown to administrators and to people granted cluster-admin on
-            the whole cluster.
-          </EmptyState>
+          <EmptyState title="Only administrators and cluster-admins can see findings" />
         </div>
       </AppShell>
     )
@@ -97,7 +94,6 @@ export function Vulnerabilities() {
   return (
     <AppShell
       title="Vulnerabilities"
-      fullWidth
       actions={
         <>
           {admin ? (
@@ -120,21 +116,23 @@ export function Vulnerabilities() {
 
         {data && !data.connected ? (
           <div className="card">
-            <EmptyState icon={<Bug aria-hidden="true" className="size-5" />} title="Vulnerability alerts are not connected">
-              KubeMG reads what a scanner already running in the cluster found; it scans nothing itself.
-              An administrator connects one from the{' '}
-              <Link to={`/clusters/${clusterId}/dashboard`} className="text-accent hover:underline">
-                cluster dashboard
-              </Link>
-              ’s Integrations panel.
-            </EmptyState>
+            <EmptyState
+              title="Vulnerability alerts are not connected"
+              action={
+                admin ? (
+                  <LinkButton to={`/clusters/${clusterId}/integrations`}>
+                    Connect
+                    <Plus aria-hidden="true" className="size-4" />
+                  </LinkButton>
+                ) : undefined
+              }
+            />
           </div>
         ) : null}
 
         {data?.connected && !data.enabled ? (
           <Notice tone="info">
-            Vulnerability alerts are switched off for this cluster. An administrator turns them back on
-            from the cluster dashboard; nothing is read until then.
+            Vulnerability alerts are off.
           </Notice>
         ) : null}
 
@@ -148,15 +146,14 @@ export function Vulnerabilities() {
                     Last read <Age iso={data.summarized_at} />.
                   </>
                 ) : (
-                  'Not read yet - the first summary is taken when alerts are connected, then every ten minutes.'
+                  'Not read yet.'
                 )}
               </Notice>
             ) : null}
 
             {data.kev_known === false ? (
               <Notice tone="info">
-                No known-exploited list is in hand, so nothing here is marked as being exploited in the wild - which is
-                not the same as nothing being exploited.{' '}
+                No known-exploited list, so exploited vulnerabilities are not marked.{' '}
                 {admin ? (
                   <button type="button" className="text-accent hover:underline" onClick={() => setIntelOpen(true)}>
                     Turn on CISA KEV
@@ -182,7 +179,7 @@ export function Vulnerabilities() {
 
             <div className="card min-w-0 overflow-hidden">
               <div className="flex flex-wrap items-center gap-3 border-b border-line-soft px-5 pt-4 pb-3.5">
-                <h2 className="text-[16px] font-bold text-fg">
+                <h2 className="text-heading text-fg">
                   {rows.length} {rows.length === 1 ? 'workload' : 'workloads'}
                 </h2>
                 <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -201,7 +198,7 @@ export function Vulnerabilities() {
               {state.loading && !data ? (
                 <TableSkeleton rows={6} />
               ) : rows.length === 0 ? (
-                <p className="px-5 py-6 text-[13px] text-muted">
+                <p className="px-5 py-6 text-body text-muted">
                   {filter === 'attention'
                     ? 'No workload has a known-exploited, or a fixable critical or high, finding.'
                     : 'Nothing matches.'}
@@ -223,7 +220,7 @@ export function Vulnerabilities() {
         />
       ) : null}
       {components && cluster ? (
-        <Sheet title="Kubernetes components" eyebrow="Vulnerabilities" width="xl" onClose={() => setComponents(null)}>
+        <Sheet title="Kubernetes components" beside width="xl" onClose={() => setComponents(null)}>
           <VulnerabilityPanel cluster={cluster} kind="kubernetes" name={components} namespace="" title="Kubernetes components" />
         </Sheet>
       ) : null}
@@ -243,8 +240,8 @@ function Figure({ label, value, tone }: { label: string; value: number; tone: 'b
   const colour = tone === 'bad' ? 'text-danger' : tone === 'warn' ? 'text-warn' : 'text-fg'
   return (
     <div className="card px-4 py-3">
-      <p className="text-[12px] text-muted">{label}</p>
-      <p className={`font-data text-[22px] font-bold tabular-nums ${colour}`}>{value}</p>
+      <p className="text-meta text-muted">{label}</p>
+      <p className={`font-data text-figure tabular-nums ${colour}`}>{value}</p>
     </div>
   )
 }
@@ -290,9 +287,9 @@ function FindingsTable({
                 ) : (
                   <span className="font-data font-semibold text-fg">{row.name}</span>
                 )}
-                <span className="text-[12px] text-muted">{row.kind}</span>
+                <span className="text-meta text-muted">{row.kind}</span>
               </Td>
-              <Td className="font-data text-[12.5px] text-muted">{row.namespace || 'cluster-wide'}</Td>
+              <Td className="font-data text-meta text-muted">{row.namespace || 'cluster-wide'}</Td>
               <Td>
                 <span className="flex flex-wrap items-center gap-1.5">
                   {tone ? (
@@ -300,7 +297,7 @@ function FindingsTable({
                       {vulnBadgeText(row)}
                     </Pill>
                   ) : (
-                    <span className="text-[12.5px] text-muted" title={vulnBadgeTitle(row)}>
+                    <span className="text-meta text-muted" title={vulnBadgeTitle(row)}>
                       no fix waiting
                     </span>
                   )}
@@ -311,13 +308,13 @@ function FindingsTable({
                   ) : null}
                 </span>
               </Td>
-              <Td className="text-right font-data text-[12.5px] tabular-nums">{row.critical}</Td>
-              <Td className="text-right font-data text-[12.5px] tabular-nums">{row.high}</Td>
-              <Td className="hidden font-data text-[12.5px] text-muted lg:table-cell" title={row.images.join(', ')}>
+              <Td className="text-right font-data text-body tabular-nums">{row.critical}</Td>
+              <Td className="text-right font-data text-body tabular-nums">{row.high}</Td>
+              <Td className="hidden font-data text-meta text-muted lg:table-cell" title={row.images.join(', ')}>
                 {row.images[0] ?? '-'}
                 {row.images.length > 1 ? ` +${row.images.length - 1}` : ''}
               </Td>
-              <Td className="text-[12.5px] text-muted">
+              <Td className="text-meta text-muted">
                 <Age iso={row.scanned_at} />
               </Td>
             </Row>
