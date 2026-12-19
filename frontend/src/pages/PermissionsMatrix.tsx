@@ -436,7 +436,7 @@ function GrantSheet({
         htmlFor="k8s_role"
         hint={
           customAllowed
-            ? 'cluster-admin grants full control of the cluster. custom grants nothing by itself: the members may do only what the cluster binds to this group\'s team name.'
+            ? 'cluster-admin has full control. custom: only what the cluster binds.'
             : 'cluster-admin grants full control of the cluster.'
         }
       >
