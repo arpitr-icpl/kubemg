@@ -148,7 +148,7 @@ export function warningsFor(input: Pick<TeamRoleInput, 'namespaces' | 'rules'>):
   if (podNames) {
     out.push({
       code: 'random-pod-names',
-      message: 'Pods made by a Deployment or StatefulSet get new names when they restart, and a rule that names one stops matching. For "app X", give it its own namespace, or use pods with stable names.',
+      message: 'Pod names change when a Deployment restarts them. Give the app its own namespace, or use pods with stable names.',
     })
   }
   if (input.namespaces.length === 0 && rules.length > 0) {

@@ -51,7 +51,7 @@ describe('TeamRoleSheet', () => {
     expect(screen.getByText(/pods\/exec without resource names/)).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Resource names'), { target: { value: 'sdl-api-0' } })
     expect(screen.queryByText(/pods\/exec without resource names/)).toBeNull()
-    expect(screen.getByText(/get new names when they restart/)).toBeTruthy()
+    expect(screen.getByText(/Pod names change when a Deployment restarts them/)).toBeTruthy()
   })
 
   it('writes nothing for a group with no Kubernetes name, and says why', () => {
