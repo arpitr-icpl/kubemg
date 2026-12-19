@@ -186,8 +186,7 @@ export function TeamRoleSheet({
       }
     >
       <Notice tone="info">
-        KubeMG only writes this for you. Apply it to the cluster yourself; the team gets exactly what it grants, and
-        removing someone from the group removes their access with no change on the cluster. The Role is bound to{' '}
+        KubeMG only writes this. Apply it to the cluster yourself. The Role is bound to{' '}
         <code>{k8sName ? teamGroupName(k8sName) : 'the group, once it has a Kubernetes name'}</code>.
       </Notice>
 
@@ -209,7 +208,7 @@ export function TeamRoleSheet({
         <Field
           label="Resource names"
           htmlFor="role-names"
-          hint="Comma-separated. The pods or Deployments the team may act on. Leave empty for every one in the namespaces."
+          hint="Comma-separated. Empty means every one in the namespaces."
         >
           <TextInput id="role-names" value={names} onChange={(event) => changeNames(event.target.value)} />
         </Field>
@@ -218,7 +217,7 @@ export function TeamRoleSheet({
       <Field
         label="Namespaces"
         htmlFor="role-namespaces"
-        hint="Comma-separated. One Role and RoleBinding is written for each. Empty writes a ClusterRole."
+        hint="Comma-separated. Empty writes a ClusterRole."
       >
         <TextInput id="role-namespaces" value={namespaces} onChange={(event) => setNamespaces(event.target.value)} />
       </Field>
