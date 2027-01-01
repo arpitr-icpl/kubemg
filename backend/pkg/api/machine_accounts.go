@@ -44,10 +44,11 @@ type machineAccountResponse struct {
 // same way every other read resolves it — through AccessForUser, so a grant
 // inherited from a group counts and an expired elevation does not.
 type machineAccountAccess struct {
-	ClusterID   uint     `json:"cluster_id"`
-	ClusterName string   `json:"cluster_name"`
-	K8sRole     string   `json:"k8s_role"`
-	Namespaces  []string `json:"namespaces"`
+	ClusterID   uint        `json:"cluster_id"`
+	ClusterName string      `json:"cluster_name"`
+	K8sRole     string      `json:"k8s_role"`
+	Namespaces  []string    `json:"namespaces"`
+	Scopes      []scopeView `json:"scopes"`
 }
 
 // listMachineAccounts returns every programmatic account (admin only).
@@ -70,8 +71,10 @@ func (s *server) listMachineAccounts(c *gin.Context) {
 		return
 	}
 	clusterNames := make(map[uint]string, len(clusters))
-	for _, cluster := range clusters {
-		clusterNames[cluster.ID] = cluster.Name
+	clustersByID := make(map[uint]*db.Cluster, len(clusters))
+	for i := range clusters {
+		clusterNames[clusters[i].ID] = clusters[i].Name
+		clustersByID[clusters[i].ID] = &clusters[i]
 	}
 
 	now := time.Now().UTC()
@@ -105,11 +108,22 @@ func (s *server) listMachineAccounts(c *gin.Context) {
 		}
 		row.ClusterSummary = []machineAccountAccess{}
 		for clusterID, grant := range grants {
+			// What the proxy decides by, read-only mode included, as
+			// /users/:id/access shows it. An expired grant reaches nothing.
+			cluster, scopes := clustersByID[clusterID], []scopeView{}
+			if cluster != nil {
+				held, ok := db.EffectiveGrant(user, cluster, grants, false, now)
+				if !ok {
+					continue
+				}
+				grant, scopes = held, scopeViews(user, cluster, held)
+			}
 			row.ClusterSummary = append(row.ClusterSummary, machineAccountAccess{
 				ClusterID:   clusterID,
 				ClusterName: clusterNames[clusterID],
 				K8sRole:     grant.K8sRole,
 				Namespaces:  grant.NamespaceList(),
+				Scopes:      scopes,
 			})
 		}
 		sortMachineAccountAccess(row.ClusterSummary)

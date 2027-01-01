@@ -30,7 +30,7 @@ type auditEventResponse struct {
 	Namespace          string    `json:"namespace,omitempty"`
 	Resource           string    `json:"resource,omitempty"`
 	Name               string    `json:"name,omitempty"`
-	ImpersonatedUser  string    `json:"impersonated_user,omitempty"`
+	ImpersonatedUser   string    `json:"impersonated_user,omitempty"`
 	ImpersonatedGroups []string  `json:"impersonated_groups"`
 	Status             int       `json:"status"`
 	DurationMS         int64     `json:"duration_ms"`
@@ -63,6 +63,10 @@ type auditEventResponse struct {
 	// Via is "mcp" or "console-assistant" when an assistant made the call as
 	// this person, and absent when the person did.
 	Via string `json:"via,omitempty"`
+	// Application and ApplicationLevel are what let the call through where no
+	// grant on the cluster covered it.
+	Application      string `json:"application,omitempty"`
+	ApplicationLevel string `json:"application_level,omitempty"`
 	// Diff is the stored field-level diff of a manifest write (pkg/objdiff's
 	// Result, JSON-encoded on the way in), present only on an `update` row
 	// written while the "record manifest diffs" setting was on for a
@@ -113,6 +117,8 @@ func toAuditResponse(event db.AuditEvent) auditEventResponse {
 		SourceAddr:         event.SourceAddr,
 		UserAgent:          event.UserAgent,
 		Via:                event.Via,
+		Application:        event.Application,
+		ApplicationLevel:   event.ApplicationLevel,
 	}
 }
 

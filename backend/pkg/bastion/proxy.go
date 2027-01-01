@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,10 +19,12 @@ import (
 
 	"github.com/kubemg/kubemg/backend/pkg/auditpolicy"
 	"github.com/kubemg/kubemg/backend/pkg/auth"
+	"github.com/kubemg/kubemg/backend/pkg/cache"
 	"github.com/kubemg/kubemg/backend/pkg/credentials"
 	"github.com/kubemg/kubemg/backend/pkg/db"
 	"github.com/kubemg/kubemg/backend/pkg/guardrails"
 	"github.com/kubemg/kubemg/backend/pkg/kubeparams"
+	"github.com/kubemg/kubemg/backend/pkg/secretbox"
 )
 
 // GroupPrefix namespaces the Kubernetes groups KubeMG impersonates, so a
@@ -158,6 +162,19 @@ type Proxy struct {
 	agentNS agentNamespaces
 	// sessions counts the exec, attach and port-forward sessions open here.
 	sessions openSessions
+
+	// Application access; see applications.go and appowner.go. A nil store is
+	// nobody having any.
+	applications ApplicationStore
+	logger       *slog.Logger
+	owners       *cache.Cache[objectMeta]
+	ownerLists   *cache.Cache[map[string]objectMeta]
+	// absent remembers what the cluster said is not there; see ownerWalk.find.
+	absent     *cache.Cache[bool]
+	discovered *cache.Cache[metav1.APIResourceList]
+	pages      *secretbox.Box
+	// recheck is how often a followed log asks whether it is still allowed.
+	recheck time.Duration
 }
 
 // ProxyOptions wires the proxy handler.
@@ -196,6 +213,16 @@ type ProxyOptions struct {
 	// below cluster-admin (see agentns.go). The API layer republishes it from
 	// the settings with SetAgentNamespaces.
 	AgentNamespaces []string
+	// Applications is where application access is read. Nil means nobody has
+	// any, and every call needs a grant on the cluster.
+	Applications ApplicationStore
+	// PageKey seals the continue tokens of a filtered list, which otherwise name
+	// an object the caller may not see. Replicas share it, so a token from one
+	// works on another; empty makes one for this process.
+	PageKey []byte
+	// Logger takes what a failure under application access is not told to the
+	// person: the agent's and the cluster's own words. Nil writes to stderr.
+	Logger *slog.Logger
 }
 
 // NewProxy builds the kubectl proxy handler.
@@ -224,6 +251,17 @@ func NewProxy(opts ProxyOptions) *Proxy {
 		clientUpgrader: newClientUpgrader(buildOriginAllowlist(opts.AllowedOrigins, opts.PublicURL)),
 	}
 	proxy.agentNS.store(opts.AgentNamespaces)
+	proxy.applications = opts.Applications
+	proxy.logger = opts.Logger
+	if proxy.logger == nil {
+		proxy.logger = slog.New(slog.NewJSONHandler(os.Stderr, nil))
+	}
+	proxy.owners = cache.New[objectMeta](cache.DefaultTTL)
+	proxy.absent = cache.New[bool](cache.DefaultTTL)
+	proxy.ownerLists = cache.New[map[string]objectMeta](cache.DefaultTTL)
+	proxy.discovered = cache.New[metav1.APIResourceList](discoveryTTL)
+	proxy.pages = newPageBox(opts.PageKey)
+	proxy.recheck = applicationRecheck
 	return proxy
 }
 
@@ -263,7 +301,7 @@ func originAllowed(allowlist []string, origin string) bool {
 func (p *Proxy) Handle(c *gin.Context) {
 	started := time.Now()
 
-	user, cluster, grant, ok := p.resolve(c)
+	user, cluster, grant, held, ok := p.resolve(c)
 	if !ok {
 		return
 	}
@@ -280,6 +318,18 @@ func (p *Proxy) Handle(c *gin.Context) {
 		path += "?" + raw
 	}
 
+	parsed := ParsePath(path)
+	// What the caller holds on the cluster itself comes first. Only where none of
+	// it covers the call is their access to applications asked.
+	if p.handleApplication(c, applicationRequest{
+		started: started, user: user, cluster: cluster, grant: grant, held: held,
+		path: path, parsed: parsed, delimiter: delimiter,
+	}) {
+		return
+	}
+	// From here on `grant` is the caller's access where this call goes.
+	grant, outside := grantForCall(grant, c.Request.Method, parsed, path)
+
 	event := Event{
 		At:                 started.UTC(),
 		UserID:             user.ID,
@@ -293,7 +343,6 @@ func (p *Proxy) Handle(c *gin.Context) {
 		ImpersonatedGroups: ImpersonationGroups(grant, cluster),
 		WithheldTeamGroups: WithheldTeamGroups(grant, cluster),
 	}
-	parsed := ParsePath(path)
 	event.Namespace = parsed.Namespace
 	event.Resource = parsed.Resource
 	event.Name = ObjectName(parsed, event.Verb, path, nil)
@@ -315,9 +364,9 @@ func (p *Proxy) Handle(c *gin.Context) {
 		p.fail(c, &event, http.StatusForbidden, delimiter)
 		return
 	}
-	if allowed, reason := allowedPath(grant, c.Request.Method, parsed, path); !allowed {
+	if outside != "" {
 		event.RefusedBy = RefusedByKubeMG
-		p.fail(c, &event, http.StatusForbidden, reason)
+		p.fail(c, &event, http.StatusForbidden, outside)
 		return
 	}
 	if reason := readOnlyRefusal(grant, c.Request.Method, path); reason != "" {
@@ -405,7 +454,7 @@ func (p *Proxy) Handle(c *gin.Context) {
 		return
 	case wantsBodyStream(parsed, path):
 		event.Streaming = true
-		p.serveBodyStream(c, tunnel, &event, header)
+		p.serveBodyStream(c, tunnel, &event, header, nil)
 		return
 	}
 
@@ -518,6 +567,44 @@ func (p *Proxy) Call(
 // else — identity, encoding, content type — stays KubeMG's to decide.
 var callerHeaders = []string{"Cookie"}
 
+// vet makes every refusal KubeMG has for a call of the console's: the path, the
+// namespaces of the grant, read-only mode, the agent's namespace, and the
+// guardrails. It returns the caller's access where the call goes, the guardrail
+// that matched if one did, and the refusal if there is one. It records and sends
+// nothing. Handle has more to refuse (clusterWideSecretRefusal among it), because
+// what kubectl reads goes back to the caller as it is.
+func (p *Proxy) vet(user *db.User, cluster *db.Cluster, grant db.UserClusterAccess,
+	method, path string, parsed APIPath,
+) (db.UserClusterAccess, *guardrails.Decision, *CallError) {
+	grant, reason := grantForCall(grant, method, parsed, path)
+	if reason == "" {
+		reason = readOnlyRefusal(grant, method, path)
+	}
+	if reason == "" {
+		reason = p.agentNamespaceRefusal(user, grant, parsed)
+	}
+	if reason != "" {
+		return grant, nil, &CallError{Status: http.StatusForbidden, Message: reason}
+	}
+	decision := p.guardAPIRequest(cluster.ID, method, path)
+	if decision.Blocked() {
+		return grant, decision, &CallError{Status: http.StatusForbidden, Message: decision.Message(),
+			Policy: decision.Policy, Scope: decision.Scope}
+	}
+	return grant, decision, nil
+}
+
+// Refusal is KubeMG's own refusal of a call that Call would make, or nil when it
+// would be let through. A run of several writes asks before the first one, so
+// that it is not stopped half way by something known at the start. Nothing is
+// sent, so nothing is recorded and none of the caller's rate is used.
+func (p *Proxy) Refusal(user *db.User, cluster *db.Cluster, grant db.UserClusterAccess,
+	method, path string,
+) *CallError {
+	_, _, refused := p.vet(user, cluster, grant, method, path, ParsePath(path))
+	return refused
+}
+
 // CallWithHeader is Call with extra request headers, limited to callerHeaders;
 // any other name is dropped. Neither the header nor its value is recorded: the
 // audit row carries the path, as it does for every call.
@@ -531,9 +618,26 @@ func (p *Proxy) CallWithHeader(
 	body []byte,
 	auditDiff []byte,
 ) (*Response, error) {
+	return p.call(ctx, user, cluster, grant, method, path, "application/json", extra, body, auditDiff)
+}
+
+// call is CallWithHeader for a caller in this package, which also chooses the
+// form of the answer: owners are read as metadata alone.
+func (p *Proxy) call(
+	ctx context.Context,
+	user *db.User,
+	cluster *db.Cluster,
+	grant db.UserClusterAccess,
+	method, path, accept string,
+	extra http.Header,
+	body []byte,
+	auditDiff []byte,
+) (*Response, error) {
 	started := time.Now()
 	parsed := ParsePath(path)
 	verb := VerbFor(method, path)
+	// From here on `grant` is the caller's access where this call goes.
+	grant, decision, refused := p.vet(user, cluster, grant, method, path, parsed)
 
 	event := Event{
 		At:                 started.UTC(),
@@ -561,34 +665,15 @@ func (p *Proxy) CallWithHeader(
 		p.auditor.Record(ctx, event)
 	}
 
-	if allowed, reason := allowedPath(grant, method, parsed, path); !allowed {
-		err := errors.New(reason)
-		event.RefusedBy = RefusedByKubeMG
-		record(http.StatusForbidden, err)
-		return nil, &CallError{Status: http.StatusForbidden, Message: reason}
-	}
-	if reason := readOnlyRefusal(grant, method, path); reason != "" {
-		event.RefusedBy = RefusedByKubeMG
-		record(http.StatusForbidden, errors.New(reason))
-		return nil, &CallError{Status: http.StatusForbidden, Message: reason}
-	}
-	if reason := p.agentNamespaceRefusal(user, grant, parsed); reason != "" {
-		event.RefusedBy = RefusedByKubeMG
-		record(http.StatusForbidden, errors.New(reason))
-		return nil, &CallError{Status: http.StatusForbidden, Message: reason}
-	}
-
 	// The same policies apply to a read the console makes on a user's behalf. A
 	// guardrail that only covered kubectl would be a control the UI walks around,
 	// and every write in the resource API — scale, restart, apply — comes through
 	// here rather than through Handle.
-	decision := p.guardAPIRequest(cluster.ID, method, path)
 	noteGuardrail(&event, decision)
-	if decision.Blocked() {
-		message := decision.Message()
+	if refused != nil {
 		event.RefusedBy = RefusedByKubeMG
-		record(http.StatusForbidden, errors.New(message))
-		return nil, &CallError{Status: http.StatusForbidden, Message: message, Policy: decision.Policy, Scope: decision.Scope}
+		record(refused.Status, refused)
+		return nil, refused
 	}
 
 	if err := p.limiter.Wait(ctx, user.ID, user.Username, cluster.ID, cluster.Name); err != nil {
@@ -608,7 +693,7 @@ func (p *Proxy) CallWithHeader(
 	defer cancel()
 
 	header := map[string][]string{
-		"Accept": {"application/json"},
+		"Accept": {accept},
 		// Asked for explicitly so the agent's HTTP client passes the compressed
 		// answer through instead of undoing it, and the tunnel carries a tenth of
 		// the bytes. It is undone here, under maxDecodedBody — see decodeBody.
@@ -731,6 +816,8 @@ func (p *Proxy) Watch(
 	// A watch is its own verb in Kubernetes' vocabulary and in the audit
 	// policy's, so it is recorded as one rather than folded into a list.
 	verb := VerbFor(http.MethodGet, path)
+	// From here on `grant` is the caller's access where this call goes.
+	grant, decision, refused := p.vet(user, cluster, grant, http.MethodGet, path, parsed)
 
 	event := Event{
 		At:                 started.UTC(),
@@ -758,30 +845,11 @@ func (p *Proxy) Watch(
 		p.auditor.Record(ctx, event)
 	}
 
-	if allowed, reason := allowedPath(grant, http.MethodGet, parsed, path); !allowed {
-		err := errors.New(reason)
-		event.RefusedBy = RefusedByKubeMG
-		record(http.StatusForbidden, err)
-		return nil, &CallError{Status: http.StatusForbidden, Message: reason}
-	}
-	if reason := readOnlyRefusal(grant, http.MethodGet, path); reason != "" {
-		event.RefusedBy = RefusedByKubeMG
-		record(http.StatusForbidden, errors.New(reason))
-		return nil, &CallError{Status: http.StatusForbidden, Message: reason}
-	}
-	if reason := p.agentNamespaceRefusal(user, grant, parsed); reason != "" {
-		event.RefusedBy = RefusedByKubeMG
-		record(http.StatusForbidden, errors.New(reason))
-		return nil, &CallError{Status: http.StatusForbidden, Message: reason}
-	}
-
-	decision := p.guardAPIRequest(cluster.ID, http.MethodGet, path)
 	noteGuardrail(&event, decision)
-	if decision.Blocked() {
-		message := decision.Message()
+	if refused != nil {
 		event.RefusedBy = RefusedByKubeMG
-		record(http.StatusForbidden, errors.New(message))
-		return nil, &CallError{Status: http.StatusForbidden, Message: message}
+		record(refused.Status, refused)
+		return nil, refused
 	}
 
 	if err := p.limiter.Wait(ctx, user.ID, user.Username, cluster.ID, cluster.Name); err != nil {
@@ -863,6 +931,9 @@ type CallError struct {
 	// maxDecodedBody once ungzipped. Nothing was wrong with the request, so a
 	// list read can ask again for fewer objects (see the console's paging).
 	TooLarge bool
+	// byCluster marks a refusal that is the cluster's own, which a record must
+	// not put down to kubemg.
+	byCluster bool
 }
 
 func (e *CallError) Error() string { return e.Message }
@@ -902,15 +973,19 @@ func kubectlRefusal(agentErr string) string {
 		"KUBEMG_MAX_RESPONSE_BYTES, keeps a lower cap)"
 }
 
-// resolve identifies the caller and the cluster, and loads the grant that
-// governs the call. It writes the error response itself when it refuses.
-func (p *Proxy) resolve(c *gin.Context) (*db.User, *db.Cluster, db.UserClusterAccess, bool) {
+// resolve identifies the caller and the cluster, and loads the caller's access
+// on it. It writes the error response itself when it refuses. held is false when
+// they have no grant there, which is not yet a refusal: they may have access to
+// an application on it.
+func (p *Proxy) resolve(c *gin.Context) (
+	user *db.User, cluster *db.Cluster, grant db.UserClusterAccess, held, ok bool,
+) {
 	var noGrant db.UserClusterAccess
 
 	claims, ok := auth.ClaimsFrom(c)
 	if !ok {
 		auth.RefuseSession(c, "missing bearer token")
-		return nil, nil, noGrant, false
+		return nil, nil, noGrant, false, false
 	}
 
 	// A generated kubeconfig is a file on somebody's laptop and its token is a
@@ -925,74 +1000,71 @@ func (p *Proxy) resolve(c *gin.Context) (*db.User, *db.Cluster, db.UserClusterAc
 			"error": "this credential has been revoked - generate a new kubeconfig from the KubeMG console, " +
 				"or run kubemg login if it came from the CLI",
 		})
-		return nil, nil, noGrant, false
+		return nil, nil, noGrant, false, false
 	}
 
 	ctx := c.Request.Context()
 	user, err := p.store.UserByID(ctx, claims.UserID)
 	if errors.Is(err, db.ErrNotFound) {
 		auth.RefuseSession(c, "user no longer exists")
-		return nil, nil, noGrant, false
+		return nil, nil, noGrant, false, false
 	}
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "could not load user"})
-		return nil, nil, noGrant, false
+		return nil, nil, noGrant, false, false
 	}
 	if !user.IsActive {
 		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "this account is disabled"})
-		return nil, nil, noGrant, false
+		return nil, nil, noGrant, false, false
 	}
 	user.Normalize()
 
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
 	if err != nil || id == 0 {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "invalid cluster id"})
-		return nil, nil, noGrant, false
+		return nil, nil, noGrant, false, false
 	}
 
-	cluster, err := p.store.ClusterByID(ctx, uint(id))
+	cluster, err = p.store.ClusterByID(ctx, uint(id))
 	if errors.Is(err, db.ErrNotFound) {
 		c.AbortWithStatusJSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
-		return nil, nil, noGrant, false
+		return nil, nil, noGrant, false, false
 	}
 	if err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "could not load cluster"})
-		return nil, nil, noGrant, false
+		return nil, nil, noGrant, false, false
 	}
 	if !cluster.UsesAgent() {
 		c.AbortWithStatusJSON(http.StatusConflict, gin.H{
 			"error": "this cluster is registered for direct API access; generate a kubeconfig instead",
 		})
-		return nil, nil, noGrant, false
+		return nil, nil, noGrant, false, false
 	}
 
-	grant, ok := p.grantFor(c, user, cluster, claims.ReadOnly)
+	grant, held, ok = p.grantFor(c, user, cluster, claims.ReadOnly)
 	if !ok {
-		return nil, nil, noGrant, false
+		return nil, nil, noGrant, false, false
 	}
-	return user, cluster, grant, true
+	return user, cluster, grant, held, true
 }
 
-// grantFor returns the access governing this call, as db.EffectiveGrant decides
-// it. An admin has no stored grant to read.
+// grantFor returns the caller's access on the cluster, as db.EffectiveGrant
+// decides it, and whether there is any. An admin has no stored grant to read. It
+// is not yet about one call: grantForCall narrows it.
 func (p *Proxy) grantFor(
 	c *gin.Context, user *db.User, cluster *db.Cluster, readOnlyCredential bool,
-) (db.UserClusterAccess, bool) {
+) (grant db.UserClusterAccess, held, ok bool) {
 	var grants map[uint]db.UserClusterAccess
 	if !user.IsAdmin() {
 		var err error
 		if grants, err = p.store.AccessForUser(c.Request.Context(), user.ID); err != nil {
 			c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": "could not load cluster access"})
-			return db.UserClusterAccess{}, false
+			return db.UserClusterAccess{}, false, false
 		}
 	}
 
-	grant, ok := db.EffectiveGrant(user, cluster, grants, readOnlyCredential, time.Now())
-	if !ok {
-		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"error": "no access to this cluster"})
-		return db.UserClusterAccess{}, false
-	}
-	return grant, true
+	grant, held = db.EffectiveGrant(user, cluster, grants, readOnlyCredential, time.Now())
+	return grant, held, true
 }
 
 // fail records the refusal in the audit trail before answering. A denied call
@@ -1003,6 +1075,10 @@ func (p *Proxy) fail(c *gin.Context, event *Event, status int, message string) {
 	event.Duration = time.Since(event.At)
 	p.auditor.Record(c.Request.Context(), *event)
 
+	if c.GetBool(consoleAnswerKey) {
+		c.AbortWithStatusJSON(status, gin.H{"error": message})
+		return
+	}
 	c.AbortWithStatusJSON(status, refusalBody(status, message))
 }
 
@@ -1031,6 +1107,11 @@ func statusReason(status int) metav1.StatusReason {
 		return metav1.StatusReasonBadRequest
 	case http.StatusForbidden:
 		return metav1.StatusReasonForbidden
+	case http.StatusNotAcceptable:
+		return metav1.StatusReasonNotAcceptable
+	case http.StatusGone:
+		// What client-go looks for before it starts a list over.
+		return metav1.StatusReasonExpired
 	case http.StatusRequestEntityTooLarge:
 		return metav1.StatusReasonRequestEntityTooLarge
 	case http.StatusServiceUnavailable:
@@ -1373,6 +1454,29 @@ func forwardHeaders(src http.Header, user *db.User, cluster *db.Cluster, grant d
 	return out
 }
 
+// grantForCall narrows a caller's access to the place one call goes: the
+// strongest role held there, and only the team groups whose own grant covers it.
+// Every entry point calls it before anything reads the grant, so the headers,
+// the audit row and each refusal are about the same identity. The second value
+// says why the call may not be made, and is empty when it may.
+//
+// Where no grant covers the call, what comes back is the summary, which holds in
+// every namespace the caller has, and no team group. Discovery is the one such
+// call that is let through; for a refusal it is only what the audit row shows.
+func grantForCall(
+	grant db.UserClusterAccess, method string, parsed APIPath, path string,
+) (db.UserClusterAccess, string) {
+	allowed, reason := allowedPath(grant, method, parsed, path)
+	if here, ok := grant.At(parsed.Namespace); ok {
+		return here, reason
+	}
+	if allowed && !(readOnlyMethod(method) && isDiscovery(path)) {
+		reason = "none of your grants on this cluster covers this request"
+	}
+	grant.TeamGroups = nil
+	return grant, reason
+}
+
 // allowedPath decides whether a call may go down the tunnel at all, before
 // any policy reads it.
 //
@@ -1469,12 +1573,13 @@ func offeredSubprotocols(parsed APIPath) []string {
 // wantsBodyStream reports whether a call returns a body that keeps arriving —
 // a watch, or a followed log. Only a collection watches: the API server serves
 // a GET on a named object with its get handler, one answer whatever the query
-// says, so it takes the request/response path.
+// says, so it takes the request/response path. The older /watch/ spelling
+// streams for a named object too.
 func wantsBodyStream(parsed APIPath, path string) bool {
 	if parsed.Subresource == "log" {
 		return followRequested(path)
 	}
-	return parsed.Name == "" && watchRequested(path)
+	return parsed.Legacy == "watch" || parsed.Name == "" && watchRequested(path)
 }
 
 // unsupportedStream flags what the tunnel still cannot carry.

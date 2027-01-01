@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { VulnIndexContext } from '../components/VulnBadge'
+import { mayWrite } from '../lib/access'
 import { indexVulnSummaries, mayAskForVulns } from '../lib/vulnFindings'
 import { ArrowUpRight, CheckSquare, LayoutTemplate, Plus, X } from 'lucide-react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
@@ -63,7 +64,7 @@ import type { DetailTarget } from '../components/ResourceDetailDrawer'
 import { ResourceInsights } from '../components/ResourceInsights'
 import { ResourceView } from '../components/ResourceTables'
 import { TableSkeleton } from '../components/SkeletonLoader'
-import type { LoadedResource, RowSelection } from '../components/ResourceTables'
+import type { LoadedResource, MayWrite, RowSelection } from '../components/ResourceTables'
 import {
   Button,
   Chip,
@@ -73,6 +74,7 @@ import {
   SearchInput,
   Select,
 } from '../components/primitives'
+import { UnreadableNamespacesNotice } from '../components/UnreadableNamespacesNotice'
 import type { ResourceItem, ResourceKey } from '../lib/resources'
 import {
   ALL_NAMESPACES,
@@ -719,6 +721,13 @@ export function Explore() {
   const item = resolved ?? DEFAULT_ITEM
   const namespaced = item.scope === 'namespaced'
 
+  // Every button below follows the role held in the namespace it would write to,
+  // or, for a kind that has none, on the cluster.
+  const writable: MayWrite = useCallback(
+    (at) => cluster !== null && mayWrite(cluster, at, item.key),
+    [cluster, item.key],
+  )
+
   /** Navigates to a different resource on the same cluster, carrying the
       current query string (the namespace) along — a click in the tree is a
       navigation, not a `setState`. Memoised so the effect below, which falls
@@ -847,6 +856,7 @@ export function Explore() {
 
   const loaded = list.data?.resource ?? null
   const truncatedAt = list.data?.report.truncatedAt ?? null
+  const incomplete = list.data?.report.incomplete ?? null
   // Anything in flight counts as loading for the header's live note; only
   // `list.loading` — nothing on screen yet — is what draws a skeleton.
   const loading = list.loading || list.revalidating
@@ -945,13 +955,24 @@ export function Explore() {
     loaded?.kind === 'workloads' ||
     loaded?.kind === 'jobs' ||
     loaded?.kind === 'cronjobs'
-  const selection = selecting && listSelectable ? selectionController : undefined
-  const available = bulkActions(selected)
+  const selectable = listSelectable && loaded.rows.some((row) => writable(row.namespace))
+  const selection = selecting && selectable ? selectionController : undefined
+  // A grant can end while rows are ticked.
+  const available = selected.every((row) => writable(row.namespace)) ? bulkActions(selected) : []
   const needle = objectFilter.trim().toLowerCase()
   const filtered = loaded ? narrowToBucket(filterLoaded(loaded, needle), bucket) : loaded
   const totalCount = loaded?.rows.length ?? 0
   const count = filtered?.rows.length ?? 0
   const allNamespaces = namespaced && namespace === ALL_NAMESPACES
+  // Where something new can be written. A list open on one namespace offers it
+  // only if that namespace is one of them; a list that spans them, or that has
+  // none, offers it if any is.
+  const writableNamespaces = namespaces.map((entry) => entry.name).filter((name) => writable(name))
+  const mayAdd =
+    namespaced && !allNamespaces ? writable(namespace) : writable() || writableNamespaces.length > 0
+  const offersCreate =
+    cluster !== null && canCreateResource(item) && (namespaced ? mayAdd : writable())
+  const offersInstall = cluster !== null && item.key === 'helmreleases' && mayAdd
 
   // The header summarises the whole list, not the narrowed one: it is what the
   // narrowing is chosen *from*, so recomputing it against its own selection
@@ -1095,6 +1116,14 @@ export function Explore() {
           </Notice>
         ) : null}
 
+        {incomplete ? (
+          <UnreadableNamespacesNotice
+            what={item.label}
+            namespaces={incomplete.namespaces}
+            reason={incomplete.reason}
+          />
+        ) : null}
+
         {/* The tree survives down to `lg` as the section panel's own content;
             below that all chrome collapses into the mobile sheet, so the
             resource is picked here instead. */}
@@ -1192,6 +1221,7 @@ export function Explore() {
             <h2 className="text-heading text-fg">{item.label}</h2>
             <span className="font-data text-meta text-faint">
               {count !== totalCount ? `${count} of ${totalCount}` : count}
+              {incomplete ? ' - partial' : null}
             </span>
             {bucketLabel ? (
               <Chip active onClick={() => setBucket(null)}>
@@ -1214,7 +1244,7 @@ export function Explore() {
                 sits with the filter because both are ways of getting at a
                 subset, and because this is the row somebody is already in when
                 they have found the rows they mean. */}
-            {listSelectable && totalCount > 0 ? (
+            {selectable && totalCount > 0 ? (
               <Chip
                 active={selecting}
                 onClick={() => {
@@ -1235,7 +1265,7 @@ export function Explore() {
                 refusal is worse than an absent one. `ml-auto` on the first of
                 the trailing controls, so the group is right-aligned whether or
                 not the filter and the Select chip are drawn. */}
-            {cluster && canCreateResource(item) ? (
+            {offersCreate ? (
               <Button
                 type="button"
                 size="sm"
@@ -1253,7 +1283,7 @@ export function Explore() {
                 it is a surface of its own rather than what Create opens — the
                 cluster's own RBAC decides what a chart may actually create,
                 same as everything else here. */}
-            {cluster && item.key === 'helmreleases' ? (
+            {offersInstall ? (
               <Button
                 type="button"
                 size="sm"
@@ -1269,14 +1299,12 @@ export function Explore() {
                 not narrowed to this kind because a template's bundle is rarely
                 one kind, so it is offered on every list rather than only where
                 Create itself is. */}
-            {cluster ? (
+            {mayAdd ? (
               <Button
                 type="button"
                 size="sm"
                 className={
-                  totalCount === 0 && !canCreateResource(item) && item.key !== 'helmreleases'
-                    ? 'ml-auto'
-                    : undefined
+                  totalCount === 0 && !offersCreate && !offersInstall ? 'ml-auto' : undefined
                 }
                 onClick={() => setTemplating(true)}
               >
@@ -1341,6 +1369,7 @@ export function Explore() {
               clusterId={cluster?.id}
               showNamespace={allNamespaces}
               selection={selection}
+              mayWrite={writable}
               // One row's action opens the same confirmation the selection
               // does, with one row in it. There is one surface that says what
               // is about to happen and reports what did.
@@ -1441,6 +1470,7 @@ export function Explore() {
           {!loading && !unavailable && loaded && count === 0 && !needle && !bucketLabel ? (
             <p className="px-4 py-10 text-center text-body text-muted">
               No {item.label.toLowerCase()}
+              {incomplete ? ' in the namespaces that could be read' : null}
             </p>
           ) : null}
 
@@ -1530,7 +1560,7 @@ export function Explore() {
           // namespace, so the picker falls back to the first granted one
           // instead of carrying `*` into the address.
           namespace={namespaced && !allNamespaces ? namespace : undefined}
-          namespaces={namespaces.map((entry) => entry.name)}
+          namespaces={writableNamespaces}
           onClose={() => setCreating(false)}
           onCreated={followWrite}
         />
@@ -1543,7 +1573,7 @@ export function Explore() {
         <HelmInstallSheet
           cluster={cluster}
           namespace={!allNamespaces ? namespace : ''}
-          namespaces={namespaces.map((entry) => entry.name)}
+          namespaces={writableNamespaces}
           onClose={() => setInstalling(false)}
           onInstalled={followWrite}
         />
@@ -1555,7 +1585,7 @@ export function Explore() {
         <TemplateSheet
           cluster={cluster}
           namespace={namespaced && !allNamespaces ? namespace : undefined}
-          namespaces={namespaces.map((entry) => entry.name)}
+          namespaces={writableNamespaces}
           categories={categories}
           onClose={() => setTemplating(false)}
           onCreated={followWrite}

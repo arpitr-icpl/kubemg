@@ -1,8 +1,8 @@
-import { ArrowLeft, ChevronDown, ChevronRight, Eye, FileKey, SlidersHorizontal, Timer } from 'lucide-react'
+import { ArrowLeft, Boxes, ChevronDown, ChevronRight, Eye, FileKey, SlidersHorizontal, Timer } from 'lucide-react'
 import { Link, NavLink } from 'react-router'
 import { useDisclosureState } from '../lib/disclosures'
 import { SHORT_VIEWPORT, useMediaQuery } from '../lib/media'
-import { ACCESS_HOME, ADMIN_HOME, CREDENTIALS_HOME, PROFILE_HOME } from '../lib/navigation'
+import { ACCESS_HOME, ADMIN_HOME, APPLICATIONS_HOME, CREDENTIALS_HOME, PROFILE_HOME } from '../lib/navigation'
 
 /* A row in the card: the navigation pill, a size down. */
 const ROW =
@@ -27,6 +27,8 @@ export function AccountCard({
   username,
   isAdmin,
   inAdmin,
+  appsOnly = false,
+  hasApps = false,
   pathname,
   back,
   onReadOnly,
@@ -35,6 +37,11 @@ export function AccountCard({
   username: string
   isAdmin: boolean
   inAdmin: boolean
+  /** Holds applications and no cluster: the doors about clusters are not drawn,
+      and the panel above already lists the applications. */
+  appsOnly?: boolean
+  /** Holds access to an application. */
+  hasApps?: boolean
   pathname: string
   /** Inside Administration: where the way out leads, and what to call it. */
   back: { to: string; label: string }
@@ -45,7 +52,10 @@ export function AccountCard({
   const [open, setOpen] = useDisclosureState('shell.account-doors', userId)
 
   const initials = username.slice(0, 2).toUpperCase()
-  const onDoor = pathname.startsWith(ACCESS_HOME) || pathname.startsWith(CREDENTIALS_HOME)
+  const onDoor =
+    pathname.startsWith(ACCESS_HOME) ||
+    (hasApps && !appsOnly && pathname.startsWith(APPLICATIONS_HOME)) ||
+    pathname.startsWith(CREDENTIALS_HOME)
   // Only the personal doors fold, and only outside Administration — inside it
   // the card holds nothing but the way back.
   const foldable = short && !inAdmin
@@ -75,11 +85,11 @@ export function AccountCard({
             onClick={() => setOpen(!open)}
             aria-expanded={open}
             aria-controls="account-doors"
-            title={open ? 'Hide My access and My credentials' : 'Show My access and My credentials'}
+            title={open ? 'Hide your pages' : 'Show your pages'}
             className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-control text-rail-muted transition-colors duration-300 hover:bg-rail-raised hover:text-rail-fg motion-reduce:transition-none"
           >
             <ChevronDown aria-hidden="true" className={`size-4 ${open ? 'rotate-180' : ''}`} />
-            <span className="sr-only">{open ? 'Hide your doors' : 'Show your doors'}</span>
+            <span className="sr-only">{open ? 'Hide your pages' : 'Show your pages'}</span>
           </button>
         ) : null}
       </div>
@@ -93,10 +103,18 @@ export function AccountCard({
         <>
           {doorsShown ? (
             <div id="account-doors" className="flex flex-col gap-1">
-              <NavLink to={ACCESS_HOME} className={ROW}>
-                <Timer aria-hidden="true" className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1 truncate">My access</span>
-              </NavLink>
+              {hasApps && !appsOnly ? (
+                <NavLink to={APPLICATIONS_HOME} className={ROW}>
+                  <Boxes aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">My applications</span>
+                </NavLink>
+              ) : null}
+              {appsOnly ? null : (
+                <NavLink to={ACCESS_HOME} className={ROW}>
+                  <Timer aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">My access</span>
+                </NavLink>
+              )}
               {/* Beside it rather than under Administration: these are the
                   credentials this person holds — the kubeconfigs and the
                   password — and neither is somebody else's to manage. */}
@@ -104,10 +122,12 @@ export function AccountCard({
                 <FileKey aria-hidden="true" className="size-4 shrink-0" />
                 <span className="min-w-0 flex-1 truncate">My credentials</span>
               </NavLink>
-              <button type="button" onClick={onReadOnly} className={`${ROW} cursor-pointer`}>
-                <Eye aria-hidden="true" className="size-4 shrink-0" />
-                <span className="min-w-0 flex-1 truncate">Read-only mode</span>
-              </button>
+              {appsOnly ? null : (
+                <button type="button" onClick={onReadOnly} className={`${ROW} cursor-pointer`}>
+                  <Eye aria-hidden="true" className="size-4 shrink-0" />
+                  <span className="min-w-0 flex-1 truncate">Read-only mode</span>
+                </button>
+              )}
             </div>
           ) : null}
           {/* The one door. Absent, not disabled, for a non-admin: every row

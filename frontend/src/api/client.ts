@@ -24,6 +24,15 @@ import type {
   AlarmRule,
   AlarmRuleInput,
   AlarmRuleList,
+  Application,
+  ApplicationAccess,
+  ApplicationAccessInput,
+  ApplicationCandidates,
+  ApplicationPod,
+  ApplicationPods,
+  ApplicationRef,
+  ApplicationTargetInput,
+  ApplicationWorkload,
   AppTemplate,
   AppTemplateDraft,
   AppTemplateInput,
@@ -114,10 +123,13 @@ import type {
   MFAEnrollment,
   MFASessionResponse,
   MFAStatus,
+  MyApplication,
   WebAuthnCeremony,
   WebAuthnProof,
   SignInResult,
   ManifestDiff,
+  MergeImpactPage,
+  MergeImpactRow,
   Namespace,
   NetworkPolicy,
   NetworkPolicyCoverage,
@@ -323,7 +335,7 @@ export async function withFreshReads<T>(run: () => Promise<T>): Promise<T> {
  * them will ever set. The block reports the *largest* bound any read inside it
  * hit, which is the one the operator needs to know about.
  */
-let readReport: { truncatedAt?: number } | null = null
+let readReport: ReadReport | null = null
 
 export interface ReadReport {
   /**
@@ -331,13 +343,18 @@ export interface ReadReport {
    * returned the cluster's whole answer.
    */
   truncatedAt?: number
+  /**
+   * What an all-namespaces read left out because the cluster refused it. The
+   * names can be empty: the list is short, and which namespaces is not known.
+   */
+  incomplete?: { namespaces: string[]; reason?: string }
 }
 
 export async function withReadReport<T>(
   run: () => Promise<T>,
 ): Promise<{ value: T; report: ReadReport }> {
   const previous = readReport
-  const report: { truncatedAt?: number } = {}
+  const report: ReadReport = {}
   readReport = report
   try {
     return { value: await run(), report }
@@ -346,10 +363,25 @@ export async function withReadReport<T>(
   }
 }
 
-/** noteTruncation folds one response's bound into the block's report. */
-function noteTruncation(body: unknown) {
+/** noteReport folds what one response could not finish into the block's report. */
+function noteReport(body: unknown) {
   if (readReport === null || typeof body !== 'object' || body === null) return
-  const payload = body as { truncated?: boolean; truncated_at?: number }
+  const payload = body as {
+    truncated?: boolean
+    truncated_at?: number
+    incomplete?: boolean
+    unreadable_namespaces?: string[] | null
+    reason?: string
+  }
+  if (payload.incomplete === true) {
+    const held = readReport.incomplete
+    readReport.incomplete = {
+      namespaces: [
+        ...new Set([...(held?.namespaces ?? []), ...(payload.unreadable_namespaces ?? [])]),
+      ],
+      reason: held?.reason ?? payload.reason,
+    }
+  }
   if (payload.truncated !== true) return
   const at = typeof payload.truncated_at === 'number' ? payload.truncated_at : 0
   readReport.truncatedAt = Math.max(readReport.truncatedAt ?? 0, at)
@@ -368,7 +400,7 @@ http.interceptors.request.use((config) => {
 
 http.interceptors.response.use(
   (response) => {
-    noteTruncation(response.data)
+    noteReport(response.data)
     return response
   },
   (error: unknown) => {
@@ -381,8 +413,12 @@ http.interceptors.response.use(
   },
 )
 
+/** A refusal of a call made with `fetch`, in the server's own words. */
+export class StreamRefused extends Error {}
+
 /** errorMessage turns an API failure into something worth showing a person. */
 export function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof StreamRefused) return error.message
   if (axios.isAxiosError(error)) {
     const detail = (error.response?.data as { error?: string } | undefined)?.error
     if (detail) return detail
@@ -996,6 +1032,25 @@ export async function fetchPermissions(): Promise<PermissionMatrix> {
   }
 }
 
+/**
+ * fetchMergeImpact reads one page of the people whose access got smaller when
+ * grants stopped being joined. Administrators only. An answer without its rows
+ * or its total is an error: read as empty it would say nobody is affected.
+ */
+export async function fetchMergeImpact(page: {
+  limit: number
+  offset: number
+}): Promise<MergeImpactPage> {
+  const { data } = await http.get<{ changes?: MergeImpactRow[]; total?: number }>(
+    '/permissions/merge-impact',
+    { params: page },
+  )
+  if (!Array.isArray(data.changes) || typeof data.total !== 'number') {
+    throw new Error('the server answered without the list')
+  }
+  return { rows: data.changes, total: data.total }
+}
+
 export async function assignPermission(grant: PermissionGrant): Promise<Permission> {
   const { data } = await http.post<Permission>('/permissions/assign', grant)
   return data
@@ -1606,9 +1661,14 @@ export async function fetchAccessReviewVerbs(clusterId: number): Promise<string[
  * answer the question people actually open it with — not "what may some user
  * do", but "what is my own grant worth here".
  */
-export async function fetchGrantIdentity(clusterId: number): Promise<GrantIdentity> {
+export async function fetchGrantIdentity(
+  clusterId: number,
+  /** The role and team groups sent to the cluster depend on it. */
+  namespace?: string,
+): Promise<GrantIdentity> {
   const { data } = await http.get<GrantIdentity>(
     resourceURL(clusterId, 'access-review/identity'),
+    { params: { namespace } },
   )
   return data
 }
@@ -2165,9 +2225,15 @@ export async function debugPodContainer(
   return data
 }
 
-/** fetchPodOperations asks which in-place pod changes this cluster serves. */
-export async function fetchPodOperations(clusterId: number): Promise<PodOperations> {
-  const { data } = await http.get<PodOperations>(resourceURL(clusterId, 'pod-operations'))
+/** fetchPodOperations asks which in-place pod changes this cluster serves, and
+    which of them the caller's role in this namespace may make. */
+export async function fetchPodOperations(
+  clusterId: number,
+  namespace?: string,
+): Promise<PodOperations> {
+  const { data } = await http.get<PodOperations>(resourceURL(clusterId, 'pod-operations'), {
+    params: { namespace },
+  })
   return data
 }
 
@@ -3298,4 +3364,169 @@ export async function testAuditForwarder(id: number): Promise<AuditForwarderTest
     }
     throw err
   }
+}
+
+/* ------------------------------------------------------- applications --- */
+
+/** A list without its rows is a failed read: drawn as empty, it would say there is nothing. */
+function itemsOf<T>(data: { items?: T[] }): T[] {
+  if (!Array.isArray(data.items)) throw new Error('the server answered without the list')
+  return data.items
+}
+
+export async function fetchApplications(): Promise<Application[]> {
+  const { data } = await http.get<{ items: Application[] }>('/applications')
+  return itemsOf(data)
+}
+
+export async function createApplication(name: string, description: string): Promise<Application> {
+  const { data } = await http.post<Application>('/applications', { name, description })
+  return data
+}
+
+export async function updateApplication(
+  id: number,
+  name: string,
+  description: string,
+): Promise<Application> {
+  const { data } = await http.patch<Application>(`/applications/${id}`, { name, description })
+  return data
+}
+
+export async function deleteApplication(id: number): Promise<void> {
+  await http.delete(`/applications/${id}`)
+}
+
+/** Replaces the whole set. Refused with 409 when another application owns one. */
+export async function putApplicationTargets(
+  id: number,
+  targets: ApplicationTargetInput[],
+): Promise<void> {
+  await http.put(`/applications/${id}/targets`, { targets })
+}
+
+/** The application that already owns what a 409 refused, when it names one. */
+export function owningApplication(error: unknown): ApplicationRef | null {
+  if (!axios.isAxiosError(error) || error.response?.status !== 409) return null
+  return (error.response.data as { application?: ApplicationRef } | undefined)?.application ?? null
+}
+
+export async function fetchApplicationAccess(id: number): Promise<ApplicationAccess[]> {
+  const { data } = await http.get<{ items: ApplicationAccess[] }>(`/applications/${id}/access`)
+  return itemsOf(data)
+}
+
+/** A repeat for the same cluster and person or group replaces the one there. */
+export async function grantApplicationAccess(
+  id: number,
+  input: ApplicationAccessInput,
+): Promise<void> {
+  await http.post(`/applications/${id}/access`, input)
+}
+
+export async function removeApplicationAccess(id: number, grantId: number): Promise<void> {
+  await http.delete(`/applications/${id}/access/${grantId}`)
+}
+
+export async function fetchApplicationCandidates(
+  clusterId: number,
+  namespace: string,
+): Promise<ApplicationCandidates> {
+  const { data } = await http.get<ApplicationCandidates>(
+    `/clusters/${clusterId}/application-candidates`,
+    { params: { namespace } },
+  )
+  if (!Array.isArray(data.releases) || !Array.isArray(data.objects)) {
+    throw new Error('the server answered without the list')
+  }
+  return data
+}
+
+export async function fetchMyApplications(): Promise<MyApplication[]> {
+  const { data } = await http.get<{ items: MyApplication[] }>('/my/applications')
+  return itemsOf(data)
+}
+
+const myApplicationPath = (id: number, clusterId: number) =>
+  `/my/applications/${id}/clusters/${clusterId}`
+
+/** How many pages one read of the pods follows before it says it stopped. */
+const MAX_POD_PAGES = 10
+
+/**
+ * The application's pods. The server filters each page after reading it, so a
+ * page can be empty and still not be the last: only a missing token is the end.
+ */
+export async function fetchMyApplicationPods(
+  id: number,
+  clusterId: number,
+): Promise<ApplicationPods> {
+  const items: ApplicationPod[] = []
+  let token = ''
+  for (let page = 0; page < MAX_POD_PAGES; page += 1) {
+    const { data } = await http.get<{ items: ApplicationPod[]; continue?: string }>(
+      `${myApplicationPath(id, clusterId)}/pods`,
+      { params: { continue: token || undefined } },
+    )
+    items.push(...itemsOf(data))
+    if (!data.continue) return { items, partial: false }
+    if (data.continue === token) break
+    token = data.continue
+  }
+  return { items, partial: true }
+}
+
+export async function fetchMyApplicationWorkloads(
+  id: number,
+  clusterId: number,
+): Promise<ApplicationWorkload[]> {
+  const { data } = await http.get<{ items: ApplicationWorkload[] }>(
+    `${myApplicationPath(id, clusterId)}/workloads`,
+  )
+  return itemsOf(data)
+}
+
+export interface MyApplicationLog {
+  applicationId: number
+  clusterId: number
+  namespace: string
+  pod: string
+  container: string
+  tail: number
+  previous?: boolean
+  follow?: boolean
+}
+
+/**
+ * One pod's log as a response to read or to follow. It goes through `fetch`,
+ * like every followed log here, because axios cannot hand over a body as it
+ * arrives.
+ */
+export async function openMyApplicationLog(
+  log: MyApplicationLog,
+  signal?: AbortSignal,
+): Promise<Response> {
+  const query = new URLSearchParams({ namespace: log.namespace, tail: String(log.tail) })
+  if (log.container) query.set('container', log.container)
+  if (log.previous) query.set('previous', 'true')
+  if (log.follow) query.set('follow', 'true')
+  const response = await fetch(
+    `${baseURL}${myApplicationPath(log.applicationId, log.clusterId)}/pods/${encodeURIComponent(log.pod)}/logs?${query}`,
+    { headers: { Authorization: `Bearer ${readToken() ?? ''}` }, signal },
+  )
+  return acceptedStream(response)
+}
+
+/** Hands a stream back, or throws what was said instead, without the JSON around it. */
+export async function acceptedStream(response: Response): Promise<Response> {
+  if (response.ok) return response
+  const body = await response.text().catch(() => '')
+  let text = body
+  try {
+    const said = JSON.parse(body) as { error?: string; message?: string }
+    text = said.error || said.message || body
+  } catch {
+    // Not JSON: the text is the answer.
+  }
+  throw new StreamRefused(text || `The server answered ${response.status}.`)
 }

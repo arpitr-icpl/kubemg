@@ -437,3 +437,59 @@ func TestAPanicIsAFailedCall(t *testing.T) {
 	}()
 	each(3, func(int) { panic("boom") })
 }
+
+// Namespaces the person may not read are left out of a list, and the assistant
+// has to know, or it reports what is in them as not existing.
+func TestAPartialListSaysSo(t *testing.T) {
+	for _, gap := range []struct {
+		names string
+		want  []any
+	}{
+		{`["b","c"]`, []any{"b", "c"}},
+		{`[]`, []any{}}, // left out, and not known which
+	} {
+		for tool, at := range map[string]struct{ path, args, answer string }{
+			"resources_list": {"/resources/secrets", `{"cluster_id":1,"kind":"secrets"}`, `{"secrets":[{"name":"x"}],`},
+			"helm_releases":  {"/resources/helm/releases", `{"cluster_id":1}`, `{"releases":[{"name":"x"}],`},
+		} {
+			answer := at.answer + `"incomplete":true,"unreadable_namespaces":` + gap.names + `,"reason":"view may not list secrets"}`
+			out := answered(t, runNamed(t, &fakeReader{answers: map[string]Answer{"/clusters/1" + at.path: body(answer)}}, 0, tool, at.args))
+			left, _ := out["unreadable_namespaces"].([]any)
+			if out["incomplete"] != true || left == nil || !slices.Equal(left, gap.want) || out["reason"] == nil {
+				t.Errorf("%s with %s left out: %v", tool, gap.names, out)
+			}
+			if _, counted := out["total"]; counted {
+				t.Errorf("%s counts a partial list: %v", tool, out)
+			}
+		}
+	}
+
+	events := `{"groups":[{"object":"Pod/x"}],"events_available":true,"unreadable_namespaces":["b"]}`
+	out := answered(t, runNamed(t, &fakeReader{answers: map[string]Answer{"/clusters/1/resources/events": body(events)}},
+		0, "resources_list", `{"cluster_id":1,"kind":"events"}`))
+	if out["incomplete"] != true || out["total"] != nil {
+		t.Errorf("events: %v", out)
+	}
+	out = answered(t, runNamed(t, &fakeReader{answers: map[string]Answer{"/clusters/1/resources/secrets": body(`{"secrets":[{"name":"x"}]}`)}},
+		0, "resources_list", `{"cluster_id":1,"kind":"secrets"}`))
+	if out["incomplete"] != nil || out["total"] != float64(1) {
+		t.Errorf("a whole list: %v", out)
+	}
+}
+
+func TestClustersListSaysWhereEachRoleIsHeld(t *testing.T) {
+	list := `{"clusters":[
+		{"id":1,"connection_mode":"agent","k8s_role":"view","namespaces":[],"scopes":[
+			{"role":"view","namespaces":[],"team_groups":[],"source":"local","expires_at":null},
+			{"role":"edit","namespaces":["a","b"],"team_groups":["kubemg:g:x"],"source":"jit","expires_at":"2026-12-28T10:00:00Z"}]},
+		{"id":2,"connection_mode":"agent","k8s_role":"edit","namespaces":["a"],"scopes":[{"role":"edit","namespaces":["a"]}]}]}`
+	out := answered(t, runNamed(t, &fakeReader{answers: map[string]Answer{"/clusters": body(list)}}, 0, "clusters_list", `{}`))
+	clusters := out["clusters"].([]any)
+	got, _ := clusters[0].(map[string]any)["scopes"].([]any)
+	if !slices.Equal(got, []any{"view on the whole cluster", "edit in a, b until 2026-12-28T10:00:00Z"}) {
+		t.Errorf("scopes = %v", got)
+	}
+	if one := clusters[1].(map[string]any); one["scopes"] != nil || one["k8s_role"] != "edit" {
+		t.Errorf("one grant is its own summary: %v", one)
+	}
+}

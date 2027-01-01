@@ -107,6 +107,10 @@ func encode(p pending) (record, bool) {
 		fields["guardrail_policy"] = event.GuardrailPolicy
 		fields["guardrail_action"] = event.GuardrailAction
 	}
+	if event.Application != "" {
+		fields["application"] = event.Application
+		fields["application_level"] = event.ApplicationLevel
+	}
 	if event.BytesOut != 0 || event.BytesIn != 0 {
 		fields["bytes_out"] = event.BytesOut
 		fields["bytes_in"] = event.BytesIn

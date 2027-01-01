@@ -26,6 +26,7 @@ var notReads = map[string]string{
 	"attach":      "attach opens a session in a container",
 	"portforward": "port-forward opens a connection into a pod",
 	"proxy":       "a proxied request can change what it reaches",
+	"redirect":    "a redirect gives the address of a pod, a Service or a node",
 }
 
 // readOnlyRefusal names why a call may not be made on a grant that has been
@@ -56,36 +57,19 @@ func notARead(method, path string) string {
 		return method + " is not a read"
 	}
 
-	parsed, core := readTarget(bare)
+	parsed := ParsePath(bare)
 	if why, refused := notReads[parsed.Subresource]; refused {
 		return why
 	}
-	// The form the API server used before proxy became a subresource.
+	// The older form with nothing after it.
 	if parsed.Resource == "proxy" {
 		return notReads["proxy"]
 	}
-	if core && parsed.Resource == "secrets" {
+	// Only the core group's `secrets` are Kubernetes Secrets.
+	if parsed.Resource == "secrets" && strings.HasPrefix(bare, "/api/") {
 		return "Secrets cannot be read"
 	}
 	return ""
-}
-
-// readTarget is ParsePath for this decision, with the older `/watch/` spelling
-// of a watch (`/api/v1/watch/namespaces/<ns>/secrets`) read as the collection
-// it watches. core reports the core group, the only one whose `secrets` are
-// Kubernetes Secrets.
-func readTarget(path string) (parsed APIPath, core bool) {
-	segments := strings.Split(strings.Trim(path, "/"), "/")
-	core = segments[0] == "api"
-	// Where the group and version end: /api/<v> or /apis/<g>/<v>.
-	root := 3
-	if core {
-		root = 2
-	}
-	if len(segments) > root && segments[root] == "watch" {
-		path = "/" + strings.Join(append(segments[:root:root], segments[root+1:]...), "/")
-	}
-	return ParsePath(path), core
 }
 
 // ReadOnlyNotice is the sentence every read-only refusal starts with: which

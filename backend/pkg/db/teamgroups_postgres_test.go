@@ -401,3 +401,95 @@ func TestPostgresReadOnlyGroupConfirmation(t *testing.T) {
 		}
 	}
 }
+
+// The store keeps every live grant as a scope of its own, with the group it came
+// through, and leaves an expired one out.
+func TestAccessForUserKeepsEachGrantApart(t *testing.T) {
+	store, gdb := postgresStore(t)
+	ctx := context.Background()
+	user, clusters := seedTeam(t, gdb)
+	cluster := clusters[0].ID
+	group := seedGroup(t, store, gdb, "Payments Team", "payments", user)
+	if err := store.AssignGroupAccess(ctx, &GroupClusterAccess{
+		GroupID: group.ID, ClusterID: cluster, K8sRole: K8sRoleEdit, Namespaces: "a"}); err != nil {
+		t.Fatalf("group grant: %v", err)
+	}
+	past, later := time.Now().UTC().Add(-time.Minute), time.Now().UTC().Add(time.Hour)
+	for _, grant := range []UserClusterAccess{
+		{UserID: user.ID, ClusterID: cluster, K8sRole: K8sRoleView, Source: GrantSourceLocal},
+		{UserID: user.ID, ClusterID: cluster, K8sRole: K8sRoleClusterAdmin, Source: GrantSourceJIT, ExpiresAt: &past},
+		{UserID: user.ID, ClusterID: cluster, K8sRole: K8sRoleEdit, Namespaces: "b", Source: GrantSourceSSO, ExpiresAt: &later},
+	} {
+		if err := gdb.Create(&grant).Error; err != nil {
+			t.Fatalf("grant: %v", err)
+		}
+	}
+
+	access, err := store.AccessForUser(ctx, user.ID)
+	if err != nil {
+		t.Fatalf("access: %v", err)
+	}
+	held := access[cluster]
+	if len(held.ScopeList()) != 3 {
+		t.Fatalf("scopes = %+v, want the three live grants", held.ScopeList())
+	}
+	for place, want := range map[string]string{"": K8sRoleView, "a": K8sRoleEdit, "b": K8sRoleEdit, "c": K8sRoleView} {
+		here, ok := held.At(place)
+		if !ok || here.K8sRole != want {
+			t.Errorf("role at %q = %q, want %q", place, here.K8sRole, want)
+		}
+		if team := slices.Contains(here.TeamGroups, "payments"); team != (place == "a") {
+			t.Errorf("team groups at %q = %v, want payments in a only", place, here.TeamGroups)
+		}
+	}
+}
+
+// The rows come back in whatever order the database likes, so writing the same
+// grants in another order has to be the same access. An elevation read while it
+// was live is nothing once its end has passed.
+func TestAccessForUserIsTheSameWhateverOrderGrantsWereWritten(t *testing.T) {
+	store, gdb := postgresStore(t)
+	ctx := context.Background()
+	user, clusters := seedTeam(t, gdb)
+	cluster := clusters[0]
+	end := time.Now().UTC().Add(time.Hour).Truncate(time.Millisecond)
+	grants := []UserClusterAccess{
+		{K8sRole: K8sRoleView, Source: GrantSourceLocal},
+		{K8sRole: K8sRoleEdit, Namespaces: "a", Source: GrantSourceSSO},
+		{K8sRole: K8sRoleClusterAdmin, Namespaces: "b", Source: GrantSourceJIT, ExpiresAt: &end},
+	}
+
+	key := ""
+	for _, order := range [][]int{{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}} {
+		if err := gdb.Where("user_id = ?", user.ID).Delete(&UserClusterAccess{}).Error; err != nil {
+			t.Fatalf("clear: %v", err)
+		}
+		for _, i := range order {
+			grant := grants[i]
+			grant.UserID, grant.ClusterID = user.ID, cluster.ID
+			if err := gdb.Create(&grant).Error; err != nil {
+				t.Fatalf("grant: %v", err)
+			}
+		}
+		access, err := store.AccessForUser(ctx, user.ID)
+		if err != nil {
+			t.Fatalf("access: %v", err)
+		}
+		held := access[cluster.ID]
+		if key == "" {
+			key = held.ScopesKey()
+		}
+		if held.ScopesKey() != key {
+			t.Fatalf("order %v: scopes %+v", order, held.ScopeList())
+		}
+		for place, want := range map[string]string{"": K8sRoleView, "a": K8sRoleEdit, "b": K8sRoleClusterAdmin, "c": K8sRoleView} {
+			if here, _ := held.At(place); here.K8sRole != want {
+				t.Errorf("order %v: role at %q = %q, want %q", order, place, here.K8sRole, want)
+			}
+		}
+		after, ok := EffectiveGrant(&user, &cluster, access, false, end)
+		if here, _ := after.At("b"); !ok || here.K8sRole != K8sRoleView {
+			t.Errorf("order %v: role at b once the elevation has ended = %q", order, here.K8sRole)
+		}
+	}
+}

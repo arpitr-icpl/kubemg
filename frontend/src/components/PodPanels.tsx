@@ -1,15 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Container, Plus, Trash2 } from 'lucide-react'
 import {
-  ArrowDownToLine,
-  Container,
-  Pause,
-  Play,
-  Plus,
-  RefreshCw,
-  Trash2,
-  WrapText,
-} from 'lucide-react'
-import {
+  acceptedStream,
   errorMessage,
   fetchPodLogs,
   fetchPodMetrics,
@@ -18,9 +10,11 @@ import {
   removePodContainer,
 } from '../api/client'
 import type { Cluster, ContainerUsage, Pod, PodContainer, PodResize, PodUsage } from '../api/types'
+import { LogView } from './LogView'
+import type { LogSource } from './LogView'
 import { MetricsChart } from './MetricsChart'
 import { MetricsPair } from './MetricsMissing'
-import { ArcGauge, Button, Chip, IconButton, Meter, Notice, Panel, Pill, SearchInput } from './primitives'
+import { ArcGauge, Button, IconButton, Meter, Notice, Panel, Pill } from './primitives'
 import { followWrite, useLiveTick, useRefusalHold } from '../lib/live'
 import { formatCPU, formatMemory, podLimit, ratio } from '../lib/units'
 import { useConfirm } from '../state/confirm-context'
@@ -360,11 +354,7 @@ function bound(used: number, limit: number, format: (value: number) => string) {
   return { percent: ratio(used, limit), capacity: format(limit) }
 }
 
-/**
- * LogView shows the tail of a container's log, and can follow it live. Following
- * uses the proxy's stream path directly rather than polling — the same one
- * `kubectl logs -f` takes.
- */
+/** One container's log, over the same stream path `kubectl logs -f` takes. */
 export function PodLogView({
   cluster,
   pod,
@@ -374,167 +364,25 @@ export function PodLogView({
   pod: Pod
   container: string
 }) {
-  const [lines, setLines] = useState('')
-  const [following, setFollowing] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [filter, setFilter] = useState('')
-  const [wrap, setWrap] = useState(true)
-  const [autoScroll, setAutoScroll] = useState(true)
-  const bottom = useRef<HTMLDivElement | null>(null)
-
-  const load = useCallback(async () => {
-    setLoading(true)
-    try {
-      setLines(await fetchPodLogs(cluster.id, pod.namespace, pod.name, container))
-      setError(null)
-    } catch (err) {
-      setError(errorMessage(err, 'Could not read the log.'))
-    } finally {
-      setLoading(false)
-    }
-  }, [cluster.id, pod.namespace, pod.name, container])
-
-  useEffect(() => {
-    if (following) return
-    void load()
-  }, [load, following])
-
-  // Following opens a streamed response and appends as it arrives. Aborting the
-  // fetch is what closes the stream, which the bastion records as a clean end.
-  useEffect(() => {
-    if (!following) return
-
-    const controller = new AbortController()
-    const token = readToken() ?? ''
-
-    async function follow() {
-      setError(null)
-      try {
-        const query = new URLSearchParams({
-          follow: 'true',
-          timestamps: 'true',
-          tailLines: '200',
-        })
+  const { namespace, name } = pod
+  const source = useMemo<LogSource>(
+    () => ({
+      tail: 200,
+      read: () => fetchPodLogs(cluster.id, namespace, name, container),
+      follow: async (signal) => {
+        const query = new URLSearchParams({ follow: 'true', timestamps: 'true', tailLines: '200' })
         if (container) query.set('container', container)
-
         const response = await fetch(
           proxyURL(
             cluster.id,
-            `/api/v1/namespaces/${encodeURIComponent(pod.namespace)}/pods/${encodeURIComponent(pod.name)}/log?${query}`,
+            `/api/v1/namespaces/${encodeURIComponent(namespace)}/pods/${encodeURIComponent(name)}/log?${query}`,
           ),
-          { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal },
+          { headers: { Authorization: `Bearer ${readToken() ?? ''}` }, signal },
         )
-        if (!response.ok || !response.body) {
-          const detail = await response.text().catch(() => '')
-          throw new Error(detail || `the cluster returned ${response.status}`)
-        }
-
-        const reader = response.body.getReader()
-        const decoder = new TextDecoder()
-        setLines('')
-        for (;;) {
-          const { done, value } = await reader.read()
-          if (done) break
-          const chunk = decoder.decode(value, { stream: true })
-          setLines((current) => {
-            // Keep the buffer bounded; a chatty container would otherwise grow
-            // this node until the tab dies.
-            const next = current + chunk
-            return next.length > 400_000 ? next.slice(-400_000) : next
-          })
-        }
-      } catch (err) {
-        if (controller.signal.aborted) return
-        setError(err instanceof Error ? err.message : 'The log stream stopped.')
-        setFollowing(false)
-      }
-    }
-
-    void follow()
-    return () => controller.abort()
-  }, [following, cluster.id, pod.namespace, pod.name, container])
-
-  // Filtering is a view over the buffer, never a filter on the stream: the
-  // whole point of narrowing a live log is being able to widen it again without
-  // having lost the lines you were not looking at.
-  const { shown, total, matched } = useMemo(() => {
-    const all = lines.length > 0 ? lines.split('\n') : []
-    const needle = filter.trim().toLowerCase()
-    if (needle === '') return { shown: lines, total: all.length, matched: all.length }
-
-    const hits = all.filter((line) => line.toLowerCase().includes(needle))
-    return { shown: hits.join('\n'), total: all.length, matched: hits.length }
-  }, [lines, filter])
-
-  useEffect(() => {
-    if (following && autoScroll) bottom.current?.scrollIntoView({ block: 'end' })
-  }, [shown, following, autoScroll])
-
-  const empty = filter.trim() !== '' ? 'No line matches that.' : loading ? 'Reading…' : 'No output.'
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2.5">
-      <div className="flex flex-wrap items-center gap-2">
-        <Button type="button" size="sm" onClick={() => setFollowing((current) => !current)}>
-          {following ? (
-            <Pause aria-hidden="true" className="size-3.5" />
-          ) : (
-            <Play aria-hidden="true" className="size-3.5" />
-          )}
-          {following ? 'Stop following' : 'Follow'}
-        </Button>
-        {!following ? (
-          <Button type="button" size="sm" onClick={() => void load()} disabled={loading}>
-            <RefreshCw aria-hidden="true" className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Reload
-          </Button>
-        ) : null}
-
-        <SearchInput
-          className="min-w-40 flex-1"
-          value={filter}
-          onChange={setFilter}
-          placeholder="Filter lines…"
-          label="Filter log lines"
-        />
-
-        {/* Both toggles are chips rather than icon buttons: they are states, and
-            a state has to read as a word and not only as a highlight. */}
-        <Chip active={wrap} onClick={() => setWrap((current) => !current)}>
-          <WrapText aria-hidden="true" className="size-3.5" />
-          Wrap
-        </Chip>
-        <Chip active={autoScroll} onClick={() => setAutoScroll((current) => !current)}>
-          <ArrowDownToLine aria-hidden="true" className="size-3.5" />
-          Tail
-        </Chip>
-      </div>
-
-      <div className="flex items-center gap-2 text-meta text-muted">
-        {following ? (
-          <span className="flex items-center gap-2">
-            <span aria-hidden="true" className="breathe size-1.5 rounded-full bg-ok" />
-            streaming
-          </span>
-        ) : (
-          <span>last 200 lines</span>
-        )}
-        <span className="ml-auto font-data text-meta text-faint tabular-nums">
-          {filter.trim() !== '' ? `${matched} of ${total} lines` : `${total} lines`}
-        </span>
-      </div>
-
-      {error ? <Notice tone="error">{error}</Notice> : null}
-
-      <pre
-        className={`max-h-[420px] min-h-[240px] flex-1 overflow-auto rounded-card border border-line bg-sunken px-3 py-2.5 font-mono text-code text-fg ${
-          wrap ? 'whitespace-pre-wrap' : 'whitespace-pre'
-        }`}
-      >
-        {shown || empty}
-        <div ref={bottom} />
-      </pre>
-    </div>
+        return acceptedStream(response)
+      },
+    }),
+    [cluster.id, namespace, name, container],
   )
+  return <LogView source={source} />
 }

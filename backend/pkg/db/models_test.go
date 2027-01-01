@@ -90,13 +90,13 @@ func TestNormalizeDerivesRoles(t *testing.T) {
 	}
 }
 
-func TestMergeAccessPrefersTheStrongerGrant(t *testing.T) {
+func TestMergeAccessSummaryNeverOverstates(t *testing.T) {
 	view := UserClusterAccess{K8sRole: K8sRoleView, Namespaces: "team-a"}
 	edit := UserClusterAccess{K8sRole: K8sRoleEdit, Namespaces: "team-b"}
 
 	merged := MergeAccess(view, edit)
-	if merged.K8sRole != K8sRoleEdit {
-		t.Fatalf("expected %q to win, got %q", K8sRoleEdit, merged.K8sRole)
+	if merged.K8sRole != K8sRoleView {
+		t.Fatalf("role = %q over both namespaces, want the one held in both: %q", merged.K8sRole, K8sRoleView)
 	}
 	if merged.Namespaces != "team-a,team-b" {
 		t.Fatalf("expected the namespace scopes to be unioned, got %q", merged.Namespaces)
@@ -107,12 +107,12 @@ func TestMergeAccessUnscopedWins(t *testing.T) {
 	scoped := UserClusterAccess{K8sRole: K8sRoleEdit, Namespaces: "team-a"}
 	unscoped := UserClusterAccess{K8sRole: K8sRoleView}
 
-	// An empty scope means every namespace, so it must absorb the narrower one.
-	if got := MergeAccess(scoped, unscoped); got.Namespaces != "" {
-		t.Fatalf("expected an unscoped merge, got %q", got.Namespaces)
-	}
-	if got := MergeAccess(unscoped, scoped); got.Namespaces != "" {
-		t.Fatalf("expected an unscoped merge, got %q", got.Namespaces)
+	// An empty scope means every namespace, so the summary is unscoped, and its
+	// role is the one held everywhere.
+	for _, got := range []UserClusterAccess{MergeAccess(scoped, unscoped), MergeAccess(unscoped, scoped)} {
+		if got.Namespaces != "" || got.K8sRole != K8sRoleView {
+			t.Fatalf("expected view on the whole cluster, got %q in %q", got.K8sRole, got.Namespaces)
+		}
 	}
 }
 

@@ -3,8 +3,10 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -427,4 +429,135 @@ func fetchDegradingList[T any](s *server, c *gin.Context, user *db.User, cluster
 		return false, "", false
 	}
 	return true, "", true
+}
+
+// partialRead is what an all-namespaces read could not include. An empty one is
+// a complete answer.
+type partialRead struct {
+	incomplete bool
+	namespaces []string
+	reason     string
+}
+
+// note puts the gap on a list payload, under the names the events timeline uses.
+// incomplete is the word to go by: the namespaces are not always known.
+func (p partialRead) note(payload gin.H) gin.H {
+	if p.incomplete {
+		payload["incomplete"] = true
+		payload["unreadable_namespaces"] = p.namespaces
+		payload["reason"] = p.reason
+	}
+	return payload
+}
+
+/*
+ * fetchReadableNamespaces is fetchList over a scope for a kind the roles a
+ * person holds do not all read, which is Secrets and so Helm releases: view may
+ * not list them and edit may. An all-namespaces read then leaves out the
+ * namespaces that refuse it and says which.
+ *
+ * Only a refusal is left out. Anything else fails the read, and so does a read
+ * nothing of which was allowed. A cluster-wide list that is refused falls back
+ * to the namespaces the person has a grant of their own for.
+ */
+func fetchReadableNamespaces[T any](s *server, c *gin.Context, user *db.User, cluster *db.Cluster,
+	grant db.UserClusterAccess, scope readScope, pathIn func(namespace string) string, out *[]T,
+) (partialRead, bool) {
+	var none partialRead
+	if !scope.All {
+		return none, fetchList(s, c, user, cluster, grant, pathIn(scope.Namespace), out)
+	}
+
+	// answer writes a failed read the way fetchList does.
+	answer := func(walk pageWalk, err error) bool {
+		if err != nil {
+			writeCallError(c, err, "could not read from the cluster")
+			return false
+		}
+		return walk.render(c)
+	}
+	read := func(namespace string) (walk pageWalk, refused bool, err error) {
+		before := len(*out)
+		walk, err = fetchListAsync(c.Request.Context(), s, user, cluster, grant, pathIn(namespace), out)
+		var call *bastion.CallError
+		refused = walk.status == http.StatusForbidden || errors.As(err, &call) && call.Status == http.StatusForbidden
+		if refused {
+			*out = (*out)[:before]
+		}
+		return walk, refused, err
+	}
+
+	namespaces, wide := scope.Namespaces, len(scope.Namespaces) == 0
+	var firstWalk pageWalk
+	var firstErr error
+	if wide {
+		walk, refused, err := read("")
+		if !refused {
+			return none, answer(walk, err)
+		}
+		firstWalk, firstErr = walk, err
+		for _, held := range grant.ScopeList() {
+			namespaces = append(namespaces, held.NamespaceList()...)
+		}
+		slices.Sort(namespaces)
+		namespaces = slices.Compact(namespaces)
+	}
+
+	gap := partialRead{namespaces: []string{}}
+	included := []string{}
+	for i, namespace := range namespaces {
+		if i >= maxFanOut {
+			gap.namespaces = append(gap.namespaces, namespaces[i:]...)
+			break
+		}
+		walk, refused, err := read(namespace)
+		if refused {
+			if firstWalk.status == 0 && firstErr == nil {
+				firstWalk, firstErr = walk, err
+			}
+			gap.namespaces = append(gap.namespaces, namespace)
+			continue
+		}
+		if !answer(walk, err) {
+			return none, false
+		}
+		included = append(included, namespace)
+	}
+	if len(included) == 0 {
+		if len(namespaces) == 0 && !wide {
+			return none, true
+		}
+		return none, answer(firstWalk, firstErr)
+	}
+	if !wide && len(gap.namespaces) == 0 {
+		return none, true
+	}
+
+	gap.incomplete = true
+	gap.reason = "the cluster refused this list outside " + strings.Join(included, ", ")
+	if firstErr != nil {
+		gap.reason = firstErr.Error()
+	} else if firstWalk.status != 0 {
+		gap.reason = kubeErrorMessage(firstWalk.body, firstWalk.status)
+	}
+	if wide {
+		// The rest of the cluster by name, where the person may list it. Where
+		// they may not, incomplete still says the list is short.
+		var all []struct {
+			Metadata struct {
+				Name string `json:"name"`
+			} `json:"metadata"`
+		}
+		walk, err := fetchListAsync(c.Request.Context(), s, user, cluster, grant, "/api/v1/namespaces", &all)
+		if err == nil && walk.status == 0 && !walk.unreadable && !walk.tooLarge {
+			for _, item := range all {
+				if !slices.Contains(included, item.Metadata.Name) {
+					gap.namespaces = append(gap.namespaces, item.Metadata.Name)
+				}
+			}
+		}
+	}
+	slices.Sort(gap.namespaces)
+	gap.namespaces = slices.Compact(gap.namespaces)
+	return gap, true
 }

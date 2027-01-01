@@ -287,20 +287,6 @@ func helmSecretsPath(namespace, release string) string {
 	return fmt.Sprintf("/api/v1/namespaces/%s/secrets?%s", url.PathEscape(namespace), query.Encode())
 }
 
-// helmScopePaths renders the reads one scope covers, mirroring readScope.paths
-// for a list that carries a label selector.
-func helmScopePaths(scope readScope) []string {
-	if len(scope.Namespaces) == 0 {
-		return []string{helmSecretsPath("", "")}
-	}
-
-	out := make([]string, 0, len(scope.Namespaces))
-	for _, namespace := range scope.Namespaces {
-		out = append(out, helmSecretsPath(namespace, ""))
-	}
-	return out
-}
-
 // helmReleaseTarget resolves the release a single-release call addresses: the
 // namespace checked against the grant, and a name that is a name.
 func (s *server) helmReleaseTarget(c *gin.Context, grant db.UserClusterAccess) (string, string, bool) {
@@ -403,38 +389,37 @@ func (s *server) listHelmReleases(c *gin.Context) {
 		return
 	}
 
+	var items []map[string]any
+	gap, ok := fetchReadableNamespaces(s, c, user, cluster, grant, scope, func(namespace string) string {
+		return helmSecretsPath(namespace, "")
+	}, &items)
+	if !ok {
+		return
+	}
+
 	latest := map[string]helmReleaseView{}
-	for _, path := range helmScopePaths(scope) {
-		var list struct {
-			Items []map[string]any `json:"items"`
+	for _, item := range items {
+		release, err := helmReleaseOf(item)
+		if err != nil {
+			// A Secret labelled as Helm's that does not hold a readable
+			// release is somebody else's; one bad row is not a failed list.
+			continue
 		}
-		if !fetchList(s, c, user, cluster, grant, path, &list.Items) {
-			return
+		view := helmView(release)
+		if view.Name == "" {
+			continue
+		}
+		// A release names its own namespace; the Secret holding it is the
+		// fallback for a payload old enough not to.
+		if view.Namespace == "" {
+			view.Namespace = secretNamespace(item)
 		}
 
-		for _, item := range list.Items {
-			release, err := helmReleaseOf(item)
-			if err != nil {
-				// A Secret labelled as Helm's that does not hold a readable
-				// release is somebody else's; one bad row is not a failed list.
-				continue
-			}
-			view := helmView(release)
-			if view.Name == "" {
-				continue
-			}
-			// A release names its own namespace; the Secret holding it is the
-			// fallback for a payload old enough not to.
-			if view.Namespace == "" {
-				view.Namespace = secretNamespace(item)
-			}
-
-			key := view.Namespace + "/" + view.Name
-			if current, seen := latest[key]; seen && current.Revision >= view.Revision {
-				continue
-			}
-			latest[key] = view
+		key := view.Namespace + "/" + view.Name
+		if current, seen := latest[key]; seen && current.Revision >= view.Revision {
+			continue
 		}
+		latest[key] = view
 	}
 
 	out := make([]helmReleaseView, 0, len(latest))
@@ -443,11 +428,11 @@ func (s *server) listHelmReleases(c *gin.Context) {
 	}
 
 	sortResources(out)
-	listResponse(c, gin.H{
+	listResponse(c, gap.note(gin.H{
 		"releases":       out,
 		"namespace":      scope.Namespace,
 		"all_namespaces": scope.All,
-	})
+	}))
 }
 
 // showHelmReleaseValues returns the values a release was installed with, as the
@@ -736,11 +721,15 @@ func (s *server) applyRollback(c *gin.Context, user *db.User, cluster *db.Cluste
 	// manifest is the release proper, which is exactly what Helm re-applies.
 	rendered := &helm.Rendered{Objects: wantedObjects, Manifest: target.Manifest, Notes: target.Info.Notes}
 
-	plan, ok := s.planApply(c, discovery, grant, rendered, installed, name, namespace)
+	plan, ok := s.planApply(c, user, cluster, discovery, grant, rendered, installed, name, namespace,
+		helmSecretName(current.secret))
 	if !ok {
 		return
 	}
 	result := s.apply(c, user, cluster, grant, plan, originalOf(installed))
+	if result.refusedAtOnce(c, plan, nil) {
+		return
+	}
 
 	status := helm.StatusDeployed
 	description := fmt.Sprintf(helmRollbackDescription, wanted)
@@ -757,7 +746,7 @@ func (s *server) applyRollback(c *gin.Context, user *db.User, cluster *db.Cluste
 	next.Chart = target.Chart
 	next.Hooks = target.Hooks
 
-	if !s.writeHelmRevision(c, user, cluster, grant, namespace, name, &current, next, status) {
+	if !s.writeHelmRevision(c, user, cluster, grant, namespace, name, &current, next, status, "") {
 		return
 	}
 
@@ -787,9 +776,11 @@ func (s *server) appendHelmRevision(c *gin.Context, user *db.User, cluster *db.C
 		return
 	}
 
-	path := fmt.Sprintf("/api/v1/namespaces/%s/secrets", url.PathEscape(namespace))
+	if !s.mayCall(c, user, cluster, grant, recordCalls(namespace, helmSecretName(current.secret))) {
+		return
+	}
 	resp, callOK := s.callResourceWith(c, user, cluster, grant,
-		http.MethodPost, path, document, "could not write the new revision to the cluster")
+		http.MethodPost, releaseSecretsPath(namespace), document, "could not write the new revision to the cluster")
 	if !callOK {
 		return
 	}
@@ -1025,9 +1016,8 @@ func (s *server) supersedeHelmSecret(c *gin.Context, user *db.User, cluster *db.
 		return fmt.Errorf("the previous revision could not be encoded")
 	}
 
-	path := fmt.Sprintf("/api/v1/namespaces/%s/secrets/%s",
-		url.PathEscape(namespace), url.PathEscape(previousName))
-	resp, err := s.proxy.Call(c.Request.Context(), user, cluster, grant, http.MethodPut, path, body, nil)
+	resp, err := s.proxy.Call(c.Request.Context(), user, cluster, grant,
+		http.MethodPut, releaseSecretPath(namespace, previousName), body, nil)
 	if err != nil {
 		return fmt.Errorf("the cluster could not be reached")
 	}

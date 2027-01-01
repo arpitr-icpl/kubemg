@@ -213,7 +213,7 @@ type User struct {
 	ReadOnlyScope string     `gorm:"size:20;not null;default:''" json:"-"`
 
 	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt     time.Time `json:"updated_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // IsFederated reports whether this account is authenticated by an external
@@ -537,6 +537,13 @@ type AuditEvent struct {
 	// rows, or over a window, and each insert pays for every index here.
 	Via string `gorm:"size:32" json:"via,omitempty"`
 
+	// Application and ApplicationLevel say what a call was let through by when no
+	// grant on the cluster covered it: the application, and "logs" or "viewer".
+	// A list that covered several names each, comma-separated, in the same order.
+	// Empty on every call an ordinary grant covered.
+	Application      string `gorm:"type:text" json:"application,omitempty"`
+	ApplicationLevel string `gorm:"type:text" json:"application_level,omitempty"`
+
 	// Diff is the field-level structural diff of a manifest write (an `update`
 	// row's before/after, from pkg/objdiff), stored as its own JSON encoding —
 	// this table has no JSON column type of its own to reach for without a new
@@ -568,10 +575,14 @@ func (e AuditEvent) WithheldTeamGroupList() []string { return splitNamespaces(e.
 //
 // A user may hold more than one row per cluster, one per provenance: the standing
 // grant an administrator wrote, the one a directory group derives, and a
-// time-bound elevation a JIT approval activated. AccessForUser merges them into
-// the most permissive live grant, which is what lets an elevation expire without
-// anybody having to put the previous role back — the row it outranked never
-// changed.
+// time-bound elevation a JIT approval activated. AccessForUser keeps them apart as
+// Scopes, each counting only where it was given, which is also what lets an
+// elevation expire without anybody having to put the previous role back — the row
+// it outranked never changed.
+//
+// On an access AccessForUser returned, K8sRole, Namespaces, ExpiresAt and
+// TeamGroups are a summary that never says more than the person holds. Code that
+// knows which namespace it is deciding about must call At.
 type UserClusterAccess struct {
 	ID uint `gorm:"primaryKey" json:"id"`
 	// The uniqueness is per (user, cluster, source) rather than per (user,
@@ -598,7 +609,7 @@ type UserClusterAccess struct {
 	// outlived its approval.
 	ExpiresAt *time.Time `gorm:"index" json:"expires_at,omitempty"`
 	// TeamGroups are the names of the KubeMG groups whose grant on this cluster
-	// contributed to this access, sorted and de-duplicated. It is resolved by
+	// covers all of this access, sorted and de-duplicated. It is resolved by
 	// AccessForUser and never stored: membership and group grants are the facts,
 	// and a copy here would go stale the moment either changed. Which of them are
 	// actually asserted to the cluster is the bastion's decision, not this one's.
@@ -606,6 +617,9 @@ type UserClusterAccess struct {
 	// ReadOnly is set on a grant that read-only mode or a read-only credential
 	// has lowered. Resolved by EffectiveGrant and never stored.
 	ReadOnly *ReadOnlyLimit `gorm:"-" json:"-"`
+	// Scopes are the live grants behind this access, one each. Resolved by
+	// AccessForUser and never stored. Read them through ScopeList or At.
+	Scopes []AccessScope `gorm:"-" json:"-"`
 }
 
 // TableName pins the join table name; GORM would otherwise pluralize it to
@@ -736,33 +750,4 @@ func k8sRoleRank(role string) int {
 	default:
 		return 0
 	}
-}
-
-// MergeAccess combines two grants for the same cluster into the more permissive
-// one: the stronger Kubernetes role wins, and namespace scopes are unioned
-// (an unscoped grant means "all namespaces" and therefore absorbs the other).
-//
-// The merged expiry is the *weakest* of the two, because that is what the merged
-// capability is: a standing `view` merged with an elevation to `cluster-admin`
-// until 15:00 is access that does not stop at 15:00, it is access that stops
-// being cluster-admin then. Only callers holding both rows can say when each part
-// ends, which is why the JIT surface reads the requests rather than this.
-func MergeAccess(a, b UserClusterAccess) UserClusterAccess {
-	out := a
-	out.TeamGroups = mergeTeamGroups(a.TeamGroups, b.TeamGroups)
-	if k8sRoleRank(b.K8sRole) > k8sRoleRank(a.K8sRole) {
-		out.K8sRole = b.K8sRole
-	}
-	switch {
-	case a.ExpiresAt == nil || b.ExpiresAt == nil:
-		out.ExpiresAt = nil
-	case b.ExpiresAt.After(*a.ExpiresAt):
-		out.ExpiresAt = b.ExpiresAt
-	}
-	if a.Namespaces == "" || b.Namespaces == "" {
-		out.Namespaces = ""
-		return out
-	}
-	out.Namespaces = JoinNamespaces(append(a.NamespaceList(), b.NamespaceList()...))
-	return out
 }

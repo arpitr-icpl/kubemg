@@ -111,8 +111,13 @@ const CONTAINER_FAILURES = new Set([
   'Error',
 ])
 
+/** What a pod's state is read from, so a reduced pod reads the same as a whole one. */
+export type PodHealth = Pick<Pod, 'phase' | 'ready' | 'total'> & {
+  containers: ReadonlyArray<{ state: string }>
+}
+
 /** The failing container state on a pod, or null when nothing names one. */
-export function podFailureReason(pod: Pod): string | null {
+export function podFailureReason(pod: PodHealth): string | null {
   // What a pod was failing with stops mattering once it has been told to go.
   if (pod.phase === 'Terminating') return null
   for (const container of pod.containers) {
@@ -126,14 +131,14 @@ export function podFailureReason(pod: Pod): string | null {
  * phase, because a crash-looping pod is in phase `Running` and one whose image
  * never arrives is in phase `Pending`.
  */
-export function podStateWord(pod: Pod): string {
+export function podStateWord(pod: PodHealth): string {
   const failure = podFailureReason(pod)
   if (failure) return failure
   if (pod.phase === 'Running' && pod.ready < pod.total) return 'Not ready'
   return pod.phase || 'Unknown'
 }
 
-export function podTone(pod: Pod): Tone {
+export function podTone(pod: PodHealth): Tone {
   if (podFailureReason(pod)) return 'bad'
   if (pod.phase === 'Running' && pod.ready === pod.total) return 'ok'
   if (pod.phase === 'Succeeded' || pod.phase === 'Terminating') return 'idle'

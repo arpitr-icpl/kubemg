@@ -57,7 +57,7 @@ type generateKubeconfigResponse struct {
 // generateKubeconfig mints a short-lived token on the target cluster and returns
 // a ready-to-use kubeconfig for it.
 func (s *server) generateKubeconfig(c *gin.Context) {
-	user, cluster, grant, k8sRole, ok := s.loadAuthorizedCluster(c)
+	user, cluster, grant, _, ok := s.loadAuthorizedCluster(c)
 	if !ok {
 		return
 	}
@@ -152,6 +152,7 @@ func (s *server) generateKubeconfig(c *gin.Context) {
 		return
 	}
 
+	k8sRole := heldRoleIn(grant, namespace)
 	serviceAccount := k8s.ServiceAccountName(user.Username)
 	issued, err := s.tokens.IssueToken(ctx, cluster, k8s.TokenRequest{
 		ServiceAccount:          serviceAccount,
@@ -386,7 +387,7 @@ func (s *server) agentKubeconfig(
 	// The register row. tokenID is the `jti` in the credential above, which is
 	// what makes revoking it something the token cannot argue with: the gateway
 	// matches that id against a published set on every call.
-	k8sRole, suffix := grant.HeldRole(), ""
+	k8sRole, suffix := heldRoleIn(grant, namespace), ""
 	if readOnly {
 		k8sRole, suffix = db.ReadOnlyRole(k8sRole), k8s.ReadOnlySuffix
 	}
@@ -484,6 +485,16 @@ func resolveNamespace(c *gin.Context, requested string, grant db.UserClusterAcce
 		return "", false
 	}
 	return requested, true
+}
+
+// heldRoleIn is the role a credential opened on a namespace works with there,
+// before any read-only limit. Its holder may have less elsewhere on the cluster.
+func heldRoleIn(grant db.UserClusterAccess, namespace string) string {
+	here, held := grant.At(namespace)
+	if !held {
+		return grant.HeldRole()
+	}
+	return here.HeldRole()
 }
 
 // upstreamFailure maps a token issuance error onto an HTTP status.

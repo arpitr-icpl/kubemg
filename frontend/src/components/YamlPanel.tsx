@@ -9,6 +9,7 @@ import {
   updateResourceYaml,
 } from '../api/client'
 import type { Cluster, ManagedBy, ManifestDiff, ResourceManifest } from '../api/types'
+import { mayWrite } from '../lib/access'
 import type { ResourceKey } from '../lib/resources'
 import { useAuth } from '../state/auth-context'
 import { ManagedByNotice } from './ManagedByNotice'
@@ -61,10 +62,11 @@ export function YamlPanel({
 }) {
   const { user } = useAuth()
   const isAdmin = user?.role === 'admin'
+  const writable = mayWrite(cluster, namespace, kind)
 
   const [manifest, setManifest] = useState<ResourceManifest | null>(null)
   const [draft, setDraft] = useState('')
-  const [editing, setEditing] = useState(startEditing && isAdmin)
+  const [editing, setEditing] = useState(startEditing && writable)
   // Admin-only, the same class of act as writing to the template catalogue
   // itself: a template is offered to the whole fleet, so turning one object
   // into one is not something a `view` grant gets to decide.
@@ -297,7 +299,7 @@ export function YamlPanel({
                 </Button>
               )}
             </>
-          ) : (
+          ) : writable ? (
             <Button
               type="button"
               size="sm"
@@ -308,7 +310,7 @@ export function YamlPanel({
               <Pencil aria-hidden="true" className="size-3.5" />
               Edit config
             </Button>
-          )}
+          ) : null}
         </div>
       </div>
 

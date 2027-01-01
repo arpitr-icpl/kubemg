@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { APPLICATION_VERBS } from '../lib/auditVerbs'
 import { VerbPicker } from './VerbPicker'
 import type { VerbGroup } from './VerbPicker'
 
@@ -89,4 +90,23 @@ describe('VerbPicker', () => {
     expect(trigger().getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(trigger())
   })
+})
+
+it('draws an application verb by its plain name, finds it by either, and hands back the verb', () => {
+  const onChange = vi.fn()
+  render(
+    <VerbPicker
+      groups={[{ label: 'Applications', verbs: APPLICATION_VERBS }]}
+      selected={[]}
+      onChange={onChange}
+    />,
+  )
+  fireEvent.click(trigger())
+  expect(screen.getAllByRole('checkbox')).toHaveLength(6)
+  const search = screen.getByRole('searchbox')
+  fireEvent.change(search, { target: { value: 'application-revoke' } })
+  expect(screen.getByLabelText('Remove access')).toBeTruthy()
+  fireEvent.change(search, { target: { value: 'give' } })
+  fireEvent.click(screen.getByLabelText('Give access'))
+  expect(onChange).toHaveBeenCalledWith(['application-grant'])
 })

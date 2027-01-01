@@ -12,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/kubemg/kubemg/backend/pkg/auth"
+	"github.com/kubemg/kubemg/backend/pkg/bastion"
 	"github.com/kubemg/kubemg/backend/pkg/db"
 )
 
@@ -67,8 +68,14 @@ type userResponse struct {
 	PasswordExpiresAt      *time.Time `json:"password_expires_at,omitempty"`
 	PasswordChangeRequired bool       `json:"password_change_required,omitempty"`
 	// ReadOnly is read-only mode while it is on, absent otherwise.
-	ReadOnly  *readOnlyView `json:"read_only,omitempty"`
-	CreatedAt time.Time     `json:"created_at"`
+	ReadOnly *readOnlyView `json:"read_only,omitempty"`
+	// ApplicationAccess and ClusterAccess say whether the account holds anything
+	// of either kind now, so the console can choose where to open. Only /auth/me
+	// answers them; anywhere else they are absent, which is not false.
+	ApplicationAccess *bool `json:"application_access,omitempty"`
+	ClusterAccess     *bool `json:"cluster_access,omitempty"`
+
+	CreatedAt time.Time `json:"created_at"`
 }
 
 type loginResponse struct {
@@ -270,8 +277,19 @@ func (s *server) me(c *gin.Context) {
 	if !ok {
 		return
 	}
+	grants, ok := s.grantsFor(c, user)
+	if !ok {
+		return
+	}
+	applications, err := bastion.UsableApplicationGrants(c.Request.Context(), s.store, user, 0)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load access to applications"})
+		return
+	}
 	out := toUserResponse(user)
 	s.annotatePassword(&out)
+	hasApplications, hasClusters := len(applications) > 0, user.IsAdmin() || len(grants) > 0
+	out.ApplicationAccess, out.ClusterAccess = &hasApplications, &hasClusters
 	c.JSON(http.StatusOK, out)
 }
 

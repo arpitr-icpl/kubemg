@@ -233,6 +233,14 @@ export const PROFILE_HOME = '/me/profile'
  */
 export const CREDENTIALS_HOME = '/me/credentials'
 
+/** The applications somebody was given, and their home when that is all they hold. */
+export const APPLICATIONS_HOME = '/me/applications'
+
+/** One of them, on one cluster. */
+export function myApplicationHref(applicationId: number, clusterId: number): string {
+  return `${APPLICATIONS_HOME}/${applicationId}/clusters/${clusterId}`
+}
+
 /**
  * A link into one cluster's events timeline, narrowed to one object.
  *

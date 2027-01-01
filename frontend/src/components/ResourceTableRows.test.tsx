@@ -59,6 +59,8 @@ const workloads: Workload[] = Array.from({ length: 60 }, (_, i) => ({
   created_at: created,
 }))
 
+const everywhere = () => true
+
 /**
  * Page holds the selection and writes its handlers inline, as Explore does, so
  * every handler is new on every render.
@@ -92,6 +94,7 @@ function Page({ loaded, onDelete }: { loaded: LoadedResource; onDelete: OpenRowA
       </button>
       <ResourceView
         loaded={loaded}
+        mayWrite={everywhere}
         selection={selection}
         onSelectPod={(pod) => pod}
         onManifest={(name) => name}

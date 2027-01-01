@@ -103,7 +103,7 @@ Each tool is something the console already shows, cut down to what answers a que
 
 | Tool | What it reads |
 |---|---|
-| `clusters_list` | The clusters you may reach, your role and namespaces on each, and whether the agent is connected |
+| `clusters_list` | The clusters you may reach, your role and namespaces on each, and whether the agent is connected. With more than one grant on a cluster, `scopes` has a line for each, such as `edit in team-a` |
 | `diagnose` | One workload or pod in one answer: conditions, events, container states, the log before the last restart, what it depends on, recent changes made through kubemg |
 | `resources_list` | The objects of one kind, cluster events and custom resources included |
 | `resource_describe`, `resource_yaml` | One object's conditions and events, or its manifest. Never a Secret's values |
@@ -118,7 +118,7 @@ Each tool is something the console already shows, cut down to what answers a que
 | `waste_report`, `capacity` | Over-asked requests and unused storage, and each node's room. `capacity` needs access to the whole cluster |
 | `vulnerabilities` | Workloads with known vulnerabilities, where a scanner is connected |
 
-A long answer is cut, and says so. `metrics`, `logs_search` and `alerts_list` need the [datasource](../observability/datasources.md) they read.
+A long answer is cut, and says so. A list that had to leave out namespaces you may not read says `incomplete: true`, names them in `unreadable_namespaces` when they are known, and gives no `total`. The assistant is told not to conclude from such a list that something does not exist. `metrics`, `logs_search` and `alerts_list` need the [datasource](../observability/datasources.md) they read.
 
 ## What it can never do
 

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ChevronDown, Search } from 'lucide-react'
+import { verbName } from '../lib/auditVerbs'
 import { panelLeft } from '../lib/placement'
 
 /** The panel's width, as `w-64` draws it. */
@@ -82,10 +83,15 @@ export function VerbPicker({
   }, [open])
 
   const label =
-    selected.length === 0 ? 'All verbs' : selected.length === 1 ? selected[0] : `${selected.length} verbs`
+    selected.length === 0 ? 'All verbs' : selected.length === 1 ? verbName(selected[0]) : `${selected.length} verbs`
   const needle = query.trim().toLowerCase()
   const shown = groups
-    .map((group) => ({ ...group, verbs: group.verbs.filter((verb) => verb.includes(needle)) }))
+    .map((group) => ({
+      ...group,
+      verbs: group.verbs.filter(
+        (verb) => verb.includes(needle) || verbName(verb).toLowerCase().includes(needle),
+      ),
+    }))
     .filter((group) => group.verbs.length > 0)
 
   function toggle(verb: string) {
@@ -151,7 +157,7 @@ export function VerbPicker({
                           onChange={() => toggle(verb)}
                           className="size-3.5 accent-[var(--color-accent)]"
                         />
-                        <span className="font-data text-body">{verb}</span>
+                        <span className="font-data text-body">{verbName(verb)}</span>
                       </label>
                     ))}
                   </fieldset>

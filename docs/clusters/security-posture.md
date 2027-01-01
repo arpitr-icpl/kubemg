@@ -84,7 +84,7 @@ A workload may trip a rule on purpose, such as a debug pod running privileged. A
 
 **Acknowledging never removes the finding.** It stays in every future scan, ranked where it would sort, with who accepted it (`ack_by`), when (`ack_at`) and the reason (`ack_reason`). It lasts until you remove it; there is no expiry.
 
-**Who may acknowledge:** reading the scan needs only a `view` grant. Acknowledging needs more than `view`, the same bar as other cluster writes, even though it only writes a row in kubemg's own database.
+**Who may acknowledge:** reading the scan needs only a `view` grant. Acknowledging, or taking an acknowledgement back, needs `edit` or `cluster-admin` in the finding's namespace, even though it only writes a row in kubemg's own database. A finding on a cluster-scoped object needs that role cluster-wide. A [team group](../access/model.md#team-groups) does not count here, because kubemg decides this one itself.
 
 Both writes are audited under `security-posture/{kind}/{name}/{rule}`, with the reason in the row's free-text error field.
 

@@ -100,7 +100,10 @@ func (s *tunnelStore) UserByID(_ context.Context, id uint) (*db.User, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if user, ok := s.users[id]; ok {
-		return user, nil
+		// A copy, as the database gives: the proxy normalises what it gets, and
+		// two calls at once must not share it.
+		loaded := *user
+		return &loaded, nil
 	}
 	return nil, db.ErrNotFound
 }

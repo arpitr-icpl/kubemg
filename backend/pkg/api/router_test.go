@@ -33,6 +33,9 @@ func TestMain(m *testing.M) {
 // fakeStore is an in-memory Store used to exercise the HTTP layer without a
 // live PostgreSQL instance.
 type fakeStore struct {
+	// Applications stand in for their three tables; see applications_fake_test.go.
+	fakeApplications
+
 	users        map[uint]*db.User
 	clusters     map[uint]*db.Cluster
 	access       map[uint]map[uint]db.UserClusterAccess // userID -> clusterID -> grant
@@ -80,6 +83,8 @@ type fakeStore struct {
 	vulnEPSS        map[string]db.VulnEPSSEntry
 	vulnAcceptances []db.VulnAcceptance
 	costRatesErr error
+	// accessErr makes everybody's grants unreadable.
+	accessErr error
 	// teamGroupsErr makes the groups granted a cluster unreadable, for the
 	// fail-closed render and confirmation.
 	teamGroupsErr error
@@ -299,6 +304,9 @@ func (f *fakeStore) ClustersForUser(_ context.Context, user *db.User) ([]db.Clus
 }
 
 func (f *fakeStore) AccessForUser(_ context.Context, userID uint) (map[uint]db.UserClusterAccess, error) {
+	if f.accessErr != nil {
+		return nil, f.accessErr
+	}
 	out := map[uint]db.UserClusterAccess{}
 	for clusterID, grant := range f.access[userID] {
 		out[clusterID] = grant
@@ -322,17 +330,14 @@ func (f *fakeStore) AccessForUser(_ context.Context, userID uint) (map[uint]db.U
 			continue
 		}
 		for clusterID, grant := range f.groupAccess[groupID] {
-			candidate := db.UserClusterAccess{
-				UserID:     userID,
-				ClusterID:  clusterID,
-				K8sRole:    grant.K8sRole,
-				Namespaces: grant.Namespaces,
-			}
 			// The group's name rides on the grant it came from, as the store
 			// resolves it.
+			team := ""
 			if group, ok := f.groups[groupID]; ok {
-				candidate.TeamGroups = []string{group.K8sName}
+				team = group.K8sName
 			}
+			grant.ClusterID = clusterID
+			candidate := db.InheritedAccess(userID, grant, team)
 			if existing, ok := out[clusterID]; ok {
 				out[clusterID] = db.MergeAccess(existing, candidate)
 				continue
@@ -1595,6 +1600,8 @@ func newTestEnvWith(t *testing.T, adjust func(*Options)) *testEnv {
 		Registry:    gateway.Registry(),
 		Guard:       guard,
 		Credentials: issued,
+		// Wired as the server wires it, so no test can forget it is there.
+		Applications: store,
 	})
 
 	opts := Options{

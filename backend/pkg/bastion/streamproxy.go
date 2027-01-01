@@ -170,18 +170,37 @@ const streamIdleTimeout = 4 * time.Hour
 // serveBodyStream replays a long-lived response body — a watch, or a followed
 // log — to the client as it arrives. The response is flushed per chunk, which
 // is the whole point: a buffered watch is indistinguishable from a hung one.
-func (p *Proxy) serveBodyStream(c *gin.Context, tunnel *Tunnel, event *Event, header map[string][]string) {
+//
+// app is given for a log followed under access to an application. Whether it is
+// still allowed is asked again while it runs: a cluster grant is decided when a
+// stream opens, but this access is KubeMG's alone, so nothing else would notice it
+// being taken away. And what the agent or the cluster says of a failure is
+// replaced, in the answer and on the record.
+func (p *Proxy) serveBodyStream(c *gin.Context, tunnel *Tunnel, event *Event,
+	header map[string][]string, app *applicationStream,
+) {
 	stream, head, err := tunnel.OpenStream(c.Request.Context(), &StreamOpen{
 		Method: c.Request.Method,
 		Path:   event.Path,
 		Header: header,
 	})
 	if err != nil {
+		if app != nil {
+			p.refuse(c, event, app.call.tunnelRefusal(err))
+			return
+		}
 		status, message := tunnelFailure(err)
 		p.fail(c, event, status, message)
 		return
 	}
 	defer stream.Close(nil)
+	if app != nil {
+		if head.Status != http.StatusOK {
+			p.refuse(c, event, app.call.clusterRefusal(head.Status, nil))
+			return
+		}
+		head = &StreamStart{Status: head.Status, Header: map[string][]string{"Content-Type": {"text/plain; charset=utf-8"}}}
+	}
 
 	flusher, ok := c.Writer.(http.Flusher)
 	if !ok {
@@ -211,12 +230,39 @@ func (p *Proxy) serveBodyStream(c *gin.Context, tunnel *Tunnel, event *Event, he
 	idle := time.NewTimer(streamIdleTimeout)
 	defer idle.Stop()
 
+	var recheck <-chan time.Time
+	asked := time.Now()
+	if app != nil {
+		ticker := time.NewTicker(p.recheck)
+		defer ticker.Stop()
+		recheck = ticker.C
+	}
+
 	for {
 		select {
+		case <-recheck:
+			if err := app.still(); err != nil {
+				p.recordStreamClose(c, event, sent, 0, err)
+				return
+			}
+			asked = time.Now()
+
 		case chunk, open := <-stream.Chunks():
 			if !open {
-				p.recordStreamClose(c, event, sent, 0, stream.Err())
+				cause := stream.Err()
+				if app != nil {
+					cause = app.call.streamEnd(cause)
+				}
+				p.recordStreamClose(c, event, sent, 0, cause)
 				return
+			}
+			// A busy log, or a client slow to read, can keep the ticker waiting.
+			if app != nil && time.Since(asked) > p.recheck {
+				if err := app.still(); err != nil {
+					p.recordStreamClose(c, event, sent, 0, err)
+					return
+				}
+				asked = time.Now()
 			}
 			if _, err := c.Writer.Write(chunk.Data); err != nil {
 				// The client hung up — normal for `kubectl get -w` under Ctrl-C.

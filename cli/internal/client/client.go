@@ -233,10 +233,22 @@ type Cluster struct {
 	ConnectionMode string   `json:"connection_mode"`
 	Role           string   `json:"role"`
 	Namespaces     []string `json:"namespaces"`
-	Server         string   `json:"server"`
-	ContextName    string   `json:"context_name"`
-	CAData         string   `json:"ca_data"`
-	Note           string   `json:"note"`
+	// Applications are the ones access to which opens this cluster.
+	Applications []Application `json:"applications"`
+	Server       string        `json:"server"`
+	ContextName  string        `json:"context_name"`
+	CAData       string        `json:"ca_data"`
+	Note         string        `json:"note"`
+}
+
+// RoleApplication is the role of a cluster reached only through applications on
+// it. Namespaces is then where they are, not a grant on those namespaces.
+const RoleApplication = "application"
+
+// Application is one application the account can see on a cluster.
+type Application struct {
+	Name  string `json:"name"`
+	Level string `json:"level"`
 }
 
 // Clusters lists what the session's account can reach.

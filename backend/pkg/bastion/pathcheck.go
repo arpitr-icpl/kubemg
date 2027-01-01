@@ -47,8 +47,11 @@ func ambiguousPath(path string) string {
 	}
 
 	checked := segments
+	// The older form, with proxy before the address, is checked to its end: a
+	// later segment that says proxy proves nothing there.
+	legacy := ParsePath(path).Legacy
 	for i, segment := range segments {
-		if segment == "proxy" && ParsePath("/"+strings.Join(segments[:i+1], "/")).Subresource == "proxy" {
+		if legacy == "" && segment == "proxy" && ParsePath("/"+strings.Join(segments[:i+1], "/")).Subresource == "proxy" {
 			checked = segments[:i+1]
 			break
 		}

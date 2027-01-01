@@ -189,11 +189,19 @@ func narrowGitopsRecord(record gitopsRecord, grant db.UserClusterAccess) (gitops
 	if len(allowed) > 0 && record.Remote != "" {
 		return gitopsRecord{}, false
 	}
-	hideSecrets := grant.K8sRole == "" || grant.K8sRole == db.K8sRoleView
+	hideSecret := func(namespace string) bool {
+		// A record that deploys to another cluster names that cluster's
+		// namespaces, which a grant for a namespace here says nothing about.
+		if record.Remote != "" {
+			namespace = ""
+		}
+		here, ok := grant.At(namespace)
+		return !ok || here.K8sRole == "" || here.K8sRole == db.K8sRoleView
+	}
 
 	kept := make([]gitopsResource, 0, len(record.Resources))
 	for _, resource := range record.Resources {
-		if hideSecrets && resource.Group == "" && resource.Kind == "Secret" {
+		if resource.Group == "" && resource.Kind == "Secret" && hideSecret(resource.Namespace) {
 			continue
 		}
 		if len(allowed) == 0 || (resource.Namespace != "" && slices.Contains(allowed, resource.Namespace)) {

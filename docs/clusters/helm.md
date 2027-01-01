@@ -8,7 +8,7 @@ A Helm 3 release is a `Secret` labelled `owner=helm`. kubemg reads those Secrets
 
 The list shows each release once, at its **highest revision** - the one describing what is installed.
 
-Reading a release means reading a Secret, and the built-in `view` role excludes Secrets. A `view` grant is therefore refused here in the cluster's own words. That is the correct answer, not a gap. In agent mode you need `edit` or `cluster-admin` to see releases.
+Reading a release means reading a Secret, and the built-in `view` role excludes Secrets. A `view` grant is therefore refused here in the cluster's own words. That is the correct answer, not a gap. In agent mode you need `edit` or `cluster-admin` to see releases. If you hold that in some namespaces only, **All namespaces** shows the releases there and says which namespaces were left out.
 
 | Shown | Never shown |
 |---|---|
@@ -30,6 +30,20 @@ Install from a [registered repository](#chart-repositories). The version is reso
 
 !!! warning "A failed install is recorded and does not roll back"
     A failed write stops the run. The release is recorded as `failed`, and the response lists which objects were written and which were not. Objects that succeeded are not deleted, and there is no `--atomic`.
+
+## What is checked before the first write
+
+An install, upgrade, values change, rollback or uninstall is checked as a whole before it changes anything. The refusal is a `403` that starts with "nothing was changed" and names the object.
+
+- **Your role at each place it writes.** That is the release's own record in its namespace, every object, and everything to be removed. If you may write at some of those places and not at others, the run is refused. `edit` in the release's namespace is not enough for a chart that also writes to a namespace where you have `view`.
+- **The agent's namespace**, which only `cluster-admin` reaches.
+- **[Command guardrails](../access/guardrails.md).** A rule that blocks one write of the run refuses the whole run.
+
+If your grants let you write at none of those places, kubemg does not refuse. Somebody may be bound to more inside the cluster, so the cluster decides. If it refuses the first write, no revision is recorded. A namespace created for the install remains, and the message says so.
+
+!!! warning "What this check cannot see"
+    - **`edit` cluster-wide on a chart with a cluster-scoped object.** kubemg does not know which kinds the cluster lets `edit` change. A release with a ClusterRole, for example, can still stop halfway, because the cluster refuses that object. Use `cluster-admin` for such a chart.
+    - **Access given inside the cluster.** A RoleBinding to a person is not visible to kubemg. Where it covers part of a run and your grants cover the rest, the run is refused. Where it covers part and your grants cover none, the run can stop halfway.
 
 ## Upgrading a chart
 
@@ -68,7 +82,7 @@ Install from a [registered repository](#chart-repositories). The version is reso
 
 - Objects are removed in **reverse install order**.
 - The release's own Secrets go **last, and only if every object went**. If something cannot be removed, the release stays so you can retry. The response carries `removed: false` and names the first object left behind.
-- A namespace-scoped grant is refused **before the first delete**, with the object named.
+- Access that covers only part of the release is refused [**before the first delete**](#what-is-checked-before-the-first-write), with the object named. A namespace-scoped grant cannot uninstall a release that holds a cluster-scoped object.
 - A release whose manifest cannot be read is refused (`409`).
 
 !!! warning "What an uninstall leaves behind"

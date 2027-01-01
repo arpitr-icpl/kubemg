@@ -10,6 +10,9 @@ door.
 | `server.go` | The tunnel endpoint the agent connects to |
 | `registry.go` | Which clusters currently have a live tunnel |
 | `proxy.go` | Resolving a request to a tunnel, authorising it, forwarding it |
+| `applications.go` | Calls let through by access to an application |
+| `appowner.go` | Which application owns an object |
+| `appshape.go` | The fields such a caller is shown |
 | `stream.go` | Multiplexing long-lived streams over one connection |
 | `exec.go` | Exec and attach, and the recording tee |
 | `shell.go` | The browser shell's session |
@@ -107,14 +110,112 @@ Every verb lands there. `Proxy.resolve` runs the checks in a fixed order, and th
 
 Three things the proxy does itself, and one it deliberately does not:
 
-- **Namespace scope** is enforced here. A path outside the caller's granted
-  namespaces is refused before it reaches the cluster.
+- **Namespace scope** is enforced here. A path none of the caller's grants
+  covers is refused before it reaches the cluster.
 - **Guardrails** are the one refusal kubemg makes on its own initiative.
 - **Impersonation headers** are set from the caller's identity, so the cluster's
   RBAC answers for the person.
 - **Role is not enforced locally.** What a role may do is the cluster's own RBAC
   to decide, and duplicating that here would create two answers that can
   disagree.
+
+### The grant is narrowed first
+
+`resolve` loads the caller's access on the whole cluster. `grantForCall` then
+narrows it to the place this call goes, with `UserClusterAccess.At` ([the
+store](backend.md#the-store)). **Every entry point does this before anything
+reads the grant**: `Handle`, `CallWithHeader` (which `Call` wraps) and `Watch`.
+The impersonation headers, the audit row and each refusal are then about one
+identity. A new entry point that reads the grant before narrowing it sends the
+summary role, and may leave out a team group that belongs on the call.
+
+Where no scope covers the call, `grantForCall` returns the summary without team
+groups, beside the reason for the refusal. Discovery is the one such call that
+is let through.
+
+### One function refuses
+
+`Proxy.vet` makes every refusal kubemg has for a console call, in this order:
+the path and the namespaces, read-only mode, the agent's namespace, the
+guardrails. `CallWithHeader` and `Watch` both call it, and record and answer what
+it returns. `Handle` keeps its own sequence because it has more to refuse, such
+as a read of every Secret in the cluster, whose answer would go to the caller as
+it is. Calls under application access are refused in a third place
+([below](#access-to-an-application)). **A new refusal goes in `vet`, in `Handle`,
+and, if it can apply to a read, in the application path.**
+
+`Proxy.Refusal` asks `vet` without making the call. It sends nothing, records
+nothing and uses none of the caller's rate. A run of several writes asks it about
+every call before the first one; Helm's `mayCall` in
+`pkg/api/resources_helm_apply.go` is the example.
+
+### Access to an application
+
+Somebody with access to one application has no grant on the cluster. RBAC cannot
+select by owner, so the decision is kubemg's alone, and the third place where
+refusals are made. The rules a reader sees are in [Access to an
+application](../access/applications.md).
+
+`resolve` no longer refuses a caller with no grant; it reports `held`. `Handle`
+then calls `handleApplication` before `grantForCall`. It answers only when no
+grant covers the call. A caller who holds a grant and asks for a namespace none of
+their applications is in keeps the ordinary refusal. The console's routes in
+`pkg/api/my_applications.go` skip `Handle` and enter through `ApplicationPods`,
+`ApplicationWorkloads`, `ApplicationHealth` and `ApplicationLog`, which end in the
+same functions. **So a refusal that applies to a read goes in `handleApplication`,
+`consoleRead` and `ApplicationLog`**; today those are the agent's namespace and the
+guardrails.
+
+Rules, each with its reason:
+
+- **Application access is never added to `AccessForUser`.** Every route asks that
+  for a grant, so every route is closed to these callers until it asks for
+  application access by name.
+  `TestNoOtherRouteAnswersSomebodyWithOnlyApplicationAccess` walks the route table.
+- **One function decides who owns what**: `targetOwns`. The proxy, the candidates
+  list and the check on a saved target all use it, so what is offered can be saved,
+  and what is saved gives access. A release beside the object beats an object target.
+- **The owner chain is followed by `uid`, and labels are never read.** Anybody who can
+  make a pod can write any label or owner name on it. A failed read, a loop or more
+  than eight steps is "not owned".
+- **A failed owner read fails the whole list** (`ownerWalk.failed`). A short list would
+  look like a full one.
+- **Nothing is asked of the cluster because of a name or a selector until ownership is
+  settled.** `located` and `ownedIDs` list the kind first. Otherwise the number of calls
+  would tell another application's pod from a name that does not exist. Both get
+  `notYours`, word for word.
+- **An answer is built from the fields in `appshape.go`**, never the cluster's object
+  with parts removed. A new Kubernetes field stays hidden until somebody names it.
+  Messages written for people are left out: they quote commands and probe answers.
+- **The cluster is read in pages of kubemg's own size, never the caller's `limit`**, and
+  the continue token is sealed. A page of one would count what is not theirs, and the
+  cluster's token holds the name of the last object read.
+- **The agent's and the cluster's words never reach the person or their record.** They
+  hold names and addresses. `clusterRefusal`, `agentRefusal` and `tunnelRefusal` give
+  fixed sentences and log the rest. `CallError.byCluster` keeps `refused_by` off a
+  refusal that was the cluster's.
+- **A followed log is asked about again** every ten seconds (`stillAllowed`): the
+  credential, the account and the access. Other streams are decided once, when they open.
+
+Owners are read as `kubemg:application-reader` in the `cluster-admin` group, as
+metadata only, because the caller may not be able to read them. Answers, and what the
+cluster said is not there, are cached for five seconds, keyed by the `uid` the cluster
+gave. A failure is never cached. The call itself goes as the person with `kubemg:view`
+and no team groups (`clusterGrant`).
+
+When nobody's access is left, `no access to this cluster` is a `Status`, except on
+discovery paths. There it is `text/plain`, because kubectl prints `unknown` for a
+`Status` it gets during discovery.
+
+### Reading the path
+
+`ParsePath` is the only reader of an API path, and every check trusts its answer.
+It also reads the older spellings, with `watch`, `proxy` or `redirect` in front
+of the address. It takes the word off as the API server does, puts it in
+`APIPath.Legacy`, and fills the other fields as for today's form (`redirect` in
+the core group only). `currentSpelling` rewrites such a path so that
+`guardAPIRequest` can match a guardrail against both forms; the stricter answer
+holds. Do not split a path by hand in a check.
 
 `Proxy.Call` sends `application/merge-patch+json` on a PATCH. `application/json`
 is a 415, and because the patchers are best-effort it failed silently - which is

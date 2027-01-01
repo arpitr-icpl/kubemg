@@ -16,6 +16,21 @@ import { invalidateQueries } from '../lib/query'
 import { AuthContext } from './auth-context'
 import type { AuthState } from './auth-context'
 
+/**
+ * A sign-in answers with the account but not with what it holds, which decides
+ * the home page, so that is read before the console is drawn. A session the read
+ * finds gone is thrown; any other failure leaves the account as it came.
+ */
+async function withHoldings(user: User): Promise<User> {
+  if (user.application_access !== undefined) return user
+  try {
+    return await fetchMe()
+  } catch (err) {
+    if (!readToken()) throw err
+    return user
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
@@ -91,14 +106,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const result = await login(username, password)
     if (isMFAChallenge(result)) return result
     writeToken(result.token)
-    setUser(result.user)
+    setUser(await withHoldings(result.user))
     return null
   }, [])
 
   const adoptSession = useCallback(async (token: string, session?: User) => {
     writeToken(token)
     if (session) {
-      setUser(session)
+      setUser(await withHoldings(session))
       return
     }
     // A token that arrived in a URL fragment says nothing trustworthy about who
@@ -112,7 +127,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const replaceUser = useCallback((next: User) => setUser(next), [])
+  // An edit of the profile answers without what the account holds; that is kept.
+  const replaceUser = useCallback(
+    (next: User) =>
+      setUser((current) =>
+        current?.id === next.id
+          ? {
+              ...next,
+              application_access: next.application_access ?? current.application_access,
+              cluster_access: next.cluster_access ?? current.cluster_access,
+            }
+          : next,
+      ),
+    [],
+  )
 
   const value = useMemo<AuthState>(
     () => ({

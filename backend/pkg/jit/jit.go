@@ -322,8 +322,10 @@ func (e *Engine) CreateRequest(ctx context.Context, input Input) (*db.JitRequest
 }
 
 // alreadyCovered reports whether the requester's standing access is at least what
-// they are asking for. It reads the resolved grant, so a role inherited from a
-// group counts — the question is what they can do, not where it came from.
+// they are asking for, in every namespace they are asking about. It reads the
+// resolved access, so a role inherited from a group counts — the question is what
+// they can do, not where it came from. Each namespace is asked on its own: `edit`
+// in one is no reason to refuse a request for `edit` in another.
 func (e *Engine) alreadyCovered(
 	ctx context.Context, userID, clusterID uint, role, namespaces string,
 ) (bool, error) {
@@ -335,22 +337,14 @@ func (e *Engine) alreadyCovered(
 	if !ok {
 		return false, nil
 	}
-	if roleRank(current.K8sRole) < roleRank(role) {
-		return false, nil
+	wanted := db.UserClusterAccess{Namespaces: namespaces}.NamespaceList()
+	if len(wanted) == 0 {
+		// The whole cluster, which only a cluster-wide grant covers.
+		wanted = []string{""}
 	}
-	// An unscoped standing grant covers any namespace selection; a scoped one
-	// only covers a selection it contains, and covers nothing at all if the
-	// request is unscoped.
-	if current.Namespaces == "" {
-		return true, nil
-	}
-	if namespaces == "" {
-		return false, nil
-	}
-	held := current.NamespaceList()
-	wantedList := db.UserClusterAccess{Namespaces: namespaces}.NamespaceList()
-	for _, wanted := range wantedList {
-		if !slices.Contains(held, wanted) {
+	for _, namespace := range wanted {
+		here, held := current.At(namespace)
+		if !held || roleRank(here.K8sRole) < roleRank(role) {
 			return false, nil
 		}
 	}

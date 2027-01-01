@@ -57,7 +57,7 @@ vi.mock('../api/client', async (importOriginal) => {
 vi.mock('../state/confirm-context', () => ({ useConfirm: () => async () => true }))
 vi.mock('../state/result-context', () => ({ useResult: () => () => {} }))
 
-const cluster = { id: 4, name: 'edge' } as Cluster
+const cluster = { id: 4, name: 'edge', k8s_role: 'edit', namespaces: [] as string[] } as Cluster
 const target = { kind: 'deployments', label: 'Deployment', name: 'api', namespace: 'shop' }
 
 function alert(over: Partial<FiringAlert>): FiringAlert {

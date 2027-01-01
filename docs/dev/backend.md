@@ -10,7 +10,7 @@ the console itself out of `pkg/webui`.
 model: `User`, `Cluster`, `UserClusterAccess`, `Group`, `UserGroup`,
 `GroupClusterAccess`.
 
-Three rules there are easy to break by accident:
+These rules are easy to break by accident:
 
 - **The join tables pin their own `TableName()`.** GORM would otherwise
   pluralise `user_cluster_access`, `user_groups` and `group_cluster_access` into
@@ -18,9 +18,21 @@ Three rules there are easy to break by accident:
 - **`User.Role` is derived from `User.SystemRole`.** Always set SystemRole and
   let normalisation fill in Role. Writing Role directly produces an account
   whose JWT and whose stored privilege disagree.
-- **`AccessForUser` returns *effective* access**, direct grants merged with
-  everything inherited from the caller's groups, the more permissive grant
-  winning. Nothing should re-derive that merge itself.
+- **`AccessForUser` returns *effective* access**: every live grant, direct or
+  inherited, kept apart as a scope (`pkg/db/scopes.go`). Nothing should join
+  them again. **Code that knows its namespace must call `At(namespace)`**. It
+  answers with the strongest role among the scopes covering that place and only
+  their team groups, and `false` means refuse. `At("")` is the cluster itself,
+  where only cluster-wide scopes count.
+- **`K8sRole` and `Namespaces` on the access are a summary**, for code that has
+  no place to ask about. With a cluster-wide scope they are the strongest
+  cluster-wide role and no namespaces; otherwise the weakest role and every
+  namespace held. The summary may say less than a person holds somewhere, never
+  more. Deciding a write from it refuses people who may write there.
+- **`EffectiveGrant` applies the read-only limit to every scope**, last, and
+  stands in cluster-admin for an administrator. `joinDerived` (`sso.go`) is the
+  one place that still joins: the directory sync stores one row per user and
+  cluster, so several rules become one wider grant.
 
 `backend/migrations/` is reference DDL that nothing executes. AutoMigrate
 applies the schema at boot and the Go models win any disagreement.
@@ -132,12 +144,16 @@ matters when adding to it:
 scope and the same audit record as a `kubectl` call. There is no second path
 into a cluster, and adding one is the thing to avoid above all else.
 
-Two rules there produce real bugs when missed:
+These rules produce real bugs when missed:
 
 - **All-namespaces and a single namespace are two different reads.** An
   unscoped caller gets the cluster-wide path. A namespace-scoped grant reads
   each granted namespace individually and merges. Answering all-namespaces for a
   scoped grant with a cluster-wide path leaks.
+- **A kind that not every role reads goes through `fetchReadableNamespaces`**
+  (Secrets, and so Helm releases). It leaves out the namespaces that refuse, and
+  its `partialRead.note` puts `incomplete`, `unreadable_namespaces` and `reason`
+  on the payload. A short list that does not say so reads as the whole answer.
 - **ConfigMaps and Secrets return keys only.** No value ever enters a response,
   and the describe walker reaches `spec` and `status` but never a Secret's
   `data`.
@@ -152,6 +168,14 @@ Workload actions - scale, restart, suspend - are **read-modify-write, not a
 patch**: the object is read, changed, and sent back with its `resourceVersion`,
 so a concurrent change becomes a 409 rather than a silent overwrite. A request
 for a state the object already holds is answered rather than written.
+
+A Helm run is many writes, so it is refused as a whole or not by kubemg at all.
+Before the first write, `mayWriteRelease` asks for the role at each place the run
+writes, and `mayCall` asks `Proxy.Refusal` about every call it will make ([One
+function refuses](bastion.md#one-function-refuses)). Only a **mixed** answer is
+refused by role. Access that can write nowhere may still be bound inside the
+cluster, so the plan is marked `unproven`, the cluster decides, and a refused
+first write leaves no revision behind.
 
 Deletes carry `propagationPolicy=Background` and the response says "marked for
 deletion", not "deleted". There is deliberately **no bulk route**: a selection of
@@ -278,7 +302,9 @@ What every answer goes through, in this order:
 3. **`fit`**: the longest list loses rows from its end until the answer is under
    `maxAnswer`, with `<list>_omitted` and `truncated: true` beside what was cut.
    A server's own `truncated` is passed on. An answer that is short and does not
-   say so is the one mistake an assistant cannot notice.
+   say so is the one mistake an assistant cannot notice. For the same reason
+   `incomplete` and `unreadable_namespaces` are carried over (`listNotes`), and a
+   partial list loses its `total`.
 
 A failure is the server's own sentence, and says who refused: `bastion.Verdict`
 remembers whether a `4xx` came from the cluster or from kubemg.
@@ -354,7 +380,8 @@ when it names an object the console can open.
 ## Caching
 
 `pkg/cache` is a short-TTL read cache, five seconds by default, keyed on a hash
-of cluster, user, role, path and sorted query. Three properties keep it honest:
+of cluster, user, role, read-only state, the caller's scopes (`ScopesKey`), path
+and sorted query. Three properties keep it honest:
 an entry is **never served to another identity**, only a `200` is stored, and any
 non-GET invalidates the whole cluster scope. A negative TTL turns caching off
 entirely.

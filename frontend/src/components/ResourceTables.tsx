@@ -1,4 +1,4 @@
-import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createContext, memo, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { VulnBadge } from './VulnBadge'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
@@ -167,6 +167,15 @@ export type OpenWorkloadAction = (action: WorkloadActionName, workload: Workload
 export type OpenRowAction = (row: SelectedRow) => void
 
 /**
+ * MayWrite says whether to offer a change to a row, by the row's own namespace.
+ * A list can span namespaces in which the person holds different roles, so it
+ * is asked per row and never of the list. No namespace is a cluster-scoped row.
+ */
+export type MayWrite = (namespace?: string) => boolean
+
+const MayWriteContext = createContext<MayWrite>(() => false)
+
+/**
  * RowSelection is the checkbox column's whole contract: what is selected, and
  * the two ways of changing it. The selection itself lives on the page, because
  * it outlives any one table — a filter narrowing the list must not silently
@@ -179,32 +188,7 @@ export interface RowSelection {
   setMany: (rows: SelectedRow[], checked: boolean) => void
 }
 
-/**
- * ResourceView renders whichever list is loaded, with the columns it deserves.
- * `showNamespace` is set when the list spans namespaces, and each namespaced
- * table then prefixes the name with where the object lives.
- *
- * `onManifest` arrives already bound to the kind being shown: several kinds
- * share a shape here — HTTPRoutes and VirtualServices are both `routes` — so the
- * page, which knows which resource it asked for, is the only place that can
- * address a manifest correctly.
- */
-export function ResourceView({
-  loaded,
-  showNamespace = false,
-  onSelectPod,
-  onManifest: open,
-  onValues,
-  onAction,
-  selection,
-  onDelete,
-  onSuspend,
-  onCordon,
-  onRun,
-  onUninstall,
-  onReveal,
-  clusterId,
-}: {
+interface ResourceViewProps {
   loaded: LoadedResource
   showNamespace?: boolean
   onSelectPod: (pod: Pod) => void
@@ -235,7 +219,48 @@ export function ResourceView({
    * does not pass it gets the list without the link rather than a broken one.
    */
   clusterId?: number
+}
+
+/**
+ * ResourceView renders whichever list is loaded, with the columns it deserves.
+ * `showNamespace` is set when the list spans namespaces, and each namespaced
+ * table then prefixes the name with where the object lives.
+ *
+ * `onManifest` arrives already bound to the kind being shown: several kinds
+ * share a shape here — HTTPRoutes and VirtualServices are both `routes` — so the
+ * page, which knows which resource it asked for, is the only place that can
+ * address a manifest correctly.
+ */
+export function ResourceView({
+  mayWrite,
+  ...props
+}: ResourceViewProps & {
+  /** Keep its identity stable: every row reads it through a context. */
+  mayWrite: MayWrite
 }) {
+  return (
+    <MayWriteContext.Provider value={mayWrite}>
+      <ResourceList {...props} />
+    </MayWriteContext.Provider>
+  )
+}
+
+function ResourceList({
+  loaded,
+  showNamespace = false,
+  onSelectPod,
+  onManifest: open,
+  onValues,
+  onAction,
+  selection,
+  onDelete,
+  onSuspend,
+  onCordon,
+  onRun,
+  onUninstall,
+  onReveal,
+  clusterId,
+}: ResourceViewProps) {
   switch (loaded.kind) {
     case 'helmreleases':
       return (
@@ -607,13 +632,15 @@ const CHECKBOX = 'size-3.5 accent-[var(--color-accent)]'
  * they never saw.
  */
 function SelectHead({
-  rows,
+  rows: shown,
   selection,
 }: {
   rows: SelectedRow[]
   selection?: RowSelection
 }) {
+  const mayWrite = useContext(MayWriteContext)
   if (!selection) return null
+  const rows = shown.filter((row) => mayWrite(row.namespace))
 
   const selected = rows.filter((row) => selection.has(row.key)).length
   const all = rows.length > 0 && selected === rows.length
@@ -664,7 +691,10 @@ function SelectToggle({
   selected: boolean
   onToggle: (row: SelectedRow) => void
 }) {
-  if (!row) return <Td />
+  const mayWrite = useContext(MayWriteContext)
+  // Everything a selection offers is a change, so a row that cannot be changed
+  // has nothing to tick.
+  if (!row || !mayWrite(row.namespace)) return <Td />
   return (
     <Td>
       <input
@@ -813,7 +843,8 @@ function ManifestCell({
   actions?: ReactNode
   /**
    * Menu items belonging to this kind alone, drawn after the three every row
-   * has and before Delete. A CronJob's schedule switch is the only one today.
+   * has and before Delete. Each needs a role that may write here, so they are
+   * dropped with Edit and Delete where the person holds none.
    */
   menu?: ReactNode
   /**
@@ -824,6 +855,7 @@ function ManifestCell({
    */
   onDelete?: () => void
 }) {
+  const writable = useContext(MayWriteContext)(namespace)
   if (!onManifest) return null
 
   return (
@@ -839,14 +871,14 @@ function ManifestCell({
             <FileCode2 aria-hidden="true" className="size-3.5" />
             View as YAML
           </RowMenuItem>
-          {editable ? (
+          {editable && writable ? (
             <RowMenuItem onClick={() => onManifest(name, namespace, 'yaml', true)}>
               <Pencil aria-hidden="true" className="size-3.5" />
               Edit
             </RowMenuItem>
           ) : null}
-          {menu}
-          {onDelete ? (
+          {writable ? menu : null}
+          {onDelete && writable ? (
             <RowMenuItem onClick={onDelete} danger>
               <Trash2 aria-hidden="true" className="size-3.5" />
               Delete
@@ -915,6 +947,7 @@ function HelmReleaseTable({
   onValues?: OpenValues
   onUninstall?: (release: HelmRelease) => void
 }) {
+  const mayWrite = useContext(MayWriteContext)
   return (
     <Table resizeKey="kubemg_cols_helmreleases">
       <thead>
@@ -978,13 +1011,15 @@ function HelmReleaseTable({
                   >
                     <SlidersHorizontal aria-hidden="true" className="size-3.5" />
                   </IconButton>
-                  <IconButton
-                    type="button"
-                    label={`Edit the values of ${release.name}`}
-                    onClick={() => onValues(release, 'values', true)}
-                  >
-                    <Pencil aria-hidden="true" className="size-3.5" />
-                  </IconButton>
+                  {mayWrite(release.namespace) ? (
+                    <IconButton
+                      type="button"
+                      label={`Edit the values of ${release.name}`}
+                      onClick={() => onValues(release, 'values', true)}
+                    >
+                      <Pencil aria-hidden="true" className="size-3.5" />
+                    </IconButton>
+                  ) : null}
                   <IconButton
                     type="button"
                     className="max-md:hidden"
@@ -1000,7 +1035,7 @@ function HelmReleaseTable({
                     destructive control here, and it opens a confirmation that
                     names what the release recorded before anything is removed.
                   */}
-                  {onUninstall ? (
+                  {onUninstall && mayWrite(release.namespace) ? (
                     <IconButton
                       type="button"
                       tone="danger"
@@ -1382,7 +1417,8 @@ function WorkloadActions({
   workload: Workload
   onAction?: OpenWorkloadAction
 }) {
-  if (!onAction) return null
+  const writable = useContext(MayWriteContext)(workload.namespace)
+  if (!onAction || !writable) return null
   // A row whose Kind these controls do not answer for — nothing today, but the
   // workload list is where a new kind would land — simply offers neither.
   const key = workloadKeyFor(workload.kind)

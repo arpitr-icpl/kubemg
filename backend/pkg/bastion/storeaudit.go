@@ -213,6 +213,8 @@ func toAuditRow(ctx context.Context, event Event) db.AuditEvent {
 		SourceAddr:         source.Addr,
 		UserAgent:          source.UserAgent,
 		Via:                ViaFrom(ctx),
+		Application:        event.Application,
+		ApplicationLevel:   event.ApplicationLevel,
 	}
 }
 

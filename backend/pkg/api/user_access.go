@@ -70,10 +70,13 @@ type clusterAccess struct {
 	Cluster     string `json:"cluster"`
 	Environment string `json:"environment"`
 	ShortName   string `json:"short_name,omitempty"`
-	// K8sRole, Namespaces and ExpiresAt are the *effective* answer — what the
-	// proxy will actually allow — resolved by db.MergeAccess over Grants below.
+	// Scopes is the *effective* answer: what the proxy will allow, and where.
+	// K8sRole, Namespaces and ExpiresAt summarise it without overstating it.
+	// Both are db.EffectiveGrant's answer over Grants below, so read-only mode
+	// shows here and the stored roles show there.
 	K8sRole    string              `json:"k8s_role"`
 	Namespaces []string            `json:"namespaces"`
+	Scopes     []scopeView         `json:"scopes"`
 	ExpiresAt  *time.Time          `json:"expires_at,omitempty"`
 	Grants     []contributingGrant `json:"grants"`
 }
@@ -151,9 +154,10 @@ func (s *server) userAccess(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load groups"})
 		return
 	}
-	groupNames := map[uint]string{}
+	groupNames, teamNames := map[uint]string{}, map[uint]string{}
 	for _, group := range groups {
 		groupNames[group.ID] = group.Name
+		teamNames[group.ID] = group.K8sName
 	}
 
 	memberships, err := s.store.GroupMembershipsForUser(ctx, user.ID)
@@ -219,12 +223,7 @@ func (s *server) userAccess(c *gin.Context) {
 		}
 		// A group grant has no expiry of its own — only a direct row carries one
 		// — so it enters the merge as a standing grant, which is what it is.
-		candidate := db.UserClusterAccess{
-			UserID:     user.ID,
-			ClusterID:  grant.ClusterID,
-			K8sRole:    grant.K8sRole,
-			Namespaces: grant.Namespaces,
-		}
+		candidate := db.InheritedAccess(user.ID, grant, teamNames[grant.GroupID])
 		merge(effective, grant.ClusterID, candidate)
 		contributing[grant.ClusterID] = append(contributing[grant.ClusterID], contributingGrant{
 			Origin:     grantOriginGroup,
@@ -240,12 +239,19 @@ func (s *server) userAccess(c *gin.Context) {
 		byID[cluster.ID] = cluster
 	}
 
-	for clusterID, resolved := range effective {
+	for clusterID := range effective {
 		cluster, known := byID[clusterID]
 		if !known {
 			// A grant against a cluster that no longer exists is not access to
 			// anything, and naming a row nobody can act on would be noise on a
 			// page whose whole job is to be reviewed line by line.
+			continue
+		}
+		// What the proxy decides by: read-only mode lowers it, and an
+		// administrator's own role stands in for any stored grant. The stored
+		// roles are on Grants.
+		resolved, held := db.EffectiveGrant(user, &cluster, effective, false, now)
+		if !held {
 			continue
 		}
 		grants := contributing[clusterID]
@@ -259,6 +265,7 @@ func (s *server) userAccess(c *gin.Context) {
 			ShortName:   cluster.ShortName,
 			K8sRole:     resolved.K8sRole,
 			Namespaces:  namespaceList(resolved),
+			Scopes:      scopeViews(user, &cluster, resolved),
 			ExpiresAt:   resolved.ExpiresAt,
 			Grants:      grants,
 		})

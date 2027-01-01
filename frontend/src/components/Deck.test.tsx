@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -26,7 +26,12 @@ const cluster = {
 
 const version = vi.fn(async () => ({ version: '1.2.3', docs_url: 'https://docs.test/' }))
 
-const session = vi.hoisted(() => ({ readOnly: undefined as ReadOnlyMode | undefined }))
+const session = vi.hoisted(() => ({
+  readOnly: undefined as ReadOnlyMode | undefined,
+  /** Laid over the administrator the deck is drawn for. */
+  account: {} as object,
+  clusters: undefined as Cluster[] | undefined,
+}))
 
 vi.mock('../api/client', () => ({
   fetchMFA: async () => ({ applies: true, enrolled: false, required: false, factors: [], recovery_codes_remaining: 0 }),
@@ -37,12 +42,12 @@ vi.mock('../lib/useVulnCounts', () => ({ useVulnCounts: () => new Map() }))
 vi.mock('../pages/registry', () => ({ preloadPages: () => () => {} }))
 vi.mock('../state/auth-context', () => ({
   useAuth: () => ({
-    user: { id: 1, username: 'ada', role: 'admin', read_only: session.readOnly },
+    user: { id: 1, username: 'ada', role: 'admin', read_only: session.readOnly, ...session.account },
     signOut: () => {},
     replaceUser: () => {},
   }),
 }))
-vi.mock('../state/clusters-context', () => ({ useClusters: () => ({ clusters: [cluster], reload: async () => {} }) }))
+vi.mock('../state/clusters-context', () => ({ useClusters: () => ({ clusters: session.clusters ?? [cluster], reload: async () => {} }) }))
 vi.mock('../state/inventory-context', () => ({
   useInventory: () => ({ categories: exploreCategories([]) }),
 }))
@@ -71,6 +76,8 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   session.readOnly = undefined
+  session.account = {}
+  session.clusters = undefined
   vi.unstubAllGlobals()
 })
 
@@ -145,4 +152,47 @@ it('stops saying so once the end has passed', () => {
   session.readOnly = { scope: 'all', until: new Date(Date.now() - 1000).toISOString() }
   draw()
   expect(screen.queryByText(/^Read-only until/)).toBeNull()
+})
+
+/** Every destination the palette offers, by its label. */
+function searchable(): string[] {
+  fireEvent.click(screen.getByRole('button', { name: /^Search/ }))
+  return within(screen.getByRole('listbox', { name: 'Destinations' }))
+    .getAllByRole('option')
+    .map((option) => option.querySelector('span.block')?.textContent ?? '')
+}
+
+it('offers somebody with only applications nothing about clusters', () => {
+  session.account = { role: 'user', application_access: true, cluster_access: false }
+  session.clusters = []
+  draw()
+  expect(screen.getAllByRole('link', { name: /applications/i }).length).toBeGreaterThan(0)
+  for (const name of [/all clusters/i, 'Fleet overview', 'My access', 'Administration']) {
+    expect(screen.queryByRole('link', { name })).toBeNull()
+  }
+  expect(screen.queryByRole('button', { name: 'Read-only mode' })).toBeNull()
+  expect(screen.queryByTitle('Switch cluster')).toBeNull()
+  expect(searchable()).toEqual(['My applications', 'My profile', 'My credentials'])
+
+  fireEvent.keyDown(screen.getByRole('dialog', { name: 'Jump to' }), { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }))
+  const phone = within(screen.getByRole('dialog', { name: 'Navigation' }))
+  expect(phone.getByRole('link', { name: 'My applications' })).toBeTruthy()
+  expect(phone.queryByRole('link', { name: 'Fleet overview' })).toBeNull()
+  expect(phone.queryByRole('link', { name: 'My access' })).toBeNull()
+})
+
+it('adds My applications to the menu of somebody who also holds a cluster', () => {
+  session.account = { role: 'user', application_access: true, cluster_access: true }
+  draw()
+  expect(screen.getByRole('link', { name: 'My applications' })).toBeTruthy()
+  expect(screen.getByRole('link', { name: 'My access' })).toBeTruthy()
+  expect(searchable()).toEqual(expect.arrayContaining(['All clusters', 'My applications', 'My access']))
+})
+
+it('leaves the menu as it was for somebody with no application', () => {
+  session.account = { role: 'user', application_access: false, cluster_access: false }
+  draw()
+  expect(screen.queryByRole('link', { name: 'My applications' })).toBeNull()
+  expect(screen.getByRole('link', { name: 'My access' })).toBeTruthy()
 })

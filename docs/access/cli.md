@@ -72,7 +72,9 @@ Switch with: kubectl config use-context kubemg.example.com/edge-us
 
 To skip the question, name the clusters - `kubemg update-kubeconfig edge-us` (or `--cluster edge-us`, by name or numeric id) - or add every one you can reach with `--all`. A single cluster becomes the current context; adding several leaves the current context alone. A script never gets the question: with no terminal and no cluster named, the command stops and says to name one or pass `--all`.
 
-`kubemg clusters -o json` prints the same list as JSON - `id`, `name`, `environment`, `connection_mode`, `role`, `namespaces` (empty means every namespace) and `cli` (whether the CLI can reach it) - for scripts.
+`kubemg clusters -o json` prints the same list as JSON - `id`, `name`, `environment`, `connection_mode`, `role`, `namespaces` (empty means every namespace) and `cli` (whether the CLI can reach it) - for scripts. With several grants on one cluster, the role and namespaces are a [summary](model.md#effective-access) that can say less than you hold in one namespace. The console shows each grant.
+
+Where you hold only [access to an application](applications.md), the table shows the application and its level in place of a role, such as `Shop (logs)`, and the JSON role is `application`. The context's namespace is set when your applications there are all in one namespace. When they are in several, none is set and the command names them.
 
 `update-kubeconfig` writes three entries - the cluster (the console's proxy address and, for a server whose certificate is not publicly trusted, the CA to verify it with), a user that runs `kubemg credential`, and a context - into the first file in `$KUBECONFIG`, or `~/.kube/config`. Everything else in the file, comments included, is left as it was, and the previous version is kept beside it as `config.bak`. Running it again replaces kubemg's entries rather than adding more.
 

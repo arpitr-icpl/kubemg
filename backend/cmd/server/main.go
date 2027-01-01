@@ -288,6 +288,10 @@ func main() {
 		// Republished from the settings by the router; the boot value guards
 		// the namespace from the first call.
 		AgentNamespaces: []string{cfg.AgentNamespace},
+		Applications:    store,
+		// The key every replica already shares. The proxy derives its own from it.
+		PageKey: []byte(signingKey),
+		Logger:  logger,
 	})
 
 	// TLS is resolved before the router is built: an agent's install package

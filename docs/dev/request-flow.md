@@ -52,15 +52,16 @@ The steps that matter:
    `c.FullPath()`, rather than the raw URL) - a kubeconfig on a laptop cannot
    be replayed against any other endpoint.
 2. **The grant is re-read on every call.** `AccessForUser` is not consulted
-   once at login; it runs again for this request, merging direct and
-   group-inherited access and dropping anything expired. This is what makes
+   once at login; it runs again for this request, collecting direct and
+   group-inherited grants and dropping anything expired. This is what makes
    revocation and JIT expiry take effect on the *next* call rather than at
    the token's own expiry.
 3. **Namespace scope is enforced here, not by Kubernetes.** Impersonation
    groups have no way to express "only these three namespaces," so
-   `allowedNamespace` checks it locally: an unscoped grant passes, a scoped
-   grant is checked against the namespace the URL or body names, and
-   discovery paths are allowed through regardless. See
+   `grantForCall` checks it locally. It narrows the caller's grants to the
+   namespace the URL names, keeps the strongest role and the team groups that
+   count there, and refuses a call no grant covers. Discovery reads are
+   allowed through regardless. See
    [The access model](../access/model.md).
 4. **Command guardrails** get a look before anything is forwarded - the one
    refusal kubemg makes on its own authority, because a guardrail stops a
@@ -140,8 +141,8 @@ in front of the tunnel round trip.
 browser                    kubemg bastion (cachedRead middleware)              tunnel + agent
    |                              |                                                  |
    |--- GET .../resources/pods -->|                                                  |
-   |                              | key = hash(v1, clusterID, userID, role,          |
-   |                              |            path, sorted query)                  |
+   |                              | key = hash(v2, clusterID, userID, role,          |
+   |                              |     read-only, scopes, path, sorted query)       |
    |                              |                                                  |
    |                       [cache hit, <5s old, 200 last time]                       |
    |<---- served from memory, no tunnel round trip, no new audit record -------------|
@@ -154,7 +155,8 @@ browser                    kubemg bastion (cachedRead middleware)              t
 
 - **The 5-second read cache** (`cachedRead`, default TTL) sits in front of
   every `/resources`, `/metrics` and metrics-query route. The key includes
-  the caller's identity, so a cache entry is never served across users; only
+  the caller's identity and grants, so a cache entry is never served across
+  users or after a grant has ended; only
   a `200` is ever stored, so a `403` never outlives the grant that produced
   it; and any non-GET on the same cluster drops the whole cluster's cached
   entries, so a scale or restart shows up on the very next list rather than

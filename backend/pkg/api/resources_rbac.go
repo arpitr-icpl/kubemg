@@ -715,6 +715,18 @@ func (s *server) grantIdentity(c *gin.Context) {
 		return
 	}
 
+	// What is asserted depends on where the call goes. With a namespace named the
+	// answer is for that namespace; without one it is the summary, which claims no
+	// role and no team the caller does not hold everywhere they have access.
+	namespaces, scopes := grant.NamespaceList(), scopeViews(user, cluster, grant)
+	if named := strings.TrimSpace(c.Query("namespace")); named != "" {
+		namespace, ok := s.scopedNamespace(c, grant, named)
+		if !ok {
+			return
+		}
+		grant, _ = grant.At(namespace)
+	}
+
 	// The same two values the proxy puts on the wire as `Impersonate-User` and
 	// `Impersonate-Group`, read from the same function rather than restated here:
 	// an identity page that disagrees with what is actually impersonated would be
@@ -733,7 +745,8 @@ func (s *server) grantIdentity(c *gin.Context) {
 		"groups":               asserted,
 		"withheld_team_groups": withheld,
 		"k8s_role":             string(grant.K8sRole),
-		"namespaces":           grant.NamespaceList(),
+		"namespaces":           namespaces,
+		"scopes":               scopes,
 		"cluster":              cluster.Name,
 	})
 }

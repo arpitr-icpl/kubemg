@@ -39,6 +39,8 @@ var defaultAllowedOrigins = []string{"http://localhost:5173"}
 
 // Store is the persistence surface the HTTP layer depends on.
 type Store interface {
+	applicationStore
+
 	UserByUsername(ctx context.Context, username string) (*db.User, error)
 	UserBySlackID(ctx context.Context, slackUserID string) (*db.User, error)
 	UserByID(ctx context.Context, id uint) (*db.User, error)
@@ -1536,6 +1538,7 @@ func NewRouter(opts Options) *gin.Engine {
 
 		permissions := v1.Group("/permissions", requireAuth, requireAdmin)
 		permissions.GET("", s.listPermissions)
+		permissions.GET("/merge-impact", s.listMergeImpact)
 		permissions.POST("/assign", s.assignPermission)
 		permissions.POST("/revoke", s.revokePermission)
 
@@ -1568,6 +1571,28 @@ func NewRouter(opts Options) *gin.Engine {
 
 		// The audit trail is readable by everyone, but a non-admin only ever
 		// sees their own actions — the handler narrows the filter itself.
+		// Applications: what each is made of and who may see it. The routes under
+		// /my are the only ones here that access to an application opens; every
+		// other one asks for a grant on the cluster and refuses without it. See
+		// applications.go and my_applications.go.
+		applications := v1.Group("/applications", requireAuth, requireAdmin)
+		applications.GET("", s.listApplications)
+		applications.POST("", s.createApplication)
+		applications.PATCH("/:id", s.updateApplication)
+		applications.DELETE("/:id", s.deleteApplication)
+		applications.PUT("/:id/targets", s.putApplicationTargets)
+		applications.GET("/:id/access", s.listApplicationAccess)
+		applications.POST("/:id/access", s.grantApplicationAccess)
+		applications.DELETE("/:id/access/:grant", s.revokeApplicationAccess)
+		mine := v1.Group("/my/applications", requireAuth)
+		mine.GET("", s.listMyApplications)
+		if opts.Proxy != nil {
+			clusters.GET("/:id/application-candidates", requireAdmin, s.applicationCandidates)
+			mine.GET("/:id/clusters/:cluster/pods", s.listMyApplicationPods)
+			mine.GET("/:id/clusters/:cluster/workloads", s.listMyApplicationWorkloads)
+			mine.GET("/:id/clusters/:cluster/pods/:pod/logs", s.myApplicationLog)
+		}
+
 		audit := v1.Group("/audit", requireAuth)
 		audit.GET("", s.listAudit)
 		audit.GET("/summary", s.auditSummary)

@@ -139,7 +139,7 @@ POST /api/v1/permissions/assign
 { "subject_type": "group", "subject_id": 7, "cluster_id": 3, "k8s_role": "edit", "namespaces": ["team-a"] }
 ```
 
-A scoped grant is answered from those namespaces only. A cluster-wide list (`all_namespaces=true`, or a cluster-scoped route like `clusterroles`) is refused rather than silently narrowed. Multiple grants merge into one effective grant per cluster: the more permissive role wins and namespace scopes union. See [The access model](../access/model.md) and [Effective access](../access/model.md#effective-access). For a few hours of access instead of standing access, use [just-in-time elevation](../access/jit.md).
+A scoped grant is answered from those namespaces only. A cluster-wide list (`all_namespaces=true`, or a cluster-scoped route like `clusterroles`) is refused rather than silently narrowed. Several grants on one cluster each count only in their own namespaces, and the strongest one covering a namespace wins there. See [The access model](../access/model.md) and [Effective access](../access/model.md#effective-access). For a few hours of access instead of standing access, use [just-in-time elevation](../access/jit.md).
 
 ### Verify the grant
 

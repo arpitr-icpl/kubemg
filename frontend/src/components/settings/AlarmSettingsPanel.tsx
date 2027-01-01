@@ -25,6 +25,7 @@ import type {
 } from '../../api/types'
 import type { GitopsTool } from '../../api/gitops'
 import { headersHint, headersPayload } from '../../lib/alarmHeaders'
+import { APPLICATION_VERBS, verbName } from '../../lib/auditVerbs'
 import { TOOL_LABEL } from '../../lib/gitops'
 import type { Tone } from '../../lib/status'
 import {
@@ -426,7 +427,7 @@ function describeRule(rule: AlarmRule, clusters: Cluster[]): string {
     return `a workload newly running a known-exploited vulnerability on ${scope}`
   }
 
-  const verbs = rule.verbs || 'any action'
+  const verbs = splitList(rule.verbs).map(verbName).join(', ') || 'any action'
   const outcome = rule.denied_only ? 'refused' : 'audited'
   const status = rule.min_status ? ` at or above HTTP ${rule.min_status}` : ''
   return `${outcome} ${verbs} on ${scope}${status}`
@@ -940,7 +941,7 @@ function RuleSheet({
               <div className="flex flex-wrap gap-2">
                 {AUDIT_VERBS.map((verb) => (
                   <Chip key={verb} active={verbs.includes(verb)} onClick={() => toggleVerb(verb)}>
-                    <span className="font-data text-body">{verb}</span>
+                    <span className="font-data text-body">{verbName(verb)}</span>
                   </Chip>
                 ))}
               </div>
@@ -1058,6 +1059,7 @@ const AUDIT_VERBS = [
   'password-expire',
   'risk-accept',
   'risk-withdraw',
+  ...APPLICATION_VERBS,
 ]
 
 function splitList(raw: string | undefined): string[] {

@@ -32,10 +32,10 @@ import (
  * What keeps it honest:
  *
  *   - The key carries the caller. Two people with different grants asking the
- *     same question are owed different answers, so `userID` is in the key. It is
- *     the *identity* rather than the resolved grant because a grant is looked up
- *     per request from the same user id; a grant that changes takes effect at
- *     the next miss, at most one TTL away.
+ *     same question are owed different answers, so `userID` is in the key, and
+ *     so are the scopes the caller holds on this cluster. An answer read while an
+ *     elevation was live is not served after it ends, nor one read before a
+ *     grant was taken away.
  *   - Only a 200 is stored. A refusal is cheap to repeat and expensive to get
  *     wrong: caching a 403 would outlive the grant that fixes it.
  *   - A write invalidates the cluster. Scale, restart, a manifest PUT or a Helm
@@ -94,7 +94,8 @@ func (s *server) cachedRead() gin.HandlerFunc {
 
 		key, ok := s.readCacheKey(c)
 		if !ok {
-			return // the account could not be resolved; already answered
+			c.Abort() // the account or its access could not be read; already answered
+			return
 		}
 
 		if !noCacheRequested(c.Request) {
@@ -158,8 +159,8 @@ func (s *server) readTTL(c *gin.Context) time.Duration {
 }
 
 // readCacheKey is the question plus who is asking it: the cluster, the caller
-// and their privilege, the exact path — which carries the pod or object name —
-// and the query in a canonical order.
+// and their privilege, every grant they hold on the cluster, the exact path —
+// which carries the pod or object name — and the query in a canonical order.
 //
 // Read-only mode is part of who is asking. The role in the token does not move
 // when the mode does, and without this an answer read as cluster-admin would go
@@ -178,12 +179,26 @@ func (s *server) readCacheKey(c *gin.Context) (string, bool) {
 	if mode := user.ReadOnly(); mode.Active(time.Now()) {
 		readOnly = "read-only:" + mode.Scope
 	}
+	grants, ok := s.grantsFor(c, user)
+	if !ok {
+		return "", false
+	}
+	// An administrator has no stored grant, and neither does a caller about to be
+	// refused, whose answer is never stored.
+	scopes := ""
+	if id, err := strconv.ParseUint(c.Param("id"), 10, 64); err == nil {
+		if grant, held := grants[uint(id)]; held {
+			scopes = grant.ScopesKey()
+		}
+	}
 	return cache.Key(
-		"v1",
+		"v2",
 		c.Param("id"),
 		strconv.FormatUint(uint64(claims.UserID), 10),
 		claims.Role,
 		readOnly,
+		strconv.FormatBool(claims.ReadOnly),
+		scopes,
 		c.Request.URL.Path,
 		cache.SortedQuery(c.Request.URL.Query()),
 	), true

@@ -140,6 +140,9 @@ func (s *Store) DeleteUser(ctx context.Context, id uint) error {
 		if err := tx.Where("user_id = ?", id).Delete(&AIUsage{}).Error; err != nil {
 			return fmt.Errorf("delete ai usage: %w", err)
 		}
+		if err := tx.Where("user_id = ?", id).Delete(&ApplicationAccess{}).Error; err != nil {
+			return fmt.Errorf("delete application access: %w", err)
+		}
 		// The second factor goes with the account: a factor row whose user id a
 		// later account could be given is a secret waiting for the wrong owner.
 		if err := deleteMFA(tx, id); err != nil {
@@ -303,6 +306,9 @@ func (s *Store) DeleteGroup(ctx context.Context, id uint) error {
 		}
 		if err := tx.Where("group_id = ?", id).Delete(&GroupClusterAccess{}).Error; err != nil {
 			return fmt.Errorf("delete group cluster access: %w", err)
+		}
+		if err := tx.Where("group_id = ?", id).Delete(&ApplicationAccess{}).Error; err != nil {
+			return fmt.Errorf("delete application access: %w", err)
 		}
 		return nil
 	})

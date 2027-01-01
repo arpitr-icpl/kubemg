@@ -41,6 +41,8 @@ A star on a resource row pins it to a **Favorites** group at the top of the tree
 Pick one namespace or **All namespaces**. Your choice is remembered and restored where it is still valid for the open cluster and your grant.
 
 - With a namespace-scoped grant, **All namespaces** is answered from the grant: one read per granted namespace, merged, capped at 25 namespaces. The cluster is never listed on your behalf.
+- **All namespaces** for Secrets and Helm releases needs more than `view`. If your role allows it only in some namespaces, you get those. A notice above the list names the namespaces left out, when they are known, and the count is marked *partial*. If none can be read, the list is refused.
+- Buttons that change something follow your role in the row's namespace. They are hidden where your grants cannot write.
 - Cluster-scoped kinds (nodes, PVs, storage classes, CRDs) are always read cluster-wide, and refused outright for a namespace-scoped grant.
 
 ## A namespace's own page

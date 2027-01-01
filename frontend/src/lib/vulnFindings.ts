@@ -1,4 +1,6 @@
 import type { Cluster, VulnClusterCounts, VulnLevel, VulnWorkloadSummary } from '../api/types'
+import { roleAt } from './access'
+import type { Granted } from './access'
 import type { ResourceKey } from './resources'
 import type { Tone } from './status'
 
@@ -15,12 +17,8 @@ import type { Tone } from './status'
  * a cluster-admin grant with no namespace scope, which is also what an
  * administrator's cluster list carries.
  */
-export function mayAskForVulns(cluster: Pick<Cluster, 'k8s_role' | 'namespaces' | 'connection_mode'>): boolean {
-  return (
-    cluster.connection_mode === 'agent' &&
-    cluster.k8s_role === 'cluster-admin' &&
-    (cluster.namespaces ?? []).length === 0
-  )
+export function mayAskForVulns(cluster: Granted & Pick<Cluster, 'connection_mode'>): boolean {
+  return cluster.connection_mode === 'agent' && roleAt(cluster) === 'cluster-admin'
 }
 
 /** The drawer kinds a scanner report belongs to. A controlled pod's findings are its workload's. */
@@ -28,7 +26,7 @@ const PANEL_KINDS: ReadonlySet<string> = new Set(['deployments', 'statefulsets',
 
 /** Whether a drawer draws the Vulnerabilities panel at all. */
 export function showsVulnerabilities(
-  cluster: Pick<Cluster, 'k8s_role' | 'namespaces' | 'connection_mode'>,
+  cluster: Granted & Pick<Cluster, 'connection_mode'>,
   kind: string,
   namespace?: string,
 ): boolean {

@@ -58,6 +58,7 @@ import { ObjectSettings } from './ObjectSettings'
 import { ObjectAlertsPanel } from './ObjectAlertsPanel'
 import { canInvestigate, needsLook } from '../lib/investigate'
 import { ask, conversationOf, wasTold, watchInvestigations } from '../lib/investigations'
+import { mayWrite } from '../lib/access'
 import { hasAlerting, supportsAlarms } from '../lib/alerting'
 import { InvestigatePanel } from './InvestigatePanel'
 import { HelmHistoryPanel } from './HelmHistoryPanel'
@@ -221,6 +222,8 @@ export function ResourceDetailDrawer({
 }) {
   const confirm = useConfirm()
   const release = target.release
+  // Every write here lands on this object, so one answer covers them.
+  const writable = mayWrite(cluster, target.namespace, target.kind)
   // A release's two faces are not the object tabs, so an inherited `overview`
   // would land on a tab it does not have; anything else the row asked for is
   // honoured, which is how a History row action opens on the history.
@@ -260,14 +263,16 @@ export function ResourceDetailDrawer({
   const [resizing, setResizing] = useState(false)
   const [adding, setAdding] = useState(false)
   const operations = useCachedQuery(
-    target.pod ? queryKey('pod-operations', cluster.id) : null,
-    () => fetchPodOperations(cluster.id),
+    // Asked for this namespace, because the role that decides holds only there.
+    target.pod ? queryKey('pod-operations', cluster.id, target.namespace) : null,
+    () => fetchPodOperations(cluster.id, target.namespace),
   )
   const [container, setContainer] = useState(pod?.containers[0]?.name ?? '')
   // Three streams, not two. `logs` tails this pod live through the tunnel;
   // `history` searches what the cluster's aggregator kept, which is the only one
   // of the three that still answers after the pod is gone.
-  const [shell, setShell] = useState<StreamView>('logs')
+  const [stream, setShell] = useState<StreamView>('logs')
+  const shell = stream === 'terminal' && !writable ? 'logs' : stream
   // The pod that has no shell of its own: a debug container is written first,
   // and only once it exists does the container picker and the terminal below
   // address it — see DebugContainerSheet.
@@ -442,7 +447,7 @@ export function ResourceDetailDrawer({
   if (!release && target.namespace && supportsRolloutHistory(target.kind)) {
     tabs.push({ value: 'history', label: 'History' })
   }
-  if (!release && pod) tabs.push({ value: 'logs', label: 'Logs & Terminal' })
+  if (!release && pod) tabs.push({ value: 'logs', label: writable ? 'Logs & Terminal' : 'Logs' })
   // A workload has no terminal and no history of its own — there is no one pod to
   // attach to, and the history view searches by pod — so the tab is named for
   // what it holds.
@@ -511,7 +516,7 @@ export function ResourceDetailDrawer({
       : argoApplicationHref(argocd.url, describe?.labels?.[ARGO_INSTANCE_LABEL] ?? '')
     : ''
 
-  const actionTarget: WorkloadActionTarget | null = action
+  const actionTarget: WorkloadActionTarget | null = action && writable
     ? {
         action,
         kind: target.kind,
@@ -566,7 +571,7 @@ export function ResourceDetailDrawer({
           {/* A workload's two writes sit with the object rather than only in the
               list it came from: seeing that something is not ready and rolling
               it is one investigation. */}
-          {capability?.scale ? (
+          {writable && capability?.scale ? (
             <Button
               type="button"
               size="sm"
@@ -577,7 +582,7 @@ export function ResourceDetailDrawer({
               Scale
             </Button>
           ) : null}
-          {capability?.restart ? (
+          {writable && capability?.restart ? (
             <Button
               type="button"
               variant="secondary"
@@ -590,7 +595,7 @@ export function ResourceDetailDrawer({
 
           {/* Only where the cluster serves it: an older one would answer with a
               404 to a form somebody had already filled in. */}
-          {pod?.phase === 'Running' && operations.data?.resize ? (
+          {writable && pod?.phase === 'Running' && operations.data?.resize ? (
             <Button
               type="button"
               size="sm"
@@ -608,7 +613,7 @@ export function ResourceDetailDrawer({
           {/* A node's own control, and the only one it has: there is no
               replica count to set and no pod template to roll. It opens the
               same confirmation the Nodes list offers from its row menu. */}
-          {supportsCordon(target.kind) && onCordon ? (
+          {writable && supportsCordon(target.kind) && onCordon ? (
             <Button
               type="button"
               variant="secondary"
@@ -667,7 +672,7 @@ export function ResourceDetailDrawer({
               Investigate
             </Button>
           ) : null}
-          {alarmTarget ? (
+          {writable && alarmTarget ? (
             <Button type="button" size="sm" variant="primary" onClick={() => openAlarm(null)}>
               <BellPlus aria-hidden="true" className="size-4" />
               Create alarm
@@ -866,7 +871,7 @@ export function ResourceDetailDrawer({
               options={[
                 { value: 'logs', label: 'Live' },
                 { value: 'history', label: 'History' },
-                { value: 'terminal', label: 'Terminal' },
+                ...(writable ? [{ value: 'terminal' as const, label: 'Terminal' }] : []),
               ]}
             />
             {shell === 'terminal' ? (

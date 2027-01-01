@@ -67,6 +67,7 @@ Start with clusters_list: every other tool takes a cluster_id from it.
 
 Reading the answers:
 - "truncated": true means there is more than you were shown. Say so, and narrow by namespace or name.
+- "incomplete": true means namespaces this person may not read were left out, named in unreadable_namespaces when known. The list is not the whole answer: say so, and never conclude from it that something does not exist.
 - "available": false comes with the reason; it does not mean there is none.
 - A refusal says who refused. "KubeMG refused" is this person's access in KubeMG; "The cluster refused" is the cluster's own RBAC. Pass the sentence on; asking again will not change it.
 - "[removed by KubeMG]" stands where a value looked like a credential.

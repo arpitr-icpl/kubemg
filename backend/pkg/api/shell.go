@@ -146,6 +146,9 @@ type shellResponse struct {
 	// actually do, which is the caller's own grant and nothing more.
 	K8sRole    string   `json:"k8s_role,omitempty"`
 	Namespaces []string `json:"namespaces,omitempty"`
+	// Scopes is each live grant with its own role and namespaces; the two fields
+	// above are its summary.
+	Scopes []scopeView `json:"scopes"`
 
 	// Recorded says whether this session will be captured for replay. It is the
 	// pod terminal's disclosure, and it is here for the same reason: telling
@@ -239,6 +242,7 @@ func (s *server) showShell(c *gin.Context) {
 		MaxLifetimeSeconds: int64(config.MaxLifetime.Seconds()),
 		K8sRole:            k8sRole,
 		Namespaces:         grant.NamespaceList(),
+		Scopes:             scopeViews(user, cluster, grant),
 		Recorded:           s.settings(c.Request.Context()).RecordExecSessions,
 		KubectlURL:         s.shellKubectlURL(c.Request.Context()),
 	}
@@ -337,6 +341,7 @@ func (s *server) startShell(c *gin.Context) {
 		MaxLifetimeSeconds: int64(config.MaxLifetime.Seconds()),
 		K8sRole:            k8sRole,
 		Namespaces:         grant.NamespaceList(),
+		Scopes:             scopeViews(user, cluster, grant),
 		Recorded:           s.settings(ctx).RecordExecSessions,
 		KubectlURL:         s.shellKubectlURL(ctx),
 		Status:             status,
@@ -742,7 +747,7 @@ func (s *server) seedShellCredential(
 	// on its next call, which is the point: the terminal is still there, and it
 	// can no longer reach the cluster.
 	issuance := newIssuance(holder, holder, cluster, tokenID, db.ModeAgent,
-		shellKubeNamespace(grant), grant.HeldRole(), "", expiresAt)
+		shellKubeNamespace(grant), heldRoleIn(grant, shellKubeNamespace(grant)), "", expiresAt)
 	issuance.Purpose = db.KubeconfigPurposeShell
 	s.recordKubeconfigIssuance(c, issuance, holder, holder, cluster)
 

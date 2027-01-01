@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { Timer, UsersRound } from 'lucide-react'
+import { UsersRound } from 'lucide-react'
 import {
   errorMessage,
   fetchIssuedKubeconfigs,
@@ -12,6 +12,7 @@ import {
 } from '../api/client'
 import type { IssuedKubeconfig, MFAStatus, TerminalSession, User, UserAccessReview } from '../api/types'
 import { AppShell } from '../components/AppShell'
+import { ScopeLines } from '../components/ScopeLines'
 import { SlackLinkSheet } from '../components/SlackLinkSheet'
 import {
   Age,
@@ -371,19 +372,24 @@ function Identity({
 /**
  * What they can reach, and why.
  *
- * The effective role is what the proxy will allow. The rows beneath it are the
- * grants that produced it — which is the half a review needs, because an
- * effective `cluster-admin` on production reads very differently depending on
- * whether somebody wrote it in 2024, a directory asserts it, or an approved
- * elevation ends in forty minutes.
+ * The scopes are what the proxy will allow, one line for each place. The rows
+ * beneath are the grants that produced them — which is the half a review
+ * needs, because an effective `cluster-admin` on production reads very
+ * differently depending on whether somebody wrote it in 2024, a directory
+ * asserts it, or an approved elevation ends in forty minutes.
  */
 function Reach({ review }: { review: UserAccessReview }) {
+  // An administrator needs no grant, and the review lists only clusters with one.
+  const admin = review.user.role === 'admin'
+  const readOnly = review.user.read_only
   return (
     <Panel
       title={
-        review.clusters.length === 0
-          ? 'Reaches no cluster'
-          : `Reaches ${review.clusters.length} ${review.clusters.length === 1 ? 'cluster' : 'clusters'}`
+        admin
+          ? 'Reaches every cluster'
+          : review.clusters.length === 0
+            ? 'Reaches no cluster'
+            : `Reaches ${review.clusters.length} ${review.clusters.length === 1 ? 'cluster' : 'clusters'}`
       }
       actions={
         <Link
@@ -394,8 +400,23 @@ function Reach({ review }: { review: UserAccessReview }) {
         </Link>
       }
     >
+      {admin || readOnly ? (
+        <div className="flex flex-col gap-2 p-4">
+          {admin ? (
+            <Notice tone="info">
+              An administrator needs no grant. Only clusters with a stored grant are listed.
+            </Notice>
+          ) : null}
+          {readOnly ? (
+            <Notice tone="info">
+              Read-only mode is on for {readOnly.scope === 'all' ? 'every cluster' : 'production clusters'}.
+              Stored roles above view count as view there.
+            </Notice>
+          ) : null}
+        </div>
+      ) : null}
       {review.clusters.length === 0 ? (
-        <EmptyState title="No access" />
+        <EmptyState title={admin ? 'No stored grants' : 'No access'} />
       ) : (
         <ul className="divide-y divide-line-soft">
           {review.clusters.map((entry) => (
@@ -411,20 +432,9 @@ function Reach({ review }: { review: UserAccessReview }) {
                   {entry.cluster}
                 </Link>
                 <EnvironmentTag environment={entry.environment} />
-                <Pill tone={entry.k8s_role === 'cluster-admin' ? 'warn' : 'idle'}>
-                  {entry.k8s_role}
-                </Pill>
-                <span className="text-meta text-muted">
-                  {entry.namespaces.length === 0
-                    ? 'every namespace'
-                    : `${entry.namespaces.length} namespace${entry.namespaces.length === 1 ? '' : 's'}: ${entry.namespaces.join(', ')}`}
-                </span>
-                {entry.expires_at ? (
-                  <Pill tone="warn" icon={<Timer className="size-3" />}>
-                    ends <Age iso={entry.expires_at} />
-                  </Pill>
-                ) : null}
               </div>
+
+              <ScopeLines access={entry} />
 
               <ul className="flex flex-col gap-1 pl-1">
                 {entry.grants.map((grant, i) => (

@@ -98,6 +98,10 @@ nav:
       - Get started:
           - What kubemg is: introduction/overview.md
           - Quickstart: getting-started/quickstart.md
+      - Feature releases:
+          - All features: releases/index.md
+          - Permissions per namespace: releases/permissions-per-namespace.md
+          - Access to one application: releases/application-access.md
       - Install:
           - Choosing a deployment: install/index.md
           - Docker Compose: install/docker-compose.md
@@ -125,6 +129,7 @@ nav:
       - Access:
           - The access model: access/model.md
           - Users and groups: access/users-and-groups.md
+          - Access to an application: access/applications.md
           - Single sign-on: access/sso.md
           - Two-factor authentication: access/mfa.md
           - Password expiry: access/password-expiry.md

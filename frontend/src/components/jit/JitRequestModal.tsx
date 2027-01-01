@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { Clock, ShieldAlert } from 'lucide-react'
 import { createJitRequest, errorMessage } from '../../api/client'
 import type { Cluster, JitRequest, K8sRole } from '../../api/types'
+import { accessLines } from '../../lib/access'
 import { formatWindow } from '../../lib/time'
 import { Button, Chip, Field, Notice, Select, Sheet, TextArea, TextInput } from '../primitives'
 
@@ -28,6 +29,9 @@ import { Button, Chip, Field, Notice, Select, Sheet, TextArea, TextInput } from 
  * still decides — telling somebody that up front is cheaper than having them
  * discover it as a refusal at 03:00.
  */
+
+/** On one line, because a select's option has only one. */
+const accessNow = (cluster: Cluster) => accessLines(cluster).join('; ') || 'no access'
 
 /** The three roles, ordered by privilege, with what each is actually for. */
 const ROLE_HINT: Record<K8sRole, string> = {
@@ -128,8 +132,8 @@ export function JitRequestModal({
           <span className="font-data text-body text-fg" translate="no">
             {cluster.name}
           </span>
-          <span className="label">Current role</span>
-          <span className="font-data text-body text-fg">{cluster.k8s_role}</span>
+          <span className="label">Access now</span>
+          <span className="font-data text-body text-fg">{accessNow(cluster)}</span>
         </p>
       ) : (
         <Field label="Cluster" htmlFor="jit-cluster">
@@ -141,7 +145,7 @@ export function JitRequestModal({
             {options.length === 0 ? <option value={0}>No clusters available</option> : null}
             {options.map((entry) => (
               <option key={entry.id} value={entry.id}>
-                {entry.name} · {entry.environment} · now {entry.k8s_role}
+                {entry.name} · {entry.environment} · now {accessNow(entry)}
               </option>
             ))}
           </Select>

@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react'
 import { FileDiff, PlayCircle } from 'lucide-react'
 
-import type { AuditEvent } from '../api/types'
+import type { ApplicationLevel, AuditEvent } from '../api/types'
+import { LEVEL_LABEL } from '../lib/applications'
+import { verbName } from '../lib/auditVerbs'
 import { viaLabel } from '../lib/auditVia'
 import { formatInstant, relativeAge } from '../lib/time'
 import { Age, Button, CodeBlock, DetailList, Pill, Sheet } from './primitives'
@@ -49,6 +51,14 @@ function absentName(event: AuditEvent): string {
   return 'not recorded'
 }
 
+/** The levels in words. One this build does not know is shown as written. */
+function levelNames(levels: string): string {
+  return levels
+    .split(',')
+    .map((level) => LEVEL_LABEL[level.trim() as ApplicationLevel] ?? level)
+    .join(', ')
+}
+
 function statusTone(event: AuditEvent): Tone {
   if (event.error || event.status >= 500) return 'bad'
   if (event.status >= 400) return 'warn'
@@ -82,7 +92,7 @@ export function AuditRecordSheet({
     <Sheet
       title={
         <span className="flex items-center gap-2">
-          <span className="font-data">{event.verb}</span>
+          <span className="font-data">{verbName(event.verb)}</span>
           <Pill tone={statusTone(event)}>{statusLabel(event)}</Pill>
         </span>
       }
@@ -148,6 +158,13 @@ export function AuditRecordSheet({
             // one: it is the reason a call carried less than the grant says.
             ...(withheld.length > 0
               ? [{ term: 'Team groups withheld', value: withheld.join(', ') }]
+              : []),
+            // What let the call through where no grant on the cluster did.
+            ...(event.application
+              ? [{ term: 'Through application', value: event.application }]
+              : []),
+            ...(event.application_level
+              ? [{ term: 'Application level', value: levelNames(event.application_level) }]
               : []),
           ]}
         />

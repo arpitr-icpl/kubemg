@@ -66,18 +66,28 @@ func (l coreResourceList) operations() podOperations {
 }
 
 // showPodOperations reports which of these this cluster serves, so the console
-// offers only what will work.
+// offers only what will work. `?namespace=` answers for the role held in that
+// namespace; without it, for a role held in every namespace the caller has.
 func (s *server) showPodOperations(c *gin.Context) {
 	user, cluster, grant, ok := s.resourceCluster(c)
 	if !ok {
 		return
+	}
+	role := grant.K8sRole
+	if named := strings.TrimSpace(c.Query("namespace")); named != "" {
+		namespace, ok := s.scopedNamespace(c, grant, named)
+		if !ok {
+			return
+		}
+		here, _ := grant.At(namespace)
+		role = here.K8sRole
 	}
 	var list coreResourceList
 	if !s.fetch(c, user, cluster, grant, "/api/v1", &list) {
 		return
 	}
 	operations := list.operations()
-	operations.Containers = operations.Containers && grant.K8sRole == db.K8sRoleClusterAdmin
+	operations.Containers = operations.Containers && role == db.K8sRoleClusterAdmin
 	c.JSON(http.StatusOK, operations)
 }
 

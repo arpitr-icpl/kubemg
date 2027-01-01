@@ -81,7 +81,8 @@ describe('AccountCard', () => {
     expect(screen.queryByText('My credentials')).toBeNull()
     expect(screen.getByText('Administration')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { expanded: false }))
+    fireEvent.click(screen.getByRole('button', { name: 'Show your pages' }))
+    expect(screen.getByRole('button', { name: 'Hide your pages' })).toBeTruthy()
     expect(screen.getByText('My access')).toBeTruthy()
     expect(screen.getByText('My credentials')).toBeTruthy()
   })

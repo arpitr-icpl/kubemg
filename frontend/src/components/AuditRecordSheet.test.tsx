@@ -55,6 +55,21 @@ describe('an audit record, opened', () => {
     expect(screen.getByText('kubemg:edit')).toBeTruthy()
   })
 
+  it('names the application that let the call through, and only when there is one', () => {
+    const { rerender } = render(
+      <AuditRecordSheet
+        event={record({ application: 'shop,pay', application_level: 'logs,viewer' })}
+        onClose={() => {}}
+      />,
+    )
+    expect(screen.getByText('shop,pay')).toBeTruthy()
+    expect(screen.getByText('Logs only, Viewer')).toBeTruthy()
+
+    rerender(<AuditRecordSheet event={record()} onClose={() => {}} />)
+    expect(screen.queryByText('Through application')).toBeNull()
+    expect(screen.queryByText('Application level')).toBeNull()
+  })
+
   it('names the team groups a call was sent without, and only when there are some', () => {
     // A grant whose team the cluster's agent was not yet re-applied with: the
     // call carried less than the grant says, and the record says which and why.

@@ -28,6 +28,8 @@ func newRefusalEnv(t *testing.T) (*testEnv, *recordingAuditor) {
 			Registry: opts.Bastion.Registry(),
 			Auditor:  auditor,
 			Guard:    opts.Guardrails,
+
+			Applications: opts.Store,
 		})
 	})
 	return env, auditor
