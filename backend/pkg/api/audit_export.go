@@ -69,6 +69,8 @@ var auditExportColumns = []string{
 	"error",
 	"refused_by",
 	"via",
+	"application",
+	"application_level",
 }
 
 // exportAudit writes the filtered trail as CSV.
@@ -164,6 +166,8 @@ func auditExportRow(event db.AuditEvent) []string {
 		event.Error,
 		event.RefusedBy,
 		event.Via,
+		event.Application,
+		event.ApplicationLevel,
 	})
 }
 

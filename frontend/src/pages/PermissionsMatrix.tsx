@@ -13,6 +13,8 @@ import {
 import type { Cluster, Group, K8sRole, Permission, SubjectType, User } from '../api/types'
 import { AppShell } from '../components/AppShell'
 import { TeamRoleSheet } from '../components/TeamRoleSheet'
+import { MergeImpactNotice } from '../components/MergeImpactNotice'
+import { scopePlace } from '../lib/access'
 import { formatInstant } from '../lib/time'
 import {
   Avatar,
@@ -67,6 +69,8 @@ export function PermissionsMatrix() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<{ subject: Subject; cluster: Cluster } | null>(null)
+  // A changed grant changes who the notice above the matrix has to name.
+  const [revision, setRevision] = useState(0)
 
   const load = useCallback(async () => {
     try {
@@ -106,26 +110,28 @@ export function PermissionsMatrix() {
         }))
 
   /*
-   * A subject can now hold more than one grant per cluster — the standing one an
-   * administrator wrote, and a time-bound elevation an approved request activated.
-   * The two are kept apart rather than one overwriting the other: this page edits
-   * standing access, so a cell must show and edit *that*, while an elevation is a
-   * separate fact the cell reports and the access requests page governs.
+   * A subject can hold more than one grant per cluster: one an administrator
+   * wrote, one a directory derives, and a time-bound elevation an approved
+   * request activated. The cell lists each on its own line with its own
+   * namespaces, because each counts only there. This page edits standing access,
+   * so a click opens the administrator's grant where there is one, while an
+   * elevation is only reported and the access requests page governs it.
    *
    * Collapsing them would be the worst of both — the cell would sometimes edit a
    * temporary grant, and an elevation would read as though somebody had granted it
    * permanently.
    */
-  const granted = new Map<string, Permission>()
-  const elevated = new Map<string, Permission>()
+  const standing = new Map<string, Permission[]>()
+  const elevated = new Map<string, Permission[]>()
   for (const permission of permissions) {
     if (permission.subject_type !== tab) continue
     const key = cellKey(permission.subject_id, permission.cluster_id)
-    if (permission.source === 'jit') {
-      elevated.set(key, permission)
-      continue
-    }
-    granted.set(key, permission)
+    const held = permission.source === 'jit' ? elevated : standing
+    held.set(key, [...(held.get(key) ?? []), permission])
+  }
+  const editable = (key: string): Permission | null => {
+    const held = standing.get(key) ?? []
+    return held.find((entry) => entry.source !== 'sso') ?? held[0] ?? null
   }
 
   const agentClusters = clusters.filter((cluster) => cluster.connection_mode === 'agent').length
@@ -145,6 +151,7 @@ export function PermissionsMatrix() {
     >
       <div className="flex min-w-0 flex-col gap-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
+        <MergeImpactNotice revision={revision} />
 
         {directClusters > 0 ? (
           <Notice tone="warn">
@@ -249,8 +256,8 @@ export function PermissionsMatrix() {
                       </th>
                       {clusters.map((cluster) => {
                         const key = cellKey(subject.id, cluster.id)
-                        const permission = granted.get(key)
-                        const temporary = elevated.get(key)
+                        const permanent = standing.get(key) ?? []
+                        const temporary = elevated.get(key) ?? []
                         return (
                           <td key={cluster.id} className="border-l border-line-soft p-1.5">
                             <button
@@ -259,21 +266,23 @@ export function PermissionsMatrix() {
                               title={`Edit ${subject.name}'s access to ${cluster.name}`}
                               className="group/cell w-full rounded-control border border-transparent px-2 py-1.5 text-left transition-colors hover:border-accent-line hover:bg-raised"
                             >
-                              {permission ? (
-                                <>
-                                  <span
-                                    className={`inline-flex rounded-full border px-2 py-px text-meta font-medium ${
-                                      ROLE_STYLE[permission.k8s_role] ?? ROLE_STYLE.view
-                                    }`}
-                                  >
-                                    {permission.k8s_role}
-                                  </span>
-                                  <span className="mt-1 block truncate text-meta text-muted">
-                                    {permission.namespaces.length > 0
-                                      ? permission.namespaces.join(', ')
-                                      : 'all namespaces'}
-                                  </span>
-                                </>
+                              {permanent.length > 0 ? (
+                                <span className="flex flex-col gap-1.5">
+                                  {permanent.map((permission, i) => (
+                                    <span key={`${permission.source ?? 'local'}-${i}`} className="block">
+                                      <span
+                                        className={`inline-flex rounded-full border px-2 py-px text-meta font-medium ${
+                                          ROLE_STYLE[permission.k8s_role] ?? ROLE_STYLE.view
+                                        }`}
+                                      >
+                                        {permission.k8s_role}
+                                      </span>
+                                      <span className="mt-1 block truncate text-meta text-muted">
+                                        {scopePlace(permission)}
+                                      </span>
+                                    </span>
+                                  ))}
+                                </span>
                               ) : (
                                 // An empty cell says what clicking it does, but
                                 // only under the pointer: a matrix of "Grant"
@@ -290,21 +299,22 @@ export function PermissionsMatrix() {
                               )}
                               {/* An elevation in force, marked rather than merged:
                                   it ends by itself and is not this page's to edit. */}
-                              {temporary ? (
+                              {temporary.map((permission, i) => (
                                 <span
+                                  key={i}
                                   className="mt-1 flex items-center gap-1 text-meta text-warn"
-                                  title={`Temporary ${temporary.k8s_role} until ${
-                                    temporary.expires_at
-                                      ? formatInstant(temporary.expires_at)
+                                  title={`Temporary ${permission.k8s_role} until ${
+                                    permission.expires_at
+                                      ? formatInstant(permission.expires_at)
                                       : 'its window ends'
                                   } - granted by an approved access request.`}
                                 >
                                   <Timer aria-hidden="true" className="size-3 shrink-0" />
                                   <span className="truncate font-data">
-                                    +{temporary.k8s_role}
+                                    +{permission.k8s_role} · {scopePlace(permission)}
                                   </span>
                                 </span>
-                              ) : null}
+                              ))}
                             </button>
                           </td>
                         )
@@ -325,7 +335,7 @@ export function PermissionsMatrix() {
         <GrantSheet
           subject={editing.subject}
           cluster={editing.cluster}
-          current={granted.get(cellKey(editing.subject.id, editing.cluster.id)) ?? null}
+          current={editable(cellKey(editing.subject.id, editing.cluster.id))}
           k8sName={
             editing.subject.type === 'group'
               ? (groups.find((group) => group.id === editing.subject.id)?.k8s_name ?? '')
@@ -335,6 +345,7 @@ export function PermissionsMatrix() {
           onSaved={async () => {
             setEditing(null)
             await load()
+            setRevision((current) => current + 1)
           }}
         />
       ) : null}

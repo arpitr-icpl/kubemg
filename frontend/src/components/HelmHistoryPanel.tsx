@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw, Undo2, X } from 'lucide-react'
 import { errorMessage, fetchHelmHistory, rollbackHelmRelease } from '../api/client'
 import type { Cluster, HelmHistory, HelmRelease, HelmWriteResult } from '../api/types'
+import { mayWrite } from '../lib/access'
 import type { Tone } from '../lib/status'
 import { HelmObjectReport } from './HelmObjectReport'
 import { Age, Button, IconButton, Notice, Pill, Row, Table, Td, Th } from './primitives'
@@ -70,6 +71,8 @@ export function HelmHistoryPanel({
     if (busy) return
     setBusy(true)
     setError(null)
+    // The last run's report must not stand beside this one's refusal.
+    setWritten(null)
     try {
       const result = await rollbackHelmRelease(
         cluster.id,
@@ -200,7 +203,7 @@ export function HelmHistoryPanel({
                     {entry.description || '-'}
                   </Td>
                   <Td className="text-right">
-                    {isCurrent ? null : (
+                    {isCurrent || !mayWrite(cluster, release.namespace) ? null : (
                       <IconButton
                         type="button"
                         label={`Roll back to revision ${entry.revision}`}

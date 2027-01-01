@@ -61,6 +61,8 @@ A regular expression matched against one of two subjects, with an action on a ma
         - the call exactly as it arrived;
         - its path without a trailing slash, with the query's parameters sorted by name, percent-encoded;
         - the same with the values decoded, so `labelSelector=app=web` matches `labelSelector=app%3Dweb`.
+    - An older spelling of an API path that Kubernetes still accepts is also matched as the call is written today. Write a rule for today's path; it covers both.
+    - A Helm install, upgrade, rollback or uninstall is checked against the rules before its first write. A `block` on any write it would make refuses the whole run. An object the run would leave unchanged does not count.
     - Sorting means a rule naming two parameters together should write them in alphabetical order. A rule for one parameter should not assume it comes first: write `[?&]propagationPolicy=Orphan`, not `\?propagationPolicy=Orphan`.
 - **`terminal_exec`**: a command run in a container, either the argv of a non-interactive `kubectl exec`, or a line typed in an interactive shell, evaluated when Enter is pressed. A non-interactive command is read from the query the way the API server reads it, so a malformed parameter beside it does not hide it. The shell tracks editing keys (backspace, Ctrl-C, Ctrl-U), so a backspaced character is not matched. Lines are buffered up to 8 KB.
 

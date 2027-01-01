@@ -940,43 +940,45 @@ func (s *server) listSecrets(c *gin.Context) {
 		return
 	}
 
-	out := []configEntryView{}
-	for _, path := range scope.paths(resourceListPath{"/api/v1", "secrets"}) {
-		var list struct {
-			Items []struct {
-				Metadata  objectMeta        `json:"metadata"`
-				Type      string            `json:"type"`
-				Immutable *bool             `json:"immutable"`
-				Data      map[string]string `json:"data"`
-			} `json:"items"`
+	var items []struct {
+		Metadata  objectMeta        `json:"metadata"`
+		Type      string            `json:"type"`
+		Immutable *bool             `json:"immutable"`
+		Data      map[string]string `json:"data"`
+	}
+	gap, ok := fetchReadableNamespaces(s, c, user, cluster, grant, scope, func(namespace string) string {
+		if namespace == "" {
+			return "/api/v1/secrets"
 		}
-		if !fetchList(s, c, user, cluster, grant, path, &list.Items) {
-			return
-		}
+		return resourceListPath{"/api/v1", "secrets"}.namespaced(namespace)
+	}, &items)
+	if !ok {
+		return
+	}
 
-		for _, item := range list.Items {
-			view := configEntryView{
-				listMeta: item.Metadata.meta(),
-				Type:     item.Type,
-				Keys:     []string{},
-			}
-			for key := range item.Data {
-				view.Keys = append(view.Keys, key)
-			}
-			slices.Sort(view.Keys)
-			if item.Immutable != nil {
-				view.Immutable = *item.Immutable
-			}
-			out = append(out, view)
+	out := make([]configEntryView, 0, len(items))
+	for _, item := range items {
+		view := configEntryView{
+			listMeta: item.Metadata.meta(),
+			Type:     item.Type,
+			Keys:     []string{},
 		}
+		for key := range item.Data {
+			view.Keys = append(view.Keys, key)
+		}
+		slices.Sort(view.Keys)
+		if item.Immutable != nil {
+			view.Immutable = *item.Immutable
+		}
+		out = append(out, view)
 	}
 
 	sortResources(out)
-	listResponse(c, gin.H{
+	listResponse(c, gap.note(gin.H{
 		"secrets":        out,
 		"namespace":      scope.Namespace,
 		"all_namespaces": scope.All,
-	})
+	}))
 }
 
 /* -------------------------------------------------------------- cluster --- */

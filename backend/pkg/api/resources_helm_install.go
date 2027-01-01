@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	helmchart "helm.sh/helm/v3/pkg/chart"
 
+	"github.com/kubemg/kubemg/backend/pkg/bastion"
 	"github.com/kubemg/kubemg/backend/pkg/db"
 	"github.com/kubemg/kubemg/backend/pkg/helm"
 )
@@ -141,20 +142,23 @@ func (s *server) installHelmRelease(c *gin.Context) {
 		return
 	}
 
-	plan, ok := s.planApply(c, discovery, grant, rendered, nil, name, namespace)
+	plan, ok := s.planApply(c, user, cluster, discovery, grant, rendered, nil, name, namespace, "")
 	if !ok {
 		return
 	}
 	// After the plan, so a refused chart leaves no namespace behind either.
 	var created *objectReport
 	if request.CreateNamespace {
-		report, ok := s.ensureHelmNamespace(c, user, cluster, grant, namespace)
+		report, ok := s.ensureHelmNamespace(c, user, cluster, grant, namespace, plan.unproven)
 		if !ok {
 			return
 		}
 		created = &report
 	}
 	result := s.apply(c, user, cluster, grant, plan, nil)
+	if result.refusedAtOnce(c, plan, created) {
+		return
+	}
 	if created != nil {
 		result.Reports = append([]objectReport{*created}, result.Reports...)
 	}
@@ -167,12 +171,20 @@ func (s *server) installHelmRelease(c *gin.Context) {
 			" - " + result.Failed.Message
 	}
 
+	left := ""
+	if remains := namespaceRemains(created); remains != "" {
+		left = " - " + remains
+	}
 	release := helm.NewRelease(name, namespace, 1, loaded, values, rendered, status, description)
-	if !s.writeHelmRevision(c, user, cluster, grant, namespace, name, nil, release, status) {
+	if !s.writeHelmRevision(c, user, cluster, grant, namespace, name, nil, release, status, left) {
 		return
 	}
 
-	c.JSON(http.StatusOK, helmWriteResponse(c, release, result, version.Version, rendered))
+	body := helmWriteResponse(c, release, result, version.Version, rendered)
+	if failed, ok := body["error"].(string); ok {
+		body["error"] = failed + left
+	}
+	c.JSON(http.StatusOK, body)
 }
 
 // upgradeHelmRelease re-renders an installed release and applies the difference.
@@ -270,11 +282,15 @@ func (s *server) renderAndApply(c *gin.Context, user *db.User, cluster *db.Clust
 		return
 	}
 
-	plan, ok := s.planApply(c, discovery, grant, rendered, installed, name, namespace)
+	plan, ok := s.planApply(c, user, cluster, discovery, grant, rendered, installed, name, namespace,
+		helmSecretName(current.secret))
 	if !ok {
 		return
 	}
 	result := s.apply(c, user, cluster, grant, plan, originalOf(installed))
+	if result.refusedAtOnce(c, plan, nil) {
+		return
+	}
 
 	status := helm.StatusDeployed
 	if !result.ok() {
@@ -284,7 +300,7 @@ func (s *server) renderAndApply(c *gin.Context, user *db.User, cluster *db.Clust
 	}
 
 	next := helm.NextRelease(previous, loaded, values, rendered, status, description)
-	if !s.writeHelmRevision(c, user, cluster, grant, namespace, name, &current, next, status) {
+	if !s.writeHelmRevision(c, user, cluster, grant, namespace, name, &current, next, status, "") {
 		return
 	}
 	c.JSON(http.StatusOK, helmWriteResponse(c, next, result, chartVersion, rendered))
@@ -363,7 +379,7 @@ func (s *server) chartFromRepository(c *gin.Context, repository, chart, version 
 // left alone and reported unchanged; one created between the read and the write
 // is the same answer.
 func (s *server) ensureHelmNamespace(c *gin.Context, user *db.User, cluster *db.Cluster,
-	grant db.UserClusterAccess, namespace string,
+	grant db.UserClusterAccess, namespace string, unproven bool,
 ) (objectReport, bool) {
 	report := objectReport{Kind: "Namespace", Name: namespace, Source: "create_namespace"}
 	path := "/api/v1/namespaces/" + url.PathEscape(namespace)
@@ -378,6 +394,20 @@ func (s *server) ensureHelmNamespace(c *gin.Context, user *db.User, cluster *db.
 		return report, true
 	case resp.Status != http.StatusNotFound:
 		c.JSON(resp.Status, gin.H{"error": kubeErrorMessage(resp.Body, resp.Status)})
+		return report, false
+	}
+
+	// The same rule as the rest of the run: refused here only when the access
+	// can write what goes into the namespace and not the namespace.
+	if !unproven && !canWriteIn(grant, cluster, "") {
+		c.JSON(http.StatusForbidden, gin.H{
+			"error": "nothing was changed: namespace " + namespace + " does not exist, and creating it takes " +
+				"more than view on the cluster itself",
+		})
+		return report, false
+	}
+
+	if !s.mayCall(c, user, cluster, grant, []plannedCall{{"Namespace/" + namespace, http.MethodPost, "/api/v1/namespaces"}}) {
 		return report, false
 	}
 
@@ -433,9 +463,12 @@ func (s *server) helmReleaseExists(c *gin.Context, user *db.User, cluster *db.Cl
 // and a release nobody recorded is a set of orphans with no name. The recorded
 // status is what tells the next `helm upgrade` — and this console — that the
 // release is not in the state its manifest claims.
+//
+// left is added to the error when the revision cannot be written: what the run
+// has already put in the cluster.
 func (s *server) writeHelmRevision(c *gin.Context, user *db.User, cluster *db.Cluster,
 	grant db.UserClusterAccess, namespace, name string, current *helmStoredRevision,
-	next *helm.Release, status helm.Status,
+	next *helm.Release, status helm.Status, left string,
 ) bool {
 	document, err := next.Encode()
 	if err != nil {
@@ -470,14 +503,20 @@ func (s *server) writeHelmRevision(c *gin.Context, user *db.User, cluster *db.Cl
 		return false
 	}
 
-	path := fmt.Sprintf("/api/v1/namespaces/%s/secrets", url.PathEscape(namespace))
-	resp, ok := s.callResourceWith(c, user, cluster, grant,
-		http.MethodPost, path, body, "the release could not be written to the cluster")
-	if !ok {
+	resp, err := s.proxy.Call(c.Request.Context(), user, cluster, grant,
+		http.MethodPost, releaseSecretsPath(namespace), body, nil)
+	if err != nil {
+		var callErr *bastion.CallError
+		if errors.As(err, &callErr) {
+			told := *callErr
+			told.Message += left
+			err = &told
+		}
+		writeCallError(c, err, "the release could not be written to the cluster"+left)
 		return false
 	}
 	if resp.Status < 200 || resp.Status >= 300 {
-		c.JSON(resp.Status, gin.H{"error": kubeErrorMessage(resp.Body, resp.Status)})
+		c.JSON(resp.Status, gin.H{"error": kubeErrorMessage(resp.Body, resp.Status) + left})
 		return false
 	}
 

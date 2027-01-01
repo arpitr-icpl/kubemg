@@ -49,6 +49,9 @@ import { useClusters } from '../state/clusters-context'
 /** How many event groups the page names before handing off to the timeline. */
 const MAX_EVENT_GROUPS = 6
 
+/** The quota tables here are drawn to be read; Explore is where they change. */
+const readsOnly = () => false
+
 export function NamespaceDetail() {
   const { clusters, loading: clustersLoading } = useClusters()
   const params = useParams<{ id: string; name: string }>()
@@ -189,12 +192,14 @@ export function NamespaceDetail() {
                 {limits.data.quotas.length > 0 ? (
                   <ResourceView
                     loaded={{ kind: 'resourcequotas', rows: limits.data.quotas }}
+                    mayWrite={readsOnly}
                     onSelectPod={() => {}}
                   />
                 ) : null}
                 {limits.data.ranges.length > 0 ? (
                   <ResourceView
                     loaded={{ kind: 'limitranges', rows: limits.data.ranges }}
+                    mayWrite={readsOnly}
                     onSelectPod={() => {}}
                   />
                 ) : null}

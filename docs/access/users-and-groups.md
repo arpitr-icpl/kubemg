@@ -101,9 +101,11 @@ Open an account's name in the user list (`/admin/users/:id`) to see what that pe
 | `user` | The account record. |
 | `provider` | The identity provider a federated account signs in through; absent for a local account or one whose provider was deleted. |
 | `groups` | Memberships with their `source`: `local` (written by an administrator) or `sso` (derived; removed automatically when the directory stops asserting the group). |
-| `clusters` | Per cluster, production first: the **effective** grant and every grant that contributed to it. |
+| `clusters` | Per cluster, production first: the **effective** access, one line for each role and where it holds, and every grant behind it. |
 
-The effective grant is computed server-side by the same merge the gateway uses, so the page cannot disagree with what the proxy allows. Each contributing grant shows where it came from:
+The effective access is resolved server-side by the same rules the gateway uses ([Effective access](model.md#effective-access)), so the page cannot disagree with what the proxy allows. Two roles in two places are two lines, never one joined role. While the person has [read-only mode](read-only.md) on, these lines show `view` on the clusters it covers, and the grants below them keep their stored role. An administrator needs no grant, so the page says that they reach every cluster and lists only clusters with a stored grant.
+
+Each contributing grant shows where it came from:
 
 - `direct` + `local`: an administrator wrote it.
 - `direct` + `sso`: the directory asserts it.
@@ -138,7 +140,7 @@ A membership has a `source` like a grant: `local` (added by hand) or `sso` (deri
 
 Routes: `GET /api/v1/permissions`, `POST /api/v1/permissions/assign`, `POST /api/v1/permissions/revoke`.
 
-The read returns every direct and group grant with subject and cluster names. It shows what was **granted**, not resolved outcomes; see [Effective access](model.md#effective-access) for those.
+The read returns every direct and group grant with subject and cluster names. It shows what was **granted**, not resolved outcomes; see [Effective access](model.md#effective-access) for those. A cell lists each grant on its own line with its own namespaces. Clicking it edits the grant an administrator wrote, where there is one.
 
 ```json title="POST /api/v1/permissions/assign"
 {
@@ -154,11 +156,24 @@ The read returns every direct and group grant with subject and cluster names. It
 
 Revoke takes `subject_type`, `subject_id` and `cluster_id` only. It removes the whole row for that pair and does not narrow it. A pair with no grant answers `404 that permission does not exist`; success is `204`.
 
-Example: grant `platform-devs` `edit` on `prod-eu` scoped to `team-a`, and grant Ada (a member) a direct cluster-wide `view`. The matrix shows both rows. Ada's effective access is cluster-wide `edit`. Revoking the group grant leaves her `view` row untouched.
+Example: grant `platform-devs` `edit` on `prod-eu` scoped to `team-a`, and grant Ada (a member) a direct cluster-wide `view`. The matrix shows both rows. Ada has `edit` in `team-a` and `view` everywhere else. Revoking the group grant leaves her with `view` everywhere.
 
 ### A live JIT elevation in the matrix
 
-A live [just-in-time elevation](jit.md) is never merged into the cell showing someone's standing role. It appears as a separate `+role` chip beside it (standing `view` plus a 40-minute elevation shows `view` with `+cluster-admin`), so nothing silently reverts later.
+A live [just-in-time elevation](jit.md) is never merged into the cell showing someone's standing role. It appears as a separate `+role` chip beside it (standing `view` plus a 40-minute elevation shows `view` with `+cluster-admin`, each with its namespaces), so nothing silently reverts later.
+
+### Who has less access
+
+Earlier releases joined all of a person's grants on one cluster into one: the strongest role, over the widest namespaces. Now each grant counts only where it was given. While anybody reaches less than the old rule gave them, **Users** and **Permissions** show a notice to administrators. **Show who** lists each person, the cluster, the namespace, and the role before and after. *Every other namespace* means the namespaces no grant of theirs names.
+
+The list is worked out from the grants as they are now. A line goes away once you change the grants, for example by giving the person the role in that namespace. Machine accounts are listed too. Administrators and disabled accounts are not.
+
+It leaves out two things:
+
+- **Somebody who loses only a [team group](model.md#team-groups)** in some namespace, with the same role as before.
+- **People whose directory rules were joined into one stored grant.** Nothing got smaller for them: that grant is still as wide as before. Review people who match [several rules for one cluster](sso.md#how-mappings-are-evaluated-the-reconcile).
+
+`GET /api/v1/permissions/merge-impact` returns the same list; see the [REST API reference](../dev/api.md#permissions).
 
 ## The recording-viewing capability
 

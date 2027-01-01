@@ -27,6 +27,7 @@ import {
   kindTitle,
   severityTone,
 } from '../lib/alerting'
+import { mayWrite } from '../lib/access'
 import { resourceHref } from '../lib/navigation'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { useSource } from '../lib/useSource'
@@ -311,12 +312,16 @@ function AlertsBody({ cluster }: { cluster: Cluster }) {
                       <Age iso={alarm.created_at} />
                     </p>
                   </div>
-                  <IconButton label="Change alarm" onClick={() => setEditing(alarm)}>
-                    <Pencil aria-hidden="true" className="size-4" />
-                  </IconButton>
-                  <IconButton label="Delete alarm" tone="danger" onClick={() => void removeAlarm(alarm)}>
-                    <Trash2 aria-hidden="true" className="size-4" />
-                  </IconButton>
+                  {mayWrite(cluster, alarm.namespace) ? (
+                    <>
+                      <IconButton label="Change alarm" onClick={() => setEditing(alarm)}>
+                        <Pencil aria-hidden="true" className="size-4" />
+                      </IconButton>
+                      <IconButton label="Delete alarm" tone="danger" onClick={() => void removeAlarm(alarm)}>
+                        <Trash2 aria-hidden="true" className="size-4" />
+                      </IconButton>
+                    </>
+                  ) : null}
                 </li>
               ))}
             </ul>

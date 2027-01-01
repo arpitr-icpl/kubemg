@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Check, CircleArrowUp, Copy, Pencil, RefreshCw, Undo2 } from 'lucide-react'
 import { errorMessage, fetchHelmValues, updateHelmValues, upgradeHelmRelease } from '../api/client'
 import type { Cluster, HelmRelease, HelmValues, HelmWriteResult } from '../api/types'
+import { mayWrite } from '../lib/access'
 import { HelmChartPicker } from './HelmChartPicker'
 import type { HelmChartSelection } from './HelmChartPicker'
 import { HelmObjectReport } from './HelmObjectReport'
@@ -43,9 +44,10 @@ export function HelmValuesPanel({
   onDirtyChange?: (dirty: boolean) => void
   onApplied?: () => Promise<void> | void
 }) {
+  const writable = mayWrite(cluster, release.namespace)
   const [values, setValues] = useState<HelmValues | null>(null)
   const [draft, setDraft] = useState('')
-  const [editing, setEditing] = useState(startEditing)
+  const [editing, setEditing] = useState(startEditing && writable)
   const [upgrading, setUpgrading] = useState(false)
   const [selection, setSelection] = useState<HelmChartSelection>({
     repository: '',
@@ -197,31 +199,35 @@ export function HelmValuesPanel({
                 <RefreshCw aria-hidden="true" className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
                 Reload
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  setUpgrading(true)
-                  setWritten(null)
-                }}
-                disabled={!values || loading}
-              >
-                <CircleArrowUp aria-hidden="true" className="size-3.5" />
-                Upgrade chart
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="primary"
-                onClick={() => {
-                  setEditing(true)
-                  setWritten(null)
-                }}
-                disabled={!values || loading}
-              >
-                <Pencil aria-hidden="true" className="size-3.5" />
-                Edit values
-              </Button>
+              {writable ? (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      setUpgrading(true)
+                      setWritten(null)
+                    }}
+                    disabled={!values || loading}
+                  >
+                    <CircleArrowUp aria-hidden="true" className="size-3.5" />
+                    Upgrade chart
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      setEditing(true)
+                      setWritten(null)
+                    }}
+                    disabled={!values || loading}
+                  >
+                    <Pencil aria-hidden="true" className="size-3.5" />
+                    Edit values
+                  </Button>
+                </>
+              ) : null}
             </>
           ) : null}
 

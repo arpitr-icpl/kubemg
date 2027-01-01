@@ -116,6 +116,14 @@ var alwaysRecorded = map[string]bool{
 	// Accepting a vulnerability as a risk switches a security signal off.
 	"risk-accept":   true,
 	"risk-withdraw": true,
+	// What an application is made of, and who may see it, decides who reads
+	// whose logs, and no cluster keeps a record of it.
+	"application-create":  true,
+	"application-update":  true,
+	"application-delete":  true,
+	"application-targets": true,
+	"application-grant":   true,
+	"application-revoke":  true,
 }
 
 // Snapshot is one resolved policy. It is replaced wholesale rather than mutated,

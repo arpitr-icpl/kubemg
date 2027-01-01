@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"encoding/pem"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -36,6 +37,8 @@ type fakeServer struct {
 	modeRequests []map[string]any
 	// noCAData plays a server that names no CA of its own for its clusters.
 	noCAData bool
+	// more are clusters listed after the usual ones.
+	more []map[string]any
 }
 
 func newFakeServer(t *testing.T) *fakeServer {
@@ -78,14 +81,14 @@ func newFakeServer(t *testing.T) *fakeServer {
 		if f.noCAData {
 			caData = ""
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"clusters": []map[string]any{
+		_ = json.NewEncoder(w).Encode(map[string]any{"clusters": append([]map[string]any{
 			{"id": 7, "name": "edge-us", "connection_mode": "agent", "role": "view", "namespaces": []string{"payments"},
 				"server": server, "context_name": "dana@edge-us", "ca_data": caData},
 			{"id": 8, "name": "edge-eu", "environment": "staging", "connection_mode": "agent", "role": "edit",
 				"server": f.URL + "/api/v1/clusters/8/proxy", "context_name": "dana@edge-eu", "ca_data": caData},
 			{"id": 9, "name": "legacy", "connection_mode": "direct", "role": "view",
 				"note": "registered for direct API access - download its kubeconfig from the console"},
-		}})
+		}, f.more...)})
 	}))
 	mux.HandleFunc("POST /api/v1/auth/cli/credential", authed(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
@@ -248,6 +251,42 @@ func TestUpdateKubeconfigWritesAnExecEntryAndRefusesDirectMode(t *testing.T) {
 	if code := h.run("update-kubeconfig", "--cluster", "edge-us", "--namespace", "kube-system", "--kubeconfig", kubeconfig); code != 1 ||
 		!strings.Contains(h.stderr.String(), "outside your grant") {
 		t.Fatalf("namespace outside the grant: exit %d, %s", code, h.stderr)
+	}
+}
+
+// A cluster reached through applications opens on their namespace when there is
+// one, and on none when there are several.
+func TestUpdateKubeconfigOpensOnAnApplicationsOnlyNamespace(t *testing.T) {
+	srv := newFakeServer(t)
+	for id, namespaces := range map[int][]string{20: {"data"}, 21: {"data", "web"}} {
+		srv.more = append(srv.more, map[string]any{"id": id, "name": "apps-" + strings.Join(namespaces, "-"),
+			"connection_mode": "agent", "role": "application", "namespaces": namespaces,
+			"applications": []map[string]string{{"name": "shop", "level": "logs"}},
+			"server":       fmt.Sprintf("%s/api/v1/clusters/%d/proxy", srv.URL, id), "context_name": "dana@apps", "ca_data": "Q0E="})
+	}
+	h := newHarness(t)
+	h.run("login", "--server", srv.URL, "--no-browser", "--ca-file", caFile(t, srv))
+	add := func(args ...string) (string, int) {
+		path := filepath.Join(t.TempDir(), "config")
+		code := h.run(append([]string{"update-kubeconfig", "--kubeconfig", path}, args...)...)
+		data, _ := os.ReadFile(path)
+		return string(data), code
+	}
+	if config, code := add("--cluster", "apps-data"); code != 0 || !strings.Contains(config, "namespace: data") {
+		t.Errorf("one namespace: %d %s%s", code, h.stderr, config)
+	}
+	if config, code := add("--cluster", "apps-data-web"); code != 0 || strings.Contains(config, "namespace:") ||
+		!strings.Contains(h.stderr.String(), "data, web") {
+		t.Errorf("two namespaces: %d %s%s", code, h.stderr, config)
+	}
+	if config, code := add("--cluster", "apps-data-web", "--namespace", "web"); code != 0 || !strings.Contains(config, "namespace: web") {
+		t.Errorf("one chosen: %d %s%s", code, h.stderr, config)
+	}
+	if _, code := add("--cluster", "apps-data-web", "--namespace", "other"); code != 1 {
+		t.Errorf("one outside: %d", code)
+	}
+	if h.run("clusters"); !strings.Contains(h.stdout.String(), "shop (logs)") {
+		t.Errorf("the list does not name the application: %s", h.stdout)
 	}
 }
 

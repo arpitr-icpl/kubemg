@@ -4,6 +4,7 @@ import {
   Activity,
   Bell,
   Bot,
+  Boxes,
   ChevronsUpDown,
   CircleUserRound,
   Eye,
@@ -43,6 +44,7 @@ import { useInventory } from '../state/inventory-context'
 import { useTheme } from '../lib/theme'
 import {
   ACCESS_HOME,
+  APPLICATIONS_HOME,
   CREDENTIALS_HOME,
   PROFILE_HOME,
   clusterHref,
@@ -53,6 +55,7 @@ import {
   isAdminPath,
   isClusterPath,
 } from '../lib/navigation'
+import { onlyApplications } from '../lib/applications'
 import type { ResourceKey } from '../lib/resources'
 import { preloadPages } from '../pages/registry'
 import { railChip } from '../lib/branding'
@@ -123,6 +126,7 @@ const ADMIN_GROUPS: readonly AdminGroup[] = [
       { to: '/admin/users', label: 'Users', icon: Users },
       { to: '/admin/groups', label: 'Groups', icon: UsersRound },
       { to: '/admin/machine-accounts', label: 'Machine accounts', icon: Bot },
+      { to: '/admin/applications', label: 'Applications', icon: Boxes },
       // Beside machine accounts rather than under Activity: this is a register
       // of credentials somebody holds, not a record of what they did with them.
       { to: '/admin/credentials', label: 'Issued credentials', icon: FileKey },
@@ -341,6 +345,11 @@ export function Deck({ children }: { children: ReactNode }) {
 
   const isAdmin = user?.role === 'admin'
   const inAdmin = isAdminPath(pathname)
+  // Somebody who holds applications and no cluster is not offered the fleet, nor
+  // the pages about it. The server refuses those either way.
+  const appsOnly = onlyApplications(user)
+  const hasApps = user?.application_access === true
+  const homeLabel = appsOnly ? 'My applications' : 'All clusters'
   const shellDock = useShellDock()
 
   // A cluster id that does not resolve — unregistered, or the fleet list has
@@ -367,12 +376,26 @@ export function Deck({ children }: { children: ReactNode }) {
 
   /** What ⌘K reaches beyond the fleet and each cluster's own views. */
   const pages = useMemo<CommandTarget[]>(() => {
-    const targets: CommandTarget[] = [
-      { id: 'page-fleet', label: 'All clusters', hint: 'Fleet', to: '/' },
-      { id: 'page-profile', label: 'My profile', hint: 'You', to: PROFILE_HOME },
-      { id: 'page-access', label: 'My access', hint: 'You', to: ACCESS_HOME },
-      { id: 'page-credentials', label: 'My credentials', hint: 'You', to: CREDENTIALS_HOME },
-    ]
+    const targets: CommandTarget[] = []
+    if (!appsOnly) targets.push({ id: 'page-fleet', label: 'All clusters', hint: 'Fleet', to: '/' })
+    if (hasApps) {
+      targets.push({
+        id: 'page-applications',
+        label: 'My applications',
+        hint: 'You',
+        to: APPLICATIONS_HOME,
+      })
+    }
+    targets.push({ id: 'page-profile', label: 'My profile', hint: 'You', to: PROFILE_HOME })
+    if (!appsOnly) {
+      targets.push({ id: 'page-access', label: 'My access', hint: 'You', to: ACCESS_HOME })
+    }
+    targets.push({
+      id: 'page-credentials',
+      label: 'My credentials',
+      hint: 'You',
+      to: CREDENTIALS_HOME,
+    })
     if (!isAdmin) return targets
     return targets.concat(
       ADMIN_GROUPS.flatMap((group) =>
@@ -384,7 +407,7 @@ export function Deck({ children }: { children: ReactNode }) {
         })),
       ),
     )
-  }, [isAdmin])
+  }, [isAdmin, appsOnly, hasApps])
 
   // ⌘K anywhere. The listener lives here because the palette is part of the
   // deck, not of any one page.
@@ -444,16 +467,16 @@ export function Deck({ children }: { children: ReactNode }) {
       <div className="fixed top-3 bottom-3 left-3 z-30 hidden rounded-card border border-rail-line bg-rail shadow-deck lg:flex">
         {/* Level one: the fleet. */}
         <nav
-          aria-label="Clusters"
+          aria-label={appsOnly ? 'Home' : 'Clusters'}
           className="flex w-16 shrink-0 flex-col items-center gap-2 rounded-l-card border-r border-rail-line pb-3"
         >
           {/* The mark sits in a slot exactly as tall as the panel's brand row,
               so the two share a centreline. */}
-          <Link to="/" title="All clusters" className="grid h-16 w-full shrink-0 place-items-center">
+          <Link to="/" title={homeLabel} className="grid h-16 w-full shrink-0 place-items-center">
             <span className="grid size-10 place-items-center rounded-control transition-colors duration-300 hover:bg-rail-raised">
               <MarkChip className="size-8" />
             </span>
-            <span className="sr-only">All clusters</span>
+            <span className="sr-only">{homeLabel}</span>
           </Link>
 
           {/* Padded wider than the chips so the current one's corner arc,
@@ -529,7 +552,7 @@ export function Deck({ children }: { children: ReactNode }) {
             {/* The organisation sits beside the wordmark, outside the link:
                 the link goes to the fleet, and its name is the console's. */}
             <div className="flex h-16 min-w-0 shrink-0 items-center gap-3 px-5">
-              <Link to="/" className="shrink-0 text-rail-fg" title="All clusters" aria-label="kubemg - all clusters">
+              <Link to="/" className="shrink-0 text-rail-fg" title={homeLabel} aria-label={`kubemg - ${homeLabel.toLowerCase()}`}>
                 <Wordmark className="text-[22px]" />
               </Link>
               <OrganisationIdentity tone="rail" />
@@ -537,7 +560,7 @@ export function Deck({ children }: { children: ReactNode }) {
 
             {inAdmin ? (
               <AdminHeader cluster={returnCluster} />
-            ) : (
+            ) : appsOnly ? null : (
               <PanelContext cluster={openCluster} clusters={clusters} />
             )}
 
@@ -555,7 +578,7 @@ export function Deck({ children }: { children: ReactNode }) {
                   selected={selectedResource}
                 />
               ) : (
-                <FleetNav clusters={clusters} pathname={pathname} />
+                <HomeNav appsOnly={appsOnly} clusters={clusters} pathname={pathname} />
               )}
             </div>
 
@@ -564,6 +587,8 @@ export function Deck({ children }: { children: ReactNode }) {
               username={user?.username ?? ''}
               isAdmin={isAdmin}
               inAdmin={inAdmin}
+              appsOnly={appsOnly}
+              hasApps={hasApps}
               pathname={pathname}
               back={{
                 to: returnCluster ? clusterHref(returnCluster) : '/',
@@ -582,6 +607,8 @@ export function Deck({ children }: { children: ReactNode }) {
           clusters={clusters}
           pathname={pathname}
           isAdmin={isAdmin}
+          appsOnly={appsOnly}
+          hasApps={hasApps}
           theme={theme}
           onToggleTheme={toggle}
           username={user?.username ?? ''}
@@ -628,7 +655,7 @@ export function Deck({ children }: { children: ReactNode }) {
             >
               <Search aria-hidden="true" className="size-4 shrink-0" />
               <span className="min-w-0 flex-1 truncate text-left">
-                Search clusters, workloads, pages…
+                {appsOnly ? 'Search pages…' : 'Search clusters, workloads, pages…'}
               </span>
               <span className="hidden sm:inline">
                 <KeyHint>{PALETTE_HINT}</KeyHint>
@@ -911,6 +938,36 @@ function AdminNav() {
   )
 }
 
+/** What the panel lists outside a cluster: the fleet, or the one page there is
+    for somebody who holds applications and no cluster. */
+function HomeNav({
+  appsOnly,
+  clusters,
+  pathname,
+}: {
+  appsOnly: boolean
+  clusters: Cluster[]
+  pathname: string
+}) {
+  if (!appsOnly) return <FleetNav clusters={clusters} pathname={pathname} />
+  return (
+    <ul className="flex flex-col gap-0.5">
+      <li>
+        <MyApplicationsLink />
+      </li>
+    </ul>
+  )
+}
+
+function MyApplicationsLink() {
+  return (
+    <NavLink to={APPLICATIONS_HOME} className={RAIL_LINK}>
+      <Boxes aria-hidden="true" className="size-4 shrink-0" />
+      <span className="min-w-0 truncate">My applications</span>
+    </NavLink>
+  )
+}
+
 /**
  * FleetNav is the tree with no cluster open: the fleet itself, which is the one
  * thing that helps you pick one. Once a cluster is open the switcher above is
@@ -973,6 +1030,8 @@ function MobileNav({
   clusters,
   pathname,
   isAdmin,
+  appsOnly,
+  hasApps,
   theme,
   onToggleTheme,
   username,
@@ -984,6 +1043,8 @@ function MobileNav({
   clusters: Cluster[]
   pathname: string
   isAdmin: boolean
+  appsOnly: boolean
+  hasApps: boolean
   theme: 'dark' | 'light'
   onToggleTheme: () => void
   username: string
@@ -1029,35 +1090,44 @@ function MobileNav({
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pb-4">
-          <FleetNav clusters={clusters} pathname={pathname} />
+          <HomeNav appsOnly={appsOnly} clusters={clusters} pathname={pathname} />
 
           <div className="mt-5">
             <p className="nav-title px-1 pb-2">You</p>
             <ul className="flex flex-col gap-0.5">
+              {hasApps && !appsOnly ? (
+                <li>
+                  <MyApplicationsLink />
+                </li>
+              ) : null}
               <li>
                 <NavLink to={PROFILE_HOME} className={RAIL_LINK}>
                   <CircleUserRound aria-hidden="true" className="size-4 shrink-0" />
                   My profile
                 </NavLink>
               </li>
-              <li>
-                <NavLink to={ACCESS_HOME} className={RAIL_LINK}>
-                  <Timer aria-hidden="true" className="size-4 shrink-0" />
-                  My access
-                </NavLink>
-              </li>
+              {appsOnly ? null : (
+                <li>
+                  <NavLink to={ACCESS_HOME} className={RAIL_LINK}>
+                    <Timer aria-hidden="true" className="size-4 shrink-0" />
+                    My access
+                  </NavLink>
+                </li>
+              )}
               <li>
                 <NavLink to={CREDENTIALS_HOME} className={RAIL_LINK}>
                   <FileKey aria-hidden="true" className="size-4 shrink-0" />
                   My credentials
                 </NavLink>
               </li>
-              <li>
-                <button type="button" onClick={onReadOnly} className={`${RAIL_LINK} w-full cursor-pointer`}>
-                  <Eye aria-hidden="true" className="size-4 shrink-0" />
-                  Read-only mode
-                </button>
-              </li>
+              {appsOnly ? null : (
+                <li>
+                  <button type="button" onClick={onReadOnly} className={`${RAIL_LINK} w-full cursor-pointer`}>
+                    <Eye aria-hidden="true" className="size-4 shrink-0" />
+                    Read-only mode
+                  </button>
+                </li>
+              )}
             </ul>
           </div>
 

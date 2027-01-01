@@ -28,6 +28,19 @@ components. The pattern to follow:
 | `lib/objectForm.ts` | The seven-kind create form, and the YAML it writes |
 | `lib/live.ts` | Polling cadences and the rules for a tick |
 | `lib/favorites.ts` | Starred kinds, in browser storage |
+| `lib/access.ts` | What the person's grants let the console offer, and in which namespace |
+
+**Every button that writes asks `mayWrite(cluster, namespace, kind)`**, and no
+component reads `cluster.k8s_role` to decide one: that field is a summary, and
+the role depends on the namespace. Without a namespace the question is about the
+cluster, where `edit` counts only for the API groups in `EDIT_COVERS_GROUPS`.
+That list copies the agent's `rbac.yaml` by hand and no test ties the two, so
+change both together. Where a team group is asserted, `mayWrite` keeps the button
+and leaves the answer to the cluster. `holdsEdit` ignores team groups; it is for
+the few writes kubemg decides itself, such as a posture acknowledgement. The
+helper only spares somebody a refusal, and the server decides every call. It
+cannot see a binding made inside the cluster to one person, so those people lose
+the button and not the access.
 
 Two details in `resources.ts` that look like edge cases and are not: a CRD family
 needs at least two kinds to earn its own sidebar section, a single-kind family

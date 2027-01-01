@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw, Undo2, X } from 'lucide-react'
 import { errorMessage, fetchWorkloadHistory, rollbackWorkload } from '../api/client'
 import type { Cluster, ManagedBy, WorkloadRevision } from '../api/types'
+import { mayWrite } from '../lib/access'
 import type { ResourceKey } from '../lib/resources'
 import { ManagedByNotice } from './ManagedByNotice'
 import { Age, Button, IconButton, Notice, Pill, Row, Table, Td, Th } from './primitives'
@@ -198,7 +199,7 @@ export function WorkloadHistoryPanel({
                     {entry.ready != null && entry.replicas != null ? `${entry.ready}/${entry.replicas}` : '-'}
                   </Td>
                   <Td className="text-right">
-                    {isCurrent ? null : (
+                    {isCurrent || !mayWrite(cluster, namespace) ? null : (
                       <IconButton
                         type="button"
                         label={`Roll back to revision ${entry.revision}`}

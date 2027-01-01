@@ -11,6 +11,7 @@ import { Button, Panel, Pill } from '../components/primitives'
 import { factorKindLabel, keyIsStale, secondFactorApplies } from '../lib/mfa'
 import { passwordStatus } from '../lib/passwordExpiry'
 import { ACCESS_HOME, CREDENTIALS_HOME } from '../lib/navigation'
+import { onlyApplications } from '../lib/applications'
 import { profileAbilities } from '../lib/profile'
 import { formatInstant, relativeAge } from '../lib/time'
 import { useAuth } from '../state/auth-context'
@@ -261,12 +262,14 @@ export function ProfileBody({
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Door
-          to={ACCESS_HOME}
-          icon={<Timer aria-hidden="true" className="size-4" />}
-          title="My access"
-          body="Clusters you can reach."
-        />
+        {onlyApplications(user) ? null : (
+          <Door
+            to={ACCESS_HOME}
+            icon={<Timer aria-hidden="true" className="size-4" />}
+            title="My access"
+            body="Clusters you can reach."
+          />
+        )}
         <Door
           to={CREDENTIALS_HOME}
           icon={<FileKey aria-hidden="true" className="size-4" />}

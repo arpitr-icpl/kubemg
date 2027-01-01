@@ -106,7 +106,7 @@ any other cluster. See [a stolen kubeconfig](threat-model.md#a-leaked-kubeconfig
 | Part of a grant | Enforced by |
 | --- | --- |
 | Role (`view`/`edit`/`cluster-admin`) | The cluster's own RBAC, not re-checked locally |
-| Namespace scope | The proxy. A scoped grant is refused on a request that names no namespace or one outside its list, discovery reads excepted. A path the API server would decode differently (percent escapes, dot or empty segments) is refused for every grant |
+| Namespace scope | The proxy. Each grant counts only in its own namespaces, and the role sent to the cluster is the strongest one covering the call. A request no grant covers is refused, discovery reads excepted. A path the API server would decode differently (percent escapes, dot or empty segments) is refused for every grant |
 | The agent's own namespace | The proxy. Below `cluster-admin`, every call into the namespace the agent runs in is refused, and so is a kubectl read of every Secret in the cluster at once. See below |
 
 ## The agent's namespace is kubemg's, not a tenant's

@@ -31,9 +31,13 @@ type clusterResponse struct {
 	CreatedAt         time.Time  `json:"created_at"`
 	K8sRole           string     `json:"k8s_role"`
 	Namespaces        []string   `json:"namespaces"`
-	ConnectionMode    string     `json:"connection_mode"`
-	AgentVersion      string     `json:"agent_version,omitempty"`
-	AgentConnectedAt  *time.Time `json:"agent_connected_at,omitempty"`
+	// Scopes is each live grant with its own role and namespaces. K8sRole and
+	// Namespaces above are the summary: true everywhere they name, and possibly
+	// less than the caller holds in one place.
+	Scopes           []scopeView `json:"scopes"`
+	ConnectionMode   string      `json:"connection_mode"`
+	AgentVersion     string      `json:"agent_version,omitempty"`
+	AgentConnectedAt *time.Time  `json:"agent_connected_at,omitempty"`
 	// AgentAttached is live tunnel state rather than the stored status, so the
 	// registration wizard can tell "the agent is talking to us right now" from
 	// "it managed to once".
@@ -41,10 +45,7 @@ type clusterResponse struct {
 }
 
 // toClusterResponse renders a cluster for a caller holding the given access.
-func toClusterResponse(cluster db.Cluster, k8sRole string, namespaces []string) clusterResponse {
-	if namespaces == nil {
-		namespaces = []string{}
-	}
+func toClusterResponse(cluster db.Cluster, user *db.User, grant db.UserClusterAccess) clusterResponse {
 	return clusterResponse{
 		ID:                cluster.ID,
 		Name:              cluster.Name,
@@ -57,12 +58,20 @@ func toClusterResponse(cluster db.Cluster, k8sRole string, namespaces []string) 
 		KubernetesVersion: cluster.KubernetesVersion,
 		LastCheckedAt:     cluster.LastCheckedAt,
 		CreatedAt:         cluster.CreatedAt,
-		K8sRole:           k8sRole,
-		Namespaces:        namespaces,
+		K8sRole:           grant.K8sRole,
+		Namespaces:        grant.NamespaceList(),
+		Scopes:            scopeViews(user, &cluster, grant),
 		ConnectionMode:    connectionMode(cluster),
 		AgentVersion:      cluster.AgentVersion,
 		AgentConnectedAt:  cluster.AgentConnectedAt,
 	}
+}
+
+// toAdminClusterResponse renders a cluster on a route only an administrator
+// reaches.
+func toAdminClusterResponse(cluster db.Cluster) clusterResponse {
+	return toClusterResponse(cluster, &db.User{SystemRole: db.SystemRoleAdmin},
+		db.UserClusterAccess{ClusterID: cluster.ID, K8sRole: db.K8sRoleClusterAdmin})
 }
 
 // connectionMode defaults clusters registered before Phase 2 to direct mode, so
@@ -121,12 +130,12 @@ func (s *server) listClusters(c *gin.Context) {
 
 	out := make([]clusterResponse, 0, len(clusters))
 	for _, cluster := range clusters {
-		grant, _ := effectiveGrant(c, user, &cluster, grants)
-		var namespaces []string
-		if !user.IsAdmin() {
-			namespaces = grant.NamespaceList()
+		grant, held := effectiveGrant(c, user, &cluster, grants)
+		if !held {
+			// It ended between the two reads, and a card would claim it still holds.
+			continue
 		}
-		out = append(out, s.withTunnelState(toClusterResponse(cluster, grant.K8sRole, namespaces)))
+		out = append(out, s.withTunnelState(toClusterResponse(cluster, user, grant)))
 	}
 
 	c.JSON(http.StatusOK, gin.H{"clusters": out})
@@ -169,16 +178,11 @@ func (s *server) loadAuthorizedCluster(
 
 // showCluster returns a single cluster the caller is authorized for.
 func (s *server) showCluster(c *gin.Context) {
-	user, cluster, grant, k8sRole, ok := s.loadAuthorizedCluster(c)
+	user, cluster, grant, _, ok := s.loadAuthorizedCluster(c)
 	if !ok {
 		return
 	}
-
-	var namespaces []string
-	if !user.IsAdmin() {
-		namespaces = grant.NamespaceList()
-	}
-	c.JSON(http.StatusOK, s.withTunnelState(toClusterResponse(*cluster, k8sRole, namespaces)))
+	c.JSON(http.StatusOK, s.withTunnelState(toClusterResponse(*cluster, user, grant)))
 }
 
 // checkCluster probes the target cluster and records the result.
@@ -212,7 +216,7 @@ func (s *server) checkCluster(c *gin.Context) {
 	cluster.KubernetesVersion = health.KubernetesVersion
 	cluster.LastCheckedAt = &health.CheckedAt
 
-	c.JSON(http.StatusOK, s.withTunnelState(toClusterResponse(*cluster, db.K8sRoleClusterAdmin, nil)))
+	c.JSON(http.StatusOK, s.withTunnelState(toAdminClusterResponse(*cluster)))
 }
 
 // probe establishes whether a cluster is reachable. For an agent-mode cluster
@@ -307,7 +311,7 @@ func (s *server) createCluster(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusCreated, s.withTunnelState(toClusterResponse(cluster, db.K8sRoleClusterAdmin, nil)))
+	c.JSON(http.StatusCreated, s.withTunnelState(toAdminClusterResponse(cluster)))
 }
 
 // patchClusterRequest edits what a cluster is *called*, never how it is
@@ -400,7 +404,7 @@ func (s *server) patchCluster(c *gin.Context) {
 	cluster.Environment = labels.Environment
 	cluster.Description = labels.Description
 
-	c.JSON(http.StatusOK, s.withTunnelState(toClusterResponse(*cluster, db.K8sRoleClusterAdmin, nil)))
+	c.JSON(http.StatusOK, s.withTunnelState(toAdminClusterResponse(*cluster)))
 }
 
 // deleteCluster removes a cluster registration (admin only).

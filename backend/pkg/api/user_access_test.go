@@ -82,8 +82,8 @@ func TestUserAccessMergesDirectAndGroupGrantsAndSaysWhy(t *testing.T) {
 	}
 	got := body.Clusters[0]
 
-	// More permissive wins on the role, and a cluster-wide grant erases the
-	// namespace narrowing — both are MergeAccess's rules, not this page's.
+	// The cluster-wide edit covers team-a too — MergeAccess's rule, not this
+	// page's.
 	if got.K8sRole != db.K8sRoleEdit {
 		t.Fatalf("expected the effective role %q, got %q", db.K8sRoleEdit, got.K8sRole)
 	}

@@ -498,8 +498,7 @@ func reconcileGrants(tx *gorm.DB, userID uint, rules []SSOGroupMapping) (int, er
 	}
 
 	// Several rules can name the same cluster — one for the environment, one for
-	// a specific team — so they are merged the same way a direct grant and an
-	// inherited one are: the stronger role wins and the scopes union.
+	// a specific team — so they are joined into the one row this sync stores.
 	desired := map[uint]UserClusterAccess{}
 	for _, rule := range rules {
 		if !slices.Contains([]string{K8sRoleView, K8sRoleEdit, K8sRoleClusterAdmin}, rule.TargetK8sRole) {
@@ -517,9 +516,7 @@ func reconcileGrants(tx *gorm.DB, userID uint, rules []SSOGroupMapping) (int, er
 				Source:     GrantSourceSSO,
 			}
 			if existing, ok := desired[cluster.ID]; ok {
-				merged := MergeAccess(existing, grant)
-				merged.Source = GrantSourceSSO
-				desired[cluster.ID] = merged
+				desired[cluster.ID] = joinDerived(existing, grant)
 				continue
 			}
 			desired[cluster.ID] = grant
@@ -578,6 +575,24 @@ func reconcileGrants(tx *gorm.DB, userID uint, rules []SSOGroupMapping) (int, er
 		}
 	}
 	return len(keep), nil
+}
+
+// joinDerived folds two directory rules for one cluster into one stored grant:
+// the stronger role over the union of the namespaces. That row is wider than the
+// rules it came from. A cluster-wide `view` rule and an `edit` rule for one
+// namespace are stored as `edit` everywhere, because the table holds one row per
+// user, cluster and source. Holding each rule to its own namespaces needs a row
+// for each, which this sync does not write.
+func joinDerived(a, b UserClusterAccess) UserClusterAccess {
+	if k8sRoleRank(b.K8sRole) > k8sRoleRank(a.K8sRole) {
+		a.K8sRole = b.K8sRole
+	}
+	if a.Namespaces == "" || b.Namespaces == "" {
+		a.Namespaces = ""
+		return a
+	}
+	a.Namespaces = JoinNamespaces(append(a.NamespaceList(), b.NamespaceList()...))
+	return a
 }
 
 // applySystemRole lets an IdP group carry the KubeMG administrator tier.

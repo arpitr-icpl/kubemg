@@ -75,6 +75,16 @@ describe('the disclosure', () => {
     expect(shellReach(state({ k8s_role: 'edit' }))).toContain('every namespace')
   })
 
+  it('says each scope with its own namespaces, and never joins them', () => {
+    const scopes = [
+      { role: 'edit', namespaces: ['shop'], source: 'jit' },
+      { role: 'view', namespaces: [], source: 'local' },
+    ]
+    expect(shellReach(state({ k8s_role: 'view', namespaces: [], scopes }))).toBe(
+      'Runs as you - view on every namespace; edit on shop',
+    )
+  })
+
   it('states both clocks and that nothing is kept', () => {
     const said = shellLifetime(state())
     expect(said).toContain('1 hour')

@@ -9,6 +9,7 @@ import { ClusterUnavailable } from '../components/ClusterUnavailable'
 import { LiveRefresh } from '../components/LiveRefresh'
 import { EventGroupRow } from '../components/EventGroupRow'
 import { Chip, Notice, SearchInput, Select, StatTile } from '../components/primitives'
+import { UnreadableNamespacesNotice } from '../components/UnreadableNamespacesNotice'
 import { TableSkeleton } from '../components/SkeletonLoader'
 import { ALL_NAMESPACES } from '../lib/resources'
 import { queryKey, useCachedQuery } from '../lib/query'
@@ -245,9 +246,7 @@ export function EventsTimeline() {
             neither available nor unavailable. Naming them is what stops a
             partial cluster being presented as the whole one. */}
         {loaded?.unreadable_namespaces?.length ? (
-          <Notice tone="warn">
-            Events in {loaded.unreadable_namespaces.join(', ')} could not be read.
-          </Notice>
+          <UnreadableNamespacesNotice what="Events" namespaces={loaded.unreadable_namespaces} />
         ) : null}
 
         {/*

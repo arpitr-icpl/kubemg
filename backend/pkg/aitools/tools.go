@@ -71,7 +71,7 @@ func nameParam(description string) param {
 var registry = []Tool{
 	{
 		Name: "clusters_list", Title: "List clusters",
-		Description: "List the clusters you may reach, with each one's id, environment, health, whether its agent is connected, and your role and namespaces on it.",
+		Description: "List the clusters you may reach, with each one's id, environment, health, whether its agent is connected, and your role and namespaces on it, by scope when the role differs between namespaces.",
 		run:         clustersList,
 	},
 	{
@@ -267,7 +267,18 @@ func keepEach(list []any, keys ...string) []any {
 
 // listNotes are what a list says about itself, carried over whole: which of it
 // is missing, and why.
-var listNotes = []string{"truncated", "truncated_at", "available", "reason"}
+var listNotes = []string{"truncated", "truncated_at", "available", "reason", "incomplete", "unreadable_namespaces"}
+
+// partial reports that a list left namespaces out because the person may not
+// read them, and says it the one way an assistant is told to look for: the
+// events timeline names the namespaces and has no word of its own for it.
+func partial(out map[string]any) bool {
+	left, _ := out["incomplete"].(bool)
+	if left = left || len(rows(out, "unreadable_namespaces")) > 0; left {
+		out["incomplete"] = true
+	}
+	return left
+}
 
 func scopeQuery(namespace string) url.Values {
 	query := url.Values{}
@@ -303,6 +314,9 @@ func clustersList(ctx context.Context, c *call) (any, error) {
 	for _, item := range rows(answer, "clusters") {
 		cluster := keep(item, "id", "name", "environment", "description", "status", "status_message",
 			"kubernetes_version", "k8s_role", "namespaces", "connection_mode", "agent_attached", "agent_version")
+		if held := scopeLines(item); len(held) > 1 {
+			cluster["scopes"] = held
+		}
 		if held := c.caller.ClusterID; held != 0 && number(cluster["id"]) != int(held) {
 			continue
 		}
@@ -315,6 +329,31 @@ func clustersList(ctx context.Context, c *call) (any, error) {
 		clusters = append(clusters, cluster)
 	}
 	return map[string]any{"clusters": clusters}, nil
+}
+
+// scopeLines are the places a person holds a role on one cluster, a line each.
+// k8s_role is only the summary: with two grants the role depends on where. In
+// words, because an empty list of namespaces, which means all of them, would be
+// pruned from the answer.
+func scopeLines(cluster any) []any {
+	held, _ := cluster.(map[string]any)
+	lines := []any{}
+	for _, item := range rows(held, "scopes") {
+		scope, _ := item.(map[string]any)
+		where := []string{}
+		for _, namespace := range rows(scope, "namespaces") {
+			where = append(where, text(namespace))
+		}
+		line := text(scope["role"]) + " on the whole cluster"
+		if len(where) > 0 {
+			line = text(scope["role"]) + " in " + strings.Join(where, ", ")
+		}
+		if until := text(scope["expires_at"]); until != "" {
+			line += " until " + until
+		}
+		lines = append(lines, line)
+	}
+	return lines
 }
 
 func resourcesList(ctx context.Context, c *call) (any, error) {
@@ -371,15 +410,16 @@ func resourcesList(ctx context.Context, c *call) (any, error) {
 		}
 	}
 
-	out := keep(answer, append(slices.Clone(listNotes), "events_available", "unreadable_namespaces")...)
+	out := keep(answer, append(slices.Clone(listNotes), "events_available")...)
 	if kind == "events" {
 		// There it counts events rather than saying whether there are any.
 		delete(out, "available")
 	}
 	out["kind"] = kind
 	limited(out, "items", list, c.num("limit", 100))
-	if cut, _ := answer["truncated"].(bool); cut {
-		// The cluster's own list was cut too, so the count above is not the count.
+	if cut, _ := answer["truncated"].(bool); partial(out) || cut {
+		// The server's own list is not the whole one, so the count above is not
+		// the count.
 		delete(out, "total")
 	}
 	return out, nil
@@ -630,6 +670,7 @@ func helmReleases(ctx context.Context, c *call) (any, error) {
 		return nil, err
 	}
 	out := keep(answer, listNotes...)
+	partial(out)
 	out["releases"] = keepEach(rows(answer, "releases"), "name", "namespace", "chart_name", "chart_version",
 		"app_version", "revision", "status", "description", "updated_at")
 	return out, nil

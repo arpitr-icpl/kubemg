@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -79,6 +80,11 @@ type Event struct {
 	// read to find out what it would have caught, and only then is it armed.
 	GuardrailPolicy string
 	GuardrailAction string
+
+	// Application and ApplicationLevel are what let the call through, or refused
+	// it, where no grant on the cluster covered it. See db.AuditEvent.
+	Application      string
+	ApplicationLevel string
 
 	// Diff is the field-level structural diff of a manifest write (see
 	// pkg/objdiff), already JSON-encoded by the caller that computed it —
@@ -180,6 +186,12 @@ func (a *SlogAuditor) Record(ctx context.Context, event Event) {
 			slog.String("guardrail_action", event.GuardrailAction),
 		)
 	}
+	if event.Application != "" {
+		attrs = append(attrs,
+			slog.String("application", event.Application),
+			slog.String("application_level", event.ApplicationLevel),
+		)
+	}
 	if event.BytesOut != 0 || event.BytesIn != 0 {
 		attrs = append(attrs,
 			slog.Int64("bytes_out", event.BytesOut),
@@ -208,6 +220,9 @@ func VerbFor(method, path string) string {
 	switch parsed.Subresource {
 	case "exec", "attach", "portforward":
 		return parsed.Subresource
+	}
+	if method == http.MethodGet && parsed.Legacy == "watch" {
+		return "watch"
 	}
 
 	switch method {
@@ -255,11 +270,73 @@ type APIPath struct {
 	// Subresource is the trailing segment for calls like pods/log or pods/exec,
 	// the ones an auditor cares about most.
 	Subresource string
+	// Legacy is the word an older spelling put before the address: "watch",
+	// "proxy" or "redirect". The other fields read the same as for the spelling
+	// that replaced it. See legacyPrefix.
+	Legacy string
+}
+
+// legacyPrefix is the verb an older client writes in front of the address, or
+// "": /api/v1/watch/namespaces/<ns>/secrets for a watch, and the same with
+// proxy or redirect. parts is the path after its group and version.
+//
+// The API server takes the word off, reads the rest as an address and
+// authorizes the call there. Read any other way here, a call into a namespace
+// looks like one on a cluster object named "watch", and no check on the
+// namespace or on Secrets sees it. redirect was only ever served for the core
+// group; elsewhere it can be the name of a custom resource.
+func legacyPrefix(parts []string, core bool) string {
+	if len(parts) < 2 {
+		return ""
+	}
+	switch parts[0] {
+	case "watch", "proxy":
+		return parts[0]
+	case "redirect":
+		if core {
+			return parts[0]
+		}
+	}
+	return ""
+}
+
+// currentSpelling rewrites a path in an older spelling as a client would write
+// it today, and answers any other path unchanged.
+func currentSpelling(path string) string {
+	parsed := ParsePath(path)
+	if parsed.Legacy == "" {
+		return path
+	}
+	bare, query, hasQuery := strings.Cut(path, "?")
+	segments := strings.Split(strings.Trim(bare, "/"), "/")
+	root := 3
+	if segments[0] == "api" {
+		root = 2
+	}
+	rest := slices.Clone(segments[root+1:])
+	if parsed.Legacy == "watch" {
+		if hasQuery && query != "" {
+			query += "&"
+		}
+		query, hasQuery = query+"watch=true", true
+	} else {
+		// The word follows the object it is asked of.
+		object := 2
+		if parsed.Namespace != "" {
+			object = 4
+		}
+		rest = slices.Insert(rest, min(object, len(rest)), parsed.Legacy)
+	}
+	out := "/" + strings.Join(append(segments[:root:root], rest...), "/")
+	if hasQuery {
+		out += "?" + query
+	}
+	return out
 }
 
 // ParsePath decomposes a Kubernetes API path. It handles both the legacy core
 // group (/api/v1/…) and the grouped APIs (/apis/<group>/<version>/…), with or
-// without a namespace scope.
+// without a namespace scope, and the older spellings legacyPrefix names.
 func ParsePath(path string) APIPath {
 	if i := strings.IndexByte(path, '?'); i >= 0 {
 		path = path[:i]
@@ -272,6 +349,7 @@ func ParsePath(path string) APIPath {
 		}
 	}
 
+	core := len(parts) > 0 && parts[0] == "api"
 	// Drop the API root so both /api/v1/… and /apis/g/v1/… leave the same tail.
 	switch {
 	case len(parts) >= 2 && parts[0] == "api":
@@ -282,7 +360,10 @@ func ParsePath(path string) APIPath {
 		return APIPath{}
 	}
 
-	var out APIPath
+	out := APIPath{Legacy: legacyPrefix(parts, core)}
+	if out.Legacy != "" {
+		parts = parts[1:]
+	}
 	if len(parts) >= 2 && parts[0] == "namespaces" && len(parts) != 2 {
 		// /namespaces/<ns>/<resource>… — a namespace-scoped call. A bare
 		// /namespaces/<ns> is an operation *on* the namespace object instead,
@@ -299,6 +380,10 @@ func ParsePath(path string) APIPath {
 	}
 	if len(parts) > 2 {
 		out.Subresource = parts[2]
+	}
+	if out.Legacy == "proxy" || out.Legacy == "redirect" {
+		// What follows the object is the proxied path.
+		out.Subresource = out.Legacy
 	}
 	return out
 }

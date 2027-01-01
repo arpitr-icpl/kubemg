@@ -36,6 +36,7 @@ import {
 import { useAuth } from '../state/auth-context'
 import { useConfirm } from '../state/confirm-context'
 import { useResult } from '../state/result-context'
+import { MergeImpactNotice } from '../components/MergeImpactNotice'
 import { DOCS } from '../lib/docs'
 
 const SYSTEM_ROLES: SystemRole[] = ['superadmin', 'admin', 'user']
@@ -203,6 +204,7 @@ export function UserManagement() {
       <div className="flex min-w-0 flex-col gap-4">
         {error ? <Notice tone="error">{error}</Notice> : null}
         {rowError ? <Notice tone="error">{rowError}</Notice> : null}
+        <MergeImpactNotice />
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <StatTile icon={UsersIcon} label="Accounts" value={users.length} />

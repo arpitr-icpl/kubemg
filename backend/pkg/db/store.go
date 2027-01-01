@@ -133,9 +133,10 @@ func (s *Store) ClustersForUser(ctx context.Context, user *User) ([]Cluster, err
 const liveGrantCond = "expires_at IS NULL OR expires_at > ?"
 
 // AccessForUser returns the user's effective cluster grants keyed by cluster
-// ID: direct grants merged with everything inherited from their groups. The
-// more permissive grant wins, so adding someone to a group can never take
-// access away.
+// ID: direct grants together with everything inherited from their groups. Each
+// grant counts only where it was given (see UserClusterAccess.At), and the
+// strongest one covering a place wins there, so adding someone to a group can
+// never take access away.
 //
 // Two things are resolved here rather than by any caller, and both are the whole
 // authorization decision for a proxied call:
@@ -144,8 +145,8 @@ const liveGrantCond = "expires_at IS NULL OR expires_at > ?"
 //     its window ends, whether or not the sweeper has got round to deleting the
 //     row, because this is the read every proxied request goes through.
 //   - A user may hold several direct rows for one cluster — a standing grant, a
-//     federated one, a live elevation — so they are *merged* rather than one
-//     overwriting another. Overwriting would make the answer depend on row order,
+//     federated one, a live elevation — so they are *kept side by side* rather than
+//     one overwriting another. Overwriting would make the answer depend on row order,
 //     which is how an elevation would silently take away the access it was
 //     supposed to add.
 func (s *Store) AccessForUser(ctx context.Context, userID uint) (map[uint]UserClusterAccess, error) {
@@ -183,18 +184,10 @@ func (s *Store) AccessForUser(ctx context.Context, userID uint) (map[uint]UserCl
 		out[g.ClusterID] = g
 	}
 	for _, g := range inherited {
-		candidate := UserClusterAccess{
-			UserID:     userID,
-			ClusterID:  g.ClusterID,
-			K8sRole:    g.K8sRole,
-			Namespaces: g.Namespaces,
-		}
 		// A group grant is also a team identity on *this* cluster, and only on
 		// this one: the Kubernetes name rides on the grant it came from, so a
 		// group that holds no grant here is never carried to it.
-		if g.GroupName != "" {
-			candidate.TeamGroups = []string{g.GroupName}
-		}
+		candidate := InheritedAccess(userID, g.GroupClusterAccess, g.GroupName)
 		if existing, ok := out[g.ClusterID]; ok {
 			out[g.ClusterID] = MergeAccess(existing, candidate)
 			continue
@@ -461,6 +454,6 @@ func (s *Store) DeleteCluster(ctx context.Context, id uint) error {
 		if err := tx.Where("cluster_id = ?", id).Delete(&JitRequest{}).Error; err != nil {
 			return fmt.Errorf("delete jit requests: %w", err)
 		}
-		return nil
+		return deleteApplicationsOnCluster(tx, id)
 	})
 }

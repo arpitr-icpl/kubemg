@@ -45,6 +45,7 @@ import type { Cluster, Environment, JitRequest } from '../api/types'
 import { FleetStrip } from './FleetStrip'
 import { LinkStatus } from './LinkStatus'
 import { Button } from './primitives'
+import { accessLines, accessScopes, scopePlace } from '../lib/access'
 import { developerFigures } from '../lib/fleetStrip'
 import type { StripCounts } from '../lib/fleetStrip'
 import { clusterHref, hasTunnel } from '../lib/navigation'
@@ -73,7 +74,7 @@ const RECENT_SHOWN = 3
  * column exists to say while repeating what the glyph and the name already do.
  */
 function namespaceReading(cluster: Cluster): string {
-  return cluster.namespaces.length === 0 ? 'all namespaces' : cluster.namespaces.join(', ')
+  return accessScopes(cluster).map(scopePlace).join('; ')
 }
 
 /**
@@ -135,9 +136,11 @@ function RecentCluster({ cluster }: { cluster: Cluster }) {
           {cluster.name}
         </span>
       </span>
-      <span className="truncate font-data text-meta text-muted">
-        {cluster.k8s_role} · {namespaceReading(cluster)}
-      </span>
+      {accessLines(cluster).map((line) => (
+        <span key={line} className="truncate font-data text-meta text-muted" title={line}>
+          {line}
+        </span>
+      ))}
       {cluster.status === 'unhealthy' ? (
         <span className="truncate text-meta text-danger">{statusReading(cluster)}</span>
       ) : null}
@@ -153,6 +156,7 @@ function RecentCluster({ cluster }: { cluster: Cluster }) {
 
 function ClusterRow({ cluster }: { cluster: Cluster }) {
   const failing = cluster.status === 'unhealthy'
+  const lines = accessLines(cluster)
 
   return (
     <li>
@@ -178,22 +182,37 @@ function ClusterRow({ cluster }: { cluster: Cluster }) {
           </span>
         </span>
 
-        <span className="col-start-2 flex min-w-0 flex-col gap-0.5 sm:col-start-3">
-          <span className="label">Your role</span>
-          <span className="truncate font-data text-body text-fg">
-            {cluster.k8s_role}
+        {/* One role has a column of its own. Several cannot: each holds only in
+            its own namespaces, so the two are read together. */}
+        {lines.length > 1 ? (
+          <span className="col-start-2 flex min-w-0 flex-col gap-0.5 sm:col-span-2 sm:col-start-3">
+            <span className="label">Your access</span>
+            {lines.map((line) => (
+              <span key={line} className="truncate font-data text-body text-fg" title={line}>
+                {line}
+              </span>
+            ))}
           </span>
-        </span>
+        ) : (
+          <>
+            <span className="col-start-2 flex min-w-0 flex-col gap-0.5 sm:col-start-3">
+              <span className="label">Your role</span>
+              <span className="truncate font-data text-body text-fg">
+                {accessScopes(cluster)[0]?.role ?? 'none'}
+              </span>
+            </span>
 
-        <span className="col-start-2 flex min-w-0 flex-col gap-0.5 sm:col-start-4">
-          <span className="label">Namespaces</span>
-          <span
-            className="truncate font-data text-meta text-muted"
-            title={namespaceReading(cluster)}
-          >
-            {namespaceReading(cluster)}
-          </span>
-        </span>
+            <span className="col-start-2 flex min-w-0 flex-col gap-0.5 sm:col-start-4">
+              <span className="label">Namespaces</span>
+              <span
+                className="truncate font-data text-meta text-muted"
+                title={namespaceReading(cluster)}
+              >
+                {namespaceReading(cluster)}
+              </span>
+            </span>
+          </>
+        )}
 
         <span className="col-start-3 inline-flex items-center gap-1 self-center text-meta font-semibold whitespace-nowrap text-faint group-hover:text-accent sm:col-start-5">
           {hasTunnel(cluster) ? 'Explore' : 'Open cluster'}

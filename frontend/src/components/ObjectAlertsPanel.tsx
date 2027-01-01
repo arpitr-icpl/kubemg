@@ -18,6 +18,7 @@ import {
   alertTone,
   severityTone,
 } from '../lib/alerting'
+import { mayWrite } from '../lib/access'
 import { queryKey, useCachedQuery } from '../lib/query'
 import { useConfirm } from '../state/confirm-context'
 import { useResult } from '../state/result-context'
@@ -151,12 +152,16 @@ export function ObjectAlertsPanel({
                     {alarm.note ? ` · ${alarm.note}` : ''}
                   </p>
                 </div>
-                <IconButton label="Change alarm" onClick={() => onEdit(alarm)}>
-                  <Pencil aria-hidden="true" className="size-4" />
-                </IconButton>
-                <IconButton label="Delete alarm" tone="danger" onClick={() => void remove(alarm)}>
-                  <Trash2 aria-hidden="true" className="size-4" />
-                </IconButton>
+                {mayWrite(cluster, alarm.namespace) ? (
+                  <>
+                    <IconButton label="Change alarm" onClick={() => onEdit(alarm)}>
+                      <Pencil aria-hidden="true" className="size-4" />
+                    </IconButton>
+                    <IconButton label="Delete alarm" tone="danger" onClick={() => void remove(alarm)}>
+                      <Trash2 aria-hidden="true" className="size-4" />
+                    </IconButton>
+                  </>
+                ) : null}
               </li>
             ))}
           </ul>

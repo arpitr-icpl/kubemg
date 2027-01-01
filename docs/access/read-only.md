@@ -14,13 +14,13 @@ Let an AI assistant, a script or a colleague at your keyboard look at a cluster 
 
 ## What a read is
 
-Both do the same thing to a call. Your role on the cluster is lowered to `view`, whatever it was - administrator, `edit`, or a [just-in-time elevation](jit.md) that is still running - and your [team groups](model.md#team-groups) are left off the call. kubemg then refuses by itself, before the cluster is asked:
+Both do the same thing to a call. Every role you hold on the cluster is lowered to `view`, in each place you hold it, whatever it was - administrator, `edit`, or a [just-in-time elevation](jit.md) that is still running - and your [team groups](model.md#team-groups) are left off the call. kubemg then refuses by itself, before the cluster is asked:
 
 - everything that is not a `GET`, including a server-side dry run;
 - `exec`, `attach`, `port-forward` and every `proxy` path, although they start as a `GET`;
 - any read of a Secret, so also Helm releases, which are stored in Secrets.
 
-`kubectl auth can-i VERB RESOURCE` still works. `kubectl auth can-i --list` does not.
+`kubectl auth can-i VERB RESOURCE` still works for somebody with a cluster-wide grant ([why](model.md#known-limits)). `kubectl auth can-i --list` does not.
 
 Because the role is `view`, an administrator also stops seeing the cluster's RBAC objects. Nodes, node metrics, persistent volumes and storage classes stay readable for somebody who holds `cluster-admin` on the whole cluster, once its agent package is [re-applied and confirmed](../clusters/agent.md#the-read-only-group). Before that they are hidden too. Nobody sees more in read-only than they do without it.
 

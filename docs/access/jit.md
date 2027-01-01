@@ -25,7 +25,7 @@ A request is refused before it is stored when:
 
 - another **pending** request exists for that cluster (one open ask per cluster);
 - a **live** elevation already exists for that cluster;
-- your **standing** access already covers what you ask for.
+- your **standing** access already covers what you ask for, in every namespace you name. `edit` in one namespace does not stop a request for `edit` in another.
 
 `GET /api/v1/jit/requests` returns the requests plus `pending`, `durations`, `statuses`, `roles`, and two booleans for the caller, `can_approve` and `scoped_to_me`. Each request carries `status`, `approver_username`, `approver_comment`, `approved_at`, `expires_at`, `active` and `remaining_seconds`; the last two are resolved server-side with the gateway's own clock, so a countdown cannot disagree with enforcement. A non-admin sees only their own requests, and `user_id` can narrow but never widen that.
 
@@ -46,7 +46,7 @@ POST /api/v1/jit/requests/:id/approve
 
 `reject` and `revoke` take the same body (the `comment` is optional on all three) and return the same request shape.
 
-Approval writes a **separate grant row** (`source = jit`, with its own expiry), never an edit of the standing one. It is merged by [effective access](model.md#effective-access): standing `view` plus a bounded `cluster-admin` elevation is `cluster-admin` for the window, and the `view` grant is unaffected when it ends.
+Approval writes a **separate grant row** (`source = jit`, with its own expiry), never an edit of the standing one. It counts beside the others in [effective access](model.md#effective-access), and only in the namespaces it was approved for: standing `view` plus a `cluster-admin` elevation on `team-a` is `cluster-admin` in `team-a` for the window and `view` elsewhere, and the `view` grant is unaffected when it ends.
 
 ### What an approver sees
 

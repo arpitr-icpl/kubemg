@@ -123,6 +123,8 @@ just the status:
 | A fixed sentence: `namespace <ns> is outside your granted scope`, `no access to this cluster`, `this token may only be used against its cluster's kubectl proxy`, or a guardrail's message | kubemg | The call never reached the cluster. |
 | Kubernetes' own words, e.g. `pods is forbidden: User "kubemg:dev@corp" cannot list resource "pods"…` | The cluster's RBAC | The call reached the API server. The kubemg grant is fine but the `kubemg:view`/`edit`/`cluster-admin` bindings do not cover it. Check the agent's RBAC manifests were applied and are current, especially after an upgrade. |
 
+With access to an application the sentences are different: see [Access to an application](#access-to-an-application).
+
 **`kubectl exec` fails with `kubemg lost the session before the command finished`.**
 
 - Cause: the session's tunnel went away while the command was running: the
@@ -142,6 +144,35 @@ just the status:
 - Fix: slow the caller down, spread the work across time, or - if the load is
   legitimate - raise the limit under **Settings → General**. An open shell,
   `exec`, `logs -f` or `port-forward` is never cut off by it.
+
+## Access to an application
+
+What somebody with [access to an application](../access/applications.md) may see, in the console or in `kubectl`:
+
+| Message | Meaning | What to do |
+| --- | --- | --- |
+| `your access is to applications in <ns>; name one of those namespaces` | The call named no namespace, or asked for something outside namespaces, such as nodes | Add `-n <ns>` |
+| `namespace <ns> holds none of your applications` | The namespace is wrong, or the access is for another one | Use a namespace shown in `kubemg clusters` |
+| `<resource> "<name>" does not exist, or is not part of an application you can open` | Either of the two. kubemg does not say which | Run `kubectl get pods` again: pod names change at each update. An administrator can look under **Not in an application** |
+| `your access here is Logs only, which covers pods and their logs, not <resource>` | The level is too low | Name the pod itself, or ask for Viewer |
+| `access to an application does not include <resource>` | No level includes it. `helm` ends here, with `secrets` | Ask for a grant on the namespace if it is needed |
+| `access to an application only reads; this request would change something` | A change, a terminal, a file copy or a port-forward | The same |
+| `access to an application does not include watching; run the command again to refresh` | `kubectl get -w`, `k9s` and similar tools | Run the command without `-w` |
+| `no access to this cluster` | The access has ended or was removed | Ask an administrator |
+| `kubemg could not find out which application owns these objects; try again` | An owner could not be read, so kubemg shows nothing instead of a short list | Try again, then check that the agent is connected. The reason is on the `kubemg:application-reader` record in the audit trail |
+| `the namespace has more <resource> than kubemg reads to find out which are yours` | More than about 20,000 objects of that kind | List without a selector. For one log, an ordinary grant is needed |
+| `with access to an application kubemg answers in JSON only; ask for application/json` | A client that accepts only another format | Set the client to JSON |
+| `the cluster does not allow this read` | The cluster's own rules refused it | Check what `kubemg:view` may read on that cluster |
+
+What an administrator may see when saving an application:
+
+| Message | What to do |
+| --- | --- |
+| `<object> belongs to the Helm release <name>; add that release instead` | Tick the release |
+| `<object> belongs to <owner>; add that instead` | Tick the owner |
+| `<item> in <ns> already belongs to <application>` | Remove it there first. An item is in one application only |
+| `<cluster> is registered for direct API access, so kubemg cannot limit anyone to an application on it` | Connect the cluster through the agent |
+| `kubemg could not check <object> on <cluster>, so it was not added` | Check that the cluster is connected, then save again |
 
 ## The console
 

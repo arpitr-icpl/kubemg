@@ -16,7 +16,7 @@ All fields are optional. `ttl_seconds` defaults to 1 hour. `namespace` defaults 
 
 While your [read-only mode](read-only.md#read-only-mode) covers a direct-mode cluster, no kubeconfig is issued for it (`403`).
 
-The response carries the file (`kubeconfig`, `filename`), `expires_at`, `k8s_role`, `connection_mode`, `server`, `service_account` (direct mode only) and a `warning` when something needs fixing.
+The response carries the file (`kubeconfig`, `filename`), `expires_at`, `k8s_role` (your role in the file's namespace; it can differ in others), `connection_mode`, `server`, `service_account` (direct mode only) and a `warning` when something needs fixing.
 
 <figure markdown>
   ![The kubeconfig sheet](../assets/screenshots/kubeconfig-sheet.png)

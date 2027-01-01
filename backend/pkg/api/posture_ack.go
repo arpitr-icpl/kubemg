@@ -63,16 +63,26 @@ type postureAckRequest struct {
 }
 
 // requirePostureWriteGrant gates who may acknowledge (or unacknowledge) a
-// finding. See the file header: a `view` grant may read every finding a
-// scan produces and may not silence any of them.
-func (s *server) requirePostureWriteGrant(c *gin.Context, grant db.UserClusterAccess) bool {
-	if db.K8sRoleLeast(grant.K8sRole) {
-		c.JSON(http.StatusForbidden, gin.H{
-			"error": "acknowledging a posture finding needs edit access to this cluster, not just view or a custom role",
-		})
-		return false
+// finding in a namespace. See the file header: a `view` grant may read every
+// finding a scan produces and may not silence any of them. Edit in another
+// namespace is no answer for this one.
+func (s *server) requirePostureWriteGrant(c *gin.Context, grant db.UserClusterAccess, namespace string) bool {
+	if namespace != "" {
+		if _, resolved := s.scopedNamespace(c, grant, namespace); !resolved {
+			return false
+		}
 	}
-	return true
+	if canEdit(grant, namespace) {
+		return true
+	}
+	where := "this cluster"
+	if namespace != "" {
+		where = "namespace " + namespace
+	}
+	c.JSON(http.StatusForbidden, gin.H{
+		"error": "acknowledging a posture finding needs edit access to " + where + ", not just view",
+	})
+	return false
 }
 
 // recordPostureAudit writes one audit row for an acknowledgement write, on the
@@ -112,10 +122,6 @@ func (s *server) acknowledgePostureFinding(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if !s.requirePostureWriteGrant(c, grant) {
-		return
-	}
-
 	var req postureAckRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "the acknowledgement could not be read"})
@@ -127,6 +133,9 @@ func (s *server) acknowledgePostureFinding(c *gin.Context) {
 	req.Rule = strings.TrimSpace(req.Rule)
 	req.Reason = strings.TrimSpace(req.Reason)
 
+	if !s.requirePostureWriteGrant(c, grant, req.Namespace) {
+		return
+	}
 	if req.Kind == "" || req.Name == "" || req.Rule == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "kind, name and rule are all required"})
 		return
@@ -145,11 +154,6 @@ func (s *server) acknowledgePostureFinding(c *gin.Context) {
 	if len(req.Reason) > maxAckReasonLength {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "that reason is too long"})
 		return
-	}
-	if req.Namespace != "" {
-		if _, resolved := s.scopedNamespace(c, grant, req.Namespace); !resolved {
-			return
-		}
 	}
 
 	ack := db.PostureAcknowledgement{
@@ -178,14 +182,13 @@ func (s *server) unacknowledgePostureFinding(c *gin.Context) {
 	if !ok {
 		return
 	}
-	if !s.requirePostureWriteGrant(c, grant) {
-		return
-	}
-
 	kind := strings.TrimSpace(c.Query("kind"))
 	namespace := strings.TrimSpace(c.Query("namespace"))
 	name := strings.TrimSpace(c.Query("name"))
 	rule := strings.TrimSpace(c.Query("rule"))
+	if !s.requirePostureWriteGrant(c, grant, namespace) {
+		return
+	}
 	if kind == "" || name == "" || rule == "" {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "kind, name and rule are all required"})
 		return

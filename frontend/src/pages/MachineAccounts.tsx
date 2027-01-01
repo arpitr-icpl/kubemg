@@ -37,6 +37,8 @@ import {
   Th,
   TextInput,
 } from '../components/primitives'
+import { ScopeLines } from '../components/ScopeLines'
+import { accessScopes } from '../lib/access'
 import { relativeAge } from '../lib/time'
 import { useConfirm } from '../state/confirm-context'
 import { useResult } from '../state/result-context'
@@ -237,11 +239,13 @@ export function MachineAccounts() {
                         <span className="text-body text-warn">no cluster access</span>
                       ) : (
                         <span className="flex flex-wrap gap-1">
-                          {row.access.map((grant) => (
-                            <Pill key={grant.cluster_id} tone="idle" dot={false}>
-                              {grant.cluster_name} · {grant.k8s_role}
-                            </Pill>
-                          ))}
+                          {row.access.flatMap((grant) =>
+                            [...new Set(accessScopes(grant).map((scope) => scope.role))].map((role) => (
+                              <Pill key={`${grant.cluster_id}/${role}`} tone="idle" dot={false}>
+                                {grant.cluster_name} · {role}
+                              </Pill>
+                            )),
+                          )}
                         </span>
                       )}
                     </Td>
@@ -591,12 +595,7 @@ function MachineAccountSheet({
                 className="flex items-center gap-3 rounded-control border border-line-soft px-3 py-2"
               >
                 <span className="font-data text-body text-fg">{entry.cluster_name}</span>
-                <Pill tone="idle" dot={false}>{entry.k8s_role}</Pill>
-                <span className="truncate text-meta text-muted">
-                  {entry.namespaces.length > 0
-                    ? entry.namespaces.join(', ')
-                    : 'every namespace the role allows'}
-                </span>
+                <ScopeLines access={entry} />
                 <span className="ml-auto">
                   <IconButton
                     label={`Revoke access to ${entry.cluster_name}`}

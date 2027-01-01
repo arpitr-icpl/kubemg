@@ -10,6 +10,7 @@ import {
   unacknowledgePostureFinding,
 } from '../api/client'
 import type { PostureFinding } from '../api/types'
+import { holdsEdit } from '../lib/access'
 import { DOCS } from '../lib/docs'
 import { AppShell } from '../components/AppShell'
 import { ClusterUnavailable } from '../components/ClusterUnavailable'
@@ -357,6 +358,7 @@ export function SecurityPosture() {
                     key={`${finding.kind}/${finding.namespace ?? ''}/${finding.name}/${finding.rule}/${finding.container ?? ''}/${i}`}
                     clusterId={cluster!.id}
                     finding={finding}
+                    writable={holdsEdit(cluster!, finding.namespace)}
                     titled={grouping !== 'rule'}
                     onAcknowledge={() => setAcking(finding)}
                     onUnacknowledge={async () => {
@@ -415,6 +417,7 @@ function PSSBadge({ finding }: { finding: PostureFinding }) {
 function FindingRow({
   clusterId,
   finding,
+  writable,
   titled,
   onAcknowledge,
   onUnacknowledge,
@@ -422,6 +425,8 @@ function FindingRow({
   clusterId: number
   finding: PostureFinding
   /** Whether the row names its rule, or the group heading already has. */
+  /** Whether the person's role in the finding's namespace may acknowledge it. */
+  writable: boolean
   titled: boolean
   onAcknowledge: () => void
   onUnacknowledge: () => Promise<void>
@@ -477,7 +482,7 @@ function FindingRow({
       </div>
 
       <div className="shrink-0">
-        {finding.acknowledged ? (
+        {!writable ? null : finding.acknowledged ? (
           <Button
             size="sm"
             disabled={busy}

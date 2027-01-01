@@ -35,6 +35,7 @@ import {
 import type { Tone } from '../lib/status'
 import { isTimeRange } from '../lib/timerange'
 import { relativeAge } from '../lib/time'
+import { onlyApplications } from '../lib/applications'
 import { useAuth } from '../state/auth-context'
 import { useConfirm } from '../state/confirm-context'
 import { useResult } from '../state/result-context'
@@ -431,6 +432,7 @@ function expiryTitle(row: IssuedKubeconfig): string {
  * an AI assistant, where this server takes one.
  */
 function CommandLinePanel() {
+  const { user } = useAuth()
   const [policy, setPolicy] = useState<KubeconfigPolicy | null>(null)
   useEffect(() => {
     let live = true
@@ -448,7 +450,7 @@ function CommandLinePanel() {
       <Panel title="Use the command line" bodyClassName="p-4">
         <CliCommands serverURL={policy?.server_url ?? ''} fingerprints={policy?.tls_fingerprints} showInstall />
       </Panel>
-      {policy?.mcp_enabled ? <AssistantSetup serverURL={policy.server_url ?? ''} /> : null}
+      {policy?.mcp_enabled && !onlyApplications(user) ? <AssistantSetup serverURL={policy.server_url ?? ''} /> : null}
     </>
   )
 }

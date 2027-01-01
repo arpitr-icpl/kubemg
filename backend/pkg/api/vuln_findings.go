@@ -91,7 +91,8 @@ func vulnVisible(user *db.User, grant db.UserClusterAccess) bool {
 	if user.IsAdmin() {
 		return true
 	}
-	return grant.K8sRole == db.K8sRoleClusterAdmin && len(grant.NamespaceList()) == 0
+	wide, ok := grant.At("")
+	return ok && wide.K8sRole == db.K8sRoleClusterAdmin
 }
 
 // vulnFindingsCluster loads the cluster for a findings route and decides the

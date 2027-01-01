@@ -27,6 +27,7 @@ import { VerbPicker } from '../components/VerbPicker'
 import type { VerbGroup } from '../components/VerbPicker'
 import { AuditRecordSheet } from '../components/AuditRecordSheet'
 import { ManifestDiffView } from '../components/ManifestDiffView'
+import { APPLICATION_VERBS, verbName } from '../lib/auditVerbs'
 import { AUDIT_VIA, viaLabel } from '../lib/auditVia'
 import { nameBesidePath } from '../lib/fleet'
 import { useUrlFlag, useUrlList, useUrlText } from '../lib/urlState'
@@ -91,6 +92,7 @@ const VERB_GROUPS: readonly VerbGroup[] = [
       'group-k8s-name',
     ],
   },
+  { label: 'Applications', verbs: APPLICATION_VERBS },
   {
     label: 'Account and security',
     verbs: [
@@ -614,7 +616,7 @@ export function AuditTrail() {
                       {event.streaming ? (
                         <Radio aria-hidden="true" className="size-3 shrink-0 text-accent" />
                       ) : null}
-                      {event.verb}
+                      {verbName(event.verb)}
                     </span>
                   </Td>
                   <Td className="hidden truncate font-data text-meta text-muted lg:table-cell">

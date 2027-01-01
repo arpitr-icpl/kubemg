@@ -1,9 +1,9 @@
 package api
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 	"strings"
 
@@ -111,6 +111,21 @@ func (s *server) uninstallHelmRelease(c *gin.Context) {
 	if !ok {
 		return
 	}
+	// Discovery says which kinds have a namespace, so the role at each object's
+	// own place is asked for here, still before the first delete.
+	unproven, ok := mayWriteRelease(c, cluster, grant, discovery, namespace, objects)
+	if !ok {
+		return
+	}
+	calls := removalCalls(discovery, objects)
+	for _, revision := range revisions {
+		if name := helmSecretName(revision.secret); name != "" {
+			calls = append(calls, plannedCall{"Secret/" + name, http.MethodDelete, revisionPath(namespace, revision)})
+		}
+	}
+	if !s.mayCall(c, user, cluster, grant, calls) {
+		return
+	}
 
 	reports := make([]objectReport, 0, len(objects)+len(revisions))
 	complete := true
@@ -119,6 +134,11 @@ func (s *server) uninstallHelmRelease(c *gin.Context) {
 		// revision dropped: Background propagation, and a 404 read as the
 		// desired state reached by somebody else rather than as a failure.
 		report := s.removeObject(c, user, cluster, grant, discovery, object)
+		if unproven && report.refused && !changedAnything(reports) {
+			// Going on could remove some of the release and not the rest.
+			writeRefusedAtOnce(c, report, nil)
+			return
+		}
 		if report.Action != actionDeleted {
 			complete = false
 		}
@@ -210,15 +230,8 @@ func (s *server) removeHelmRevisions(c *gin.Context, user *db.User, cluster *db.
 			continue
 		}
 
-		where := secretNamespace(revision.secret)
-		if where == "" {
-			where = namespace
-		}
-		path := fmt.Sprintf("/api/v1/namespaces/%s/secrets/%s",
-			url.PathEscape(where), url.PathEscape(name))
-
 		resp, err := s.proxy.Call(c.Request.Context(), user, cluster, grant,
-			http.MethodDelete, path, nil, nil)
+			http.MethodDelete, revisionPath(namespace, revision), nil, nil)
 		switch {
 		case err != nil:
 			report.Action, report.Message = actionFailed, callFailureMessage(err)
@@ -235,6 +248,11 @@ func (s *server) removeHelmRevisions(c *gin.Context, user *db.User, cluster *db.
 		reports = append(reports, report)
 	}
 	return reports
+}
+
+// revisionPath is where one stored revision is.
+func revisionPath(namespace string, revision helmStoredRevision) string {
+	return releaseSecretPath(cmp.Or(secretNamespace(revision.secret), namespace), helmSecretName(revision.secret))
 }
 
 // helmSecretName reads a stored revision's Secret name.

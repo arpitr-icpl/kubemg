@@ -114,7 +114,7 @@ governs.
 | `GET /auth/me/read-only` | Session | `{read_only: {until?, scope} \| null, open_sessions}`. |
 | `POST /auth/me/read-only` | Session | Body `{hours: 1\|4\|8}` or `{until_turned_off: true}`, and `scope` (`production`, the default, or `all`). Turns the mode on or widens it. `409` when the mode already held ends later or covers more (compared and written under one row lock), and for a machine account. `open_sessions` counts the caller's `exec`, `attach`, `port-forward` and shell sessions on covered clusters **in this process**; they are not ended. Audited `read-only-on` with `scope` and `until` in the path query, refusals included. |
 | `POST /auth/me/read-only/end` | Session | Body is a factor proof, `{code}` or `{webauthn}`, required when the account holds a factor of kubemg's. Answers the same shape with `read_only: null`. Audited `read-only-off`. |
-| `GET /auth/me` | Session | Current `user` object, with `read_only` while the mode is on. `401` invalid/expired/deleted account, `403` disabled. |
+| `GET /auth/me` | Session | Current `user` object, with `read_only` while the mode is on, and two booleans only this route answers: `application_access` (holds access to an application now) and `cluster_access` (holds a grant on a cluster now, or is an administrator). `401` invalid/expired/deleted account, `403` disabled. |
 | `GET /version` | Session | `{version, docs_url}` - the release this process was built as, and the manual for it. Behind a session on purpose: an exact version is what an unauthenticated scanner needs to match a published advisory against the install. A build with no version stamped answers `"unknown"`. |
 
 ```bash
@@ -161,9 +161,9 @@ All unauthenticated by necessity - nobody has a session yet.
 
 | Method & path | Auth | Notes |
 | --- | --- | --- |
-| `GET /clusters` | Session | Clusters the caller may access; role/namespaces narrowed per grant unless admin. |
+| `GET /clusters` | Session | Clusters the caller may access. `k8s_role` and `namespaces` are a summary; [`scopes`](#access-scopes) is each grant with its own role and namespaces. |
 | `POST /clusters` | Admin | Body `{name, environment, description?, connection_mode?, api_url, ca_cert_data, service_account_token}` - direct mode requires `api_url`+token; agent mode mints a registration token instead. `409` name conflict. |
-| `GET /clusters/:id` | Session | `404` if not found or not granted. Includes `agent_attached` (live tunnel state). |
+| `GET /clusters/:id` | Session | `404` if not found or not granted. Includes `agent_attached` (live tunnel state) and [`scopes`](#access-scopes). |
 | `DELETE /clusters/:id` | Admin | `204`. |
 | `POST /clusters/:id/check` | Admin | Re-probes health - tunnel connectivity in agent mode, a real dial in direct mode. |
 | `POST /clusters/:id/kubeconfig/generate` | Session | Body `{ttl_seconds?, namespace?, read_only?}` (`read_only` also as a query parameter). `read_only` signs `ro` into the proxy token, ends the context and file name in `-readonly` and is echoed; `409` on a direct-mode cluster. `403` on a direct-mode cluster the caller's read-only mode covers. `400` TTL outside the configured policy. `409` on an agent-mode cluster while `kubeconfig_issuance` is `cli_only`. `424` if the server has no token minter/proxy/public URL configured for the mode in play. Response carries `warning` for a shortened direct-mode TTL (the cluster's own SA token cap) or a non-HTTPS public URL. |
@@ -175,8 +175,8 @@ All unauthenticated by necessity - nobody has a session yet.
 | `GET /downloads/cli` | - | `{available, downloads: [{os, arch, path, size, sha256}], releases_url, desktop_extension?: {path, size, sha256}}` - the CLI binaries the image carries under `KUBEMG_CLI_DIR`. Digests cached by size + mtime. |
 | `GET /downloads/cli/kubemg.mcpb` | - | The Claude Desktop extension, packed from the same binaries by `cli/tools/mcpb`. `404` where the image does not carry it. |
 | `GET /downloads/cli/:os/:arch` | - | One binary, `Content-Disposition: attachment`. The path is built from a fixed platform list, never from the request; anything else, or a platform this server does not carry, is `404`. |
-| `GET /auth/cli/clusters` | CLI session | The account's clusters: `{id, name, environment, connection_mode, role, namespaces}`, and for agent mode the server-authored `server`, `context_name`, `ca_data`; direct mode carries a `note`. |
-| `POST /auth/cli/credential` | CLI session | Body `{cluster_id, namespace?, static?, ttl_seconds?, read_only?}`. Grant and namespace decided as `kubeconfig/generate` decides them (`403`); direct mode `409`. Answers `{token, expires_at}`: a proxy-scoped JWT whose `jti` is the session id, living `min(15m, session remaining)`. `read_only: true` mints one that only reads and is echoed in the answer; a client that asked must refuse an answer without it, since a server from before the field ignores it. `static: true` answers the `kubeconfig/generate` shape with a register row, refused `409` under `cli_only`. |
+| `GET /auth/cli/clusters` | CLI session | The account's clusters: `{id, name, environment, connection_mode, role, namespaces}`, and for agent mode the server-authored `server`, `context_name`, `ca_data`; direct mode carries a `note`. A cluster reached through [applications](#applications) carries `applications: [{name, level}]`; with no grant on it, `role` is `application` and `namespaces` are where those applications are. |
+| `POST /auth/cli/credential` | CLI session | Body `{cluster_id, namespace?, static?, ttl_seconds?, read_only?}`. Grant and namespace decided as `kubeconfig/generate` decides them (`403`); where no grant covers the request, access to an application on the cluster is enough, and the token carries neither, so each call is decided again; direct mode `409`. Answers `{token, expires_at}`: a proxy-scoped JWT whose `jti` is the session id, living `min(15m, session remaining)`. `read_only: true` mints one that only reads and is echoed in the answer; a client that asked must refuse an answer without it, since a server from before the field ignores it. `static: true` answers the `kubeconfig/generate` shape with a register row, refused `409` under `cli_only`. |
 | `POST /auth/cli/read-only` | CLI session | `POST /auth/me/read-only` from a terminal, same body and answer. There is no CLI route that ends the mode. |
 | `POST /auth/cli/mcp` | CLI session | Answers `{token, expires_at}`: a `scope: "mcp"` JWT whose `jti` is the session id, living `min(15m, session remaining)`. `403` while `mcp_enabled` is off. |
 | `POST /auth/cli/logout` | CLI session | Ends the session; `204`. |
@@ -290,23 +290,23 @@ fan-out limit) rather than listing the whole cluster.
 | `GET /services` `/ingresses` `/httproutes` `/virtualservices` | Gateway API/Istio kinds answer `available:false`+`reason` on a 404 rather than an error. |
 | `GET /networkpolicies` `/networkpolicies/reachability` `/networkpolicies/coverage` | Derived reachability and coverage; carries a disclaimer that it does not model the CNI. |
 | `GET /persistentvolumes` `/persistentvolumeclaims` `/storageclasses` `/configmaps` | |
-| `GET /secrets` | **Keys only. No value ever enters the response.** |
+| `GET /secrets` | **Keys only. No value ever enters the response.** An all-namespaces read can be [incomplete](#incomplete-lists). |
 | `GET /secret/value` | The one exception, and the only route that returns a secret value. Query `name,key,namespace?` - one key of one Secret. Needs `can_reveal_secrets` on the account (grantable only by a super admin) **and** the cluster's own RBAC on the impersonated read. Refused for a `kubernetes.io/service-account-token` and for KubeMG's own agent registration secret. Audited under `secret-reveal` before the value is written, and `auditpolicy` cannot suppress it. Outside the cached group, answered `Cache-Control: no-store`. A value that is not valid UTF-8 comes back `encoded` with `binary:true` rather than as a mangled string. |
 | `GET /crds` | Curated by [CRD visibility](#crd-visibility) for a non-admin. |
 | `GET /nodes` | |
 | `GET /roles` `/clusterroles` `/rolebindings` `/clusterrolebindings` `/serviceaccounts` | |
 | `POST /access-review` | Body `{subject, verb, resource, group?, subresource?, name?, namespace?, groups[]}`. Runs a real `SubjectAccessReview` down the tunnel. `403` if the namespace is outside a scoped grant, or the review itself is cluster-wide for a scoped caller. |
 | `GET /access-review/verbs` | Verb catalogue for the form above. |
-| `GET /access-review/identity` | `{subject, groups, k8s_role, namespaces, cluster}` - the caller's actual impersonation identity. |
+| `GET /access-review/identity` | `{subject, groups, k8s_role, namespaces, cluster}` - the caller's actual impersonation identity, with `withheld_team_groups` and [`scopes`](#access-scopes). `?namespace=` answers `groups` and `k8s_role` for that namespace (`403` outside the grant); without it they are the summary. `namespaces` and `scopes` are the same either way. |
 | `GET /custom` | Query `group,version,plural,scope?`. Anchored-pattern validated; the **core group is refused** (must contain a dot). A 404 from the cluster answers `available:false`. |
-| `GET /helm/releases` | Deduplicated to the highest revision per release. |
-| `POST /helm/releases` | Installs from a registered [chart repository](../clusters/helm.md#chart-repositories), version resolved against the stored catalogue. `409` if a release of that name already exists. Pre-flight refuses a cluster-scoped object or an out-of-grant namespace before the first write. `create_namespace: true` (Helm's `--create-namespace`) creates the namespace as the caller after the plan and before the first object - `403` for a namespace-scoped grant, an existing one reported `unchanged` - and it is the first entry of the per-object report but **not** recorded on the release. |
+| `GET /helm/releases` | Deduplicated to the highest revision per release. An all-namespaces read can be [incomplete](#incomplete-lists). |
+| `POST /helm/releases` | Installs from a registered [chart repository](../clusters/helm.md#chart-repositories), version resolved against the stored catalogue. `409` if a release of that name already exists. [Pre-flight](#helm-pre-flight) runs before the first write. `create_namespace: true` (Helm's `--create-namespace`) creates the namespace as the caller after the plan and before the first object - `403` for a namespace-scoped grant, an existing one reported `unchanged` - and it is the first entry of the per-object report but **not** recorded on the release. |
 | `POST /helm/releases/:name/upgrade` | Re-renders and three-way merges onto the live cluster. Objects the previous revision wrote and this one drops are deleted last, never fatally. |
 | `GET /helm/releases/:name/values` | |
 | `PUT /helm/releases/:name/values` | Renders and applies, the same as an upgrade, reading the chart back off the release itself - no repository needs to be reachable. `helmValuesWarning` appears only for a release whose stored object carries no chart, naming that reason. |
 | `GET /helm/releases/:name/history` | Every stored revision, newest first. |
 | `POST /helm/releases/:name/rollback` | Applies the target revision's stored manifest, three-way merged like an upgrade. `404` unknown revision, `409` if it's already current or if the target revision recorded no manifest. |
-| `DELETE /helm/releases/:name` | Deletes every object the current revision's recorded manifest names, in reverse of install order, one impersonated call each; the release's own Secrets go last and only if all of them went, so a partial failure answers `removed:false` and keeps the record. Pre-flight refuses a cluster-scoped object or an out-of-grant namespace, naming it, before the first delete. `409` if the manifest cannot be read. `hook_notice` always: delete hooks are not run, and unrendered objects stay. |
+| `DELETE /helm/releases/:name` | Deletes every object the current revision's recorded manifest names, in reverse of install order, one impersonated call each; the release's own Secrets go last and only if all of them went, so a partial failure answers `removed:false` and keeps the record. [Pre-flight](#helm-pre-flight) runs before the first delete. `409` if the manifest cannot be read. `hook_notice` always: delete hooks are not run, and unrendered objects stay. |
 | `GET /object` | Query `kind,name,namespace?`. |
 | `PUT /object` | Body `{yaml}`. `409` for a kind the editor treats as read-only. Conditional on `resourceVersion`. |
 | `POST /object` | Creates into the collection derived from the manifest's own `apiVersion`+kind. `409` for `notCreatable` kinds (Roles, RoleBindings, ClusterRoles, ClusterRoleBindings, Nodes). `201` on success. |
@@ -319,12 +319,43 @@ fan-out limit) rather than listing the whole cluster.
 | `GET /describe` | Metadata, `status.conditions`, a bounded flatten of spec/status, the spec's lists of objects a row each (`spec_lists`, at most 8 lists of 20 rows; a kind without a spec, such as a Role, answers with its own top-level fields, never `data`), the object's own events (both legacy and `events.k8s.io` shapes), and `managed_by` - what reconciles it (`controller`/`argocd`/`flux`/`helm`, its name, namespace, and `reverts`), absent when nothing does. The workload, Job, CronJob and ReplicaSet list rows carry the same field. |
 | `GET /events` | Filters `range/since/until, kind?, name?, type?`. |
 | `GET /posture` | Fixed posture rules per workload; `findings` are never dropped, only acknowledged. |
-| `POST` / `DELETE .../posture/ack` | Requires an edit-or-above grant (`403` for `view`). `reason` is mandatory. Audited. |
-| `GET /counts?keys=a,b,c` | Batched, read at `limit=1` against `remainingItemCount` so cost is flat regardless of cluster size. `400` past 48 keys, or past 96 effective calls once namespaces multiply in. |
+| `POST` / `DELETE .../posture/ack` | Requires `edit` or above in the finding's namespace, or cluster-wide for a finding without one (`403` otherwise). `reason` is mandatory. Audited. |
+| `GET /counts?keys=a,b,c` | Batched, read at `limit=1` against `remainingItemCount` so cost is flat regardless of cluster size. `400` past 48 keys, or past 96 effective calls once namespaces multiply in. A count that left out a namespace that refused carries `reason`. |
+| `GET /pod-operations` | Which pod operations this cluster serves for the caller. `?namespace=` answers for the role held there (`403` outside the grant); without it, for the summary role. |
 | `GET /alarms` | PrometheusRules labelled `app.kubernetes.io/managed-by=kubemg`, read as the caller (`namespace` / `all_namespaces`, optional `kind, name` for one object). A cluster without the Prometheus operator, or a role refused the read, is `available:false` + `reason`. |
 | `POST /alarms` | Body `{namespace, kind, name, condition, threshold?, for?, severity?, note?}` - a condition from `GET /alerting/conditions`, never an expression. Posted to the namespace's `prometheusrules` as the caller, so the cluster's RBAC decides. Carries the alerts source's `rule_labels`. `409 unconfigured` with no alerts source; `409` + `existing` when that object already has the condition; `409` no operator. |
 | `PUT /alarms` | Body `{namespace, name, threshold?, for?, severity?, note?}` - the object and condition are fixed. Read-modify-write with `resourceVersion`; `409` on a concurrent change. `404` for a rule kubemg did not write. |
 | `DELETE /alarms?namespace=&name=` | `204`; `404` for a rule kubemg did not write. |
+
+### Incomplete lists
+
+`view` may not read Secrets, so an all-namespaces read of `/secrets` or
+`/helm/releases` can be allowed in some of the caller's namespaces and refused in
+others. The answer then holds what could be read, plus three fields that a
+complete answer does not have:
+
+| Field | Meaning |
+| --- | --- |
+| `incomplete` | `true`. This is the one to check. |
+| `unreadable_namespaces` | The namespaces left out. Empty when the caller may not list namespaces, so an empty list does not mean nothing is missing. |
+| `reason` | The first refusal, in the words of whoever refused. |
+
+Only a refusal is left out. Any other failure fails the read, and so does a read
+that was refused everywhere.
+
+### Helm pre-flight
+
+Install, upgrade, values, rollback and uninstall answer `403` before anything is
+written, naming the object, when:
+
+- a namespace-scoped caller's run holds a cluster-scoped object or reaches a
+  namespace outside the grant;
+- the caller may write at some of the places the run writes and not at others;
+- kubemg itself would refuse one of the calls: the agent's namespace, read-only
+  mode, or a guardrail that blocks.
+
+A caller whose role may write at none of those places is left to the cluster. If
+the first write is refused, the answer is `403` and no revision is recorded.
 
 ```bash
 curl -sk "https://localhost:8443/api/v1/clusters/3/resources/pods?namespace=payments" \
@@ -353,7 +384,7 @@ curl -sk "https://localhost:8443/api/v1/clusters/3/resources/pods?namespace=paym
 
 | Method & path | Auth | Notes |
 | --- | --- | --- |
-| `GET /machine-accounts` | Admin | Each row carries `token_count`, `active_tokens`, `last_used_at?`, and its cluster grants. |
+| `GET /machine-accounts` | Admin | Each row carries `token_count`, `active_tokens`, `last_used_at?`, and `access`: per cluster, the summary role and namespaces and the [`scopes`](#access-scopes) in force. |
 | `POST /machine-accounts` | Admin | Body `{username, email?}`. `409` name taken. Always created `SystemRoleUser`, no password. |
 | `PATCH /machine-accounts/:id/status` | Admin | Enable/disable. |
 | `DELETE /machine-accounts/:id` | Admin | Deletes its tokens too. |
@@ -377,6 +408,7 @@ curl -sk "https://localhost:8443/api/v1/clusters/3/resources/pods?namespace=paym
 | `POST /users` | Admin | Body `{username, email?, password(min 8), system_role, can_view_recordings?}`. `403` a non-super-admin creating a super admin or granting recording access. `409` username taken. |
 | `PUT /users/:id` | Admin | `slack_user_id` links a Slack member ID (`U…`/`W…`, `400` otherwise; `409` if another account holds it; `""` unlinks). `403` changing your own system role or your own password (that is `POST /auth/password`, with the current one; only the seeded administrator replacing its boot password before setup completes may set it here), or a non-super-admin granting super admin/recording access. |
 | `PATCH /users/:id/status` | Admin | `403` disabling your own account. |
+| `GET /users/:id/access` | Admin | The [access review](../access/users-and-groups.md#the-access-review): `{user, provider?, groups, clusters}`. Each cluster carries `k8s_role`, `namespaces`, `expires_at?` and [`scopes`](#access-scopes) as enforced now, read-only mode included, and `grants` as stored. |
 | `DELETE /users/:id` | Admin | `403` deleting your own account. |
 | `GET /users/:id/mfa` | Admin | The account's second factor, the `GET /auth/mfa` shape; never a secret. |
 | `POST /users/:id/mfa/reset` | Admin | Removes every factor and recovery code. `403` on your own account or (for a non-super-admin) a super admin, `409` where kubemg's factor does not apply. `{factors_removed}`. Audited `mfa-reset` with the target as `impersonated_user` (never suppressed). |
@@ -398,6 +430,50 @@ curl -sk "https://localhost:8443/api/v1/clusters/3/resources/pods?namespace=paym
 | `GET /permissions` | Admin | `{user_permissions, group_permissions}`, each row carrying `source` and `expires_at` - a live JIT elevation shows up here. |
 | `POST /permissions/assign` | Admin | Body `{subject_type, subject_id, cluster_id, k8s_role, namespaces[]}`. Replaces an existing grant for that subject/cluster/source. |
 | `POST /permissions/revoke` | Admin | Body `{subject_type, subject_id, cluster_id}`. `404` no such grant. |
+| `GET /permissions/merge-impact` | Admin | Who reaches less than when all grants on a cluster were joined into one. `{changes, total, limit, offset}`; `limit` defaults to 100, at most 500. Each row is `{user_id, username, cluster_id, cluster, namespace, role_before, role_after}`. `namespace: ""` is every namespace no grant names, and `role_after: ""` is no access. Worked out from the live grants at each call. Administrators and disabled accounts are left out; machine accounts are not. A lost team group is not reported. |
+
+### Access scopes
+
+`scopes` is the caller's or account's live grants on one cluster, never joined.
+Each counts only in its own namespaces ([Effective access](../access/model.md#effective-access)).
+It is on the cluster responses, `GET /users/:id/access`, the `access` rows of
+`GET /machine-accounts`, `GET .../access-review/identity` and the browser shell's
+`GET` and `POST /clusters/:id/shell`.
+
+| Field | Meaning |
+| --- | --- |
+| `role` | `view`, `edit` or `cluster-admin`, after read-only mode |
+| `namespaces` | `[]` means the whole cluster |
+| `team_groups` | The team groups really asserted there. Empty while they are withheld |
+| `source` | `local`, `sso`, `jit`, `group`, or `admin` for an administrator, who needs no grant |
+| `expires_at` | `null` for a standing grant |
+
+`k8s_role` and `namespaces` beside it are a summary: with a cluster-wide scope,
+the strongest cluster-wide role and `[]`; otherwise every namespace held, and the
+weakest role held in any of them. `GET /auth/cli/clusters` carries only the
+summary.
+
+## Applications
+
+[Access to an application](../access/applications.md), kept apart from cluster grants. Lists are `{"items": [...]}`, never null.
+
+| Method & path | Auth | Notes |
+| --- | --- | --- |
+| `GET /applications` | Admin | Each is `{id, name, description, targets, access_count, created_at}`; a target is `{id, cluster_id, cluster_name, environment, namespace, kind, value}`. `access_count` leaves out access that has ended. |
+| `POST /applications` | Admin | Body `{name, description}`. `201`. `400` for an empty name, one over 120 characters, or one with a comma; `409` when the name is taken. |
+| `PATCH /applications/:id` | Admin | Body `{name?, description?}`. Same refusals. |
+| `DELETE /applications/:id` | Admin | `204`. Its targets and all access to it go too. |
+| `PUT /applications/:id/targets` | Admin | Body `{targets: [{cluster_id, namespace, kind, value}]}`, at most 500; **replaces the whole set**. `kind` is `helm_release` (`value` is the release name) or `object` (`Kind.group/name`, or `Kind/name` in the core group). `400` for a direct-mode cluster or an object that does not exist. `409` when a target is another application's (the body adds `application: {id, name}`), or when a release or another object owns the object (the message names it). `502` when a new object cannot be checked; one that is already saved stays. Removing the last target on a cluster deletes the access there. |
+| `GET /applications/:id/access` | Admin | Each is `{id, cluster_id, cluster_name, user: {id, username} \| null, group: {id, name} \| null, level, expires_at, created_at}`. Access that has ended is listed. |
+| `POST /applications/:id/access` | Admin | Body `{cluster_id, user_id \| group_id, level, expires_at?}`, with `level` `logs` or `viewer`. `201`, or `200` when it replaced the level and end the same holder had on that cluster. `400` for both or neither holder, a machine account, a past `expires_at`, or a cluster the application has no target on. |
+| `DELETE /applications/:id/access/:grant` | Admin | `204`. Counts at the holder's next call. |
+| `GET /clusters/:id/application-candidates?namespace=` | Admin | `{releases: [{name, namespace, application: {id, name} \| null}], objects: [{kind, group, name, namespace}], incomplete, reason}`. Names only. `objects` are those no release and no application accounts for. `incomplete` with a `reason` when something could not be read. |
+| `GET /my/applications` | Session | The caller's own: `{id, name, description, clusters: [{cluster_id, cluster_name, environment, connected, namespaces, level, expires_at, pods: {ready, total} \| null}]}`. `pods` is `null` when it could not be read within 2.5 seconds. |
+| `GET /my/applications/:id/clusters/:cluster/pods` | Session | `{items: [{name, namespace, phase, ready, containers: [{name, ready, restarts, state, reason, init}], created_at, workload}], continue}`. `workload` is `Kind/name` of the object at the top, or `null`. Pass `continue` back as `?continue=`; an empty page with a token is not the end. |
+| `GET /my/applications/:id/clusters/:cluster/workloads` | Session | `{items: [{kind, name, namespace, desired, ready, images, created_at}]}`. `403` for Logs only. `desired` and `ready` are `null` for a kind that keeps no such count. |
+| `GET /my/applications/:id/clusters/:cluster/pods/:pod/logs` | Session | Plain text. Query `container`, `namespace` (required when the application is in several), `tail` (1 to 5000, default 500), `previous`, `follow`. A refusal before the stream starts is `{"error"}`. |
+
+The `/my` routes answer `404` for an application or a pod that is not the caller's, the same as for one that does not exist, and `403` for a machine account or an assistant. Every other route ignores application access and refuses somebody who holds nothing else. Every administrator's change is audited with a `diff` ([verbs](../audit/trail.md#application-access)).
 
 ## Machine-readable settings
 
@@ -465,7 +541,7 @@ cluster it was issued for through every one of them.
 | --- | --- | --- |
 | `GET /audit` | Session, narrows | Filters `verb[], status, resource, name, via, from/to, since/until,` or a fixed range preset. `resource` and `name` match exactly; a `via` that is not `mcp` or `console-assistant` is `400`. Non-admin forced to their own `user_id`; the query cannot widen it. Each row carries `name` (the object addressed; for a `create`, the name the cluster answered with, absent when it refused); `q` matches it too. `q` reads every row in its window, so it needs a start (`since`/`from`, or a range other than `all`); without one it is refused `400`. |
 | `GET /audit/summary` | Admin | 24-hour rollup: `{total, failed, streams, recorded, window_hours}`. `recorded` is whether the trail holds any record at all, so a quiet day reads apart from an empty install. |
-| `GET /audit/export` | Session, narrows | The same filter as `GET /audit`, as CSV. `limit`/`offset` ignored - paging is the page's, not the file's. Bounded at 5000 rows; past that the file says so and `X-Kubemg-Export-Truncated` carries the bound. Not itself audited. |
+| `GET /audit/export` | Session, narrows | The same filter as `GET /audit`, as CSV. `limit`/`offset` ignored - paging is the page's, not the file's. The last two columns are `application` and `application_level`. Bounded at 5000 rows; past that the file says so and `X-Kubemg-Export-Truncated` carries the bound. Not itself audited. |
 | `GET /audit/recording-policy` | Session | `{enabled, input_recorded, encrypted, retention_days}` - disclosed to anyone, since anyone might be recorded. |
 | `GET /audit/terminal-sessions` | Session, narrows | `recording_enabled: false` is distinct from a genuinely empty list. |
 | `GET /audit/terminal-sessions/:id` | Session, narrows | `404`, not `403`, for someone else's session without the capability - whether it exists is not theirs to learn. |

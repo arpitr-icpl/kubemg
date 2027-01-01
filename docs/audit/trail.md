@@ -11,6 +11,7 @@ The audit trail records every call kubemg proxies to a cluster, plus kubemg's ow
 - Accepted risk: `risk-accept` and `risk-withdraw`, for a vulnerability accepted on a workload or put back in the counts. The resource names the workload and the CVE, and `risk-accept` carries the reason in the error column. See [Vulnerability alerts](../clusters/vulnerability-alerts.md#accepting-a-risk).
 - CLI sign-in events: `cli-login` (an approved `kubemg login`, with the machine and source address in the path query) and `cli-session-revoke`. See [The kubemg command line](../access/cli.md#in-the-audit-trail).
 - Read-only mode: `read-only-on` and `read-only-off`, with the clusters and the end in the path query. See [Read-only access](../access/read-only.md#in-the-audit-trail).
+- Changes to applications and to who may see them: six `application-*` verbs. See [Application access](#application-access).
 - Every call an AI assistant makes: `assistant-tool`. See [Calls an assistant made](#calls-an-assistant-made).
 - Every question put to the model through **Investigate**: `ai-investigate`. See [Calls an assistant made](#calls-an-assistant-made).
 - Agent tunnels coming up and going down (`agent-connected`, `agent-disconnected`, under the user `kubemg:agent`). A disconnect carries how long the tunnel was up, and is recorded as `200` when the agent left on its own, `401` when its token was rotated and `500` with the cause when the connection was lost. If kubemg itself stops, the disconnects are not recorded: the trail shows the agents connecting again after it starts.
@@ -61,7 +62,8 @@ Not recorded:
 | `error` | Set when the call never reached the API server |
 | `refused_by` | `kubemg` when kubemg refused the call itself instead of asking the cluster. See [Refusals kubemg makes itself](#refusals-kubemg-makes-itself) |
 | `via` | `mcp` or `console-assistant` when an assistant made the call in this person's name; absent when their own client did. See [Calls an assistant made](#calls-an-assistant-made) |
-| `diff` | Field-level diff of a manifest write. Only when [manifest diff recording](#manifest-diff-recording) is on |
+| `application` / `application_level` | The application the call was decided by, and `logs` or `viewer`, when no grant on the cluster covered it. See [Application access](#application-access) |
+| `diff` | Field-level diff of a manifest write, only when [manifest diff recording](#manifest-diff-recording) is on. Always set on a change to an application |
 
 <figure markdown>
   ![One record from the audit trail](../assets/screenshots/audit-trail.png)
@@ -86,6 +88,34 @@ An AI assistant reads as the person who connected it, so its records carry that 
 
 A refused call leaves both records, so a count of refusals counts it twice. Assistants that connect from outside are turned off with [`mcp_enabled`](../reference/settings.md#mcp_enabled), Investigate by [disconnecting the model](../observability/ai-model.md#disconnecting).
 
+## Application access
+
+[Access to an application](../access/applications.md) adds three things to the trail.
+
+**Changes an administrator makes.** Each record carries what was there before and after. The verb filter has a group **Applications** with the plain names. No verb selection drops these records.
+
+| Verb | Name in the console | When |
+|---|---|---|
+| `application-create` | Create application | An application was made |
+| `application-update` | Edit application | Its name or description changed |
+| `application-targets` | Change what is included | Its list of items was saved |
+| `application-grant` | Give access | Access was given, or its level or end replaced |
+| `application-revoke` | Remove access | Access was removed, also when it ended because the last item on that cluster was removed |
+| `application-delete` | Delete application | The application was deleted, with everybody's access |
+
+**Calls a person makes through an application.** The record is under the person's name, with `application` and `application_level`. The console shows them as **Through application** and **Application level**. When several applications could decide the call, the names are joined with commas, with the levels in the same order. One request is one record, however many pages kubemg read for it. A call that an ordinary grant covers leaves both fields empty.
+
+**kubemg's own reads.** To find out what belongs to an application, kubemg reads the names and owners of objects as `kubemg:application-reader`, in the group `kubemg:cluster-admin`. These are `list` and `get` records of the same namespace, plus a few reads of the kinds the cluster serves. They are not the person's reads, and only administrators see them. Answers are kept for a few seconds, so not every call has one.
+
+To see who refused a call, read `refused_by`:
+
+| `refused_by` | Who refused |
+|---|---|
+| `kubemg` | kubemg. An object of another application and a name that does not exist give the same record |
+| empty, with a 4xx `status` | The cluster. The `error` is still a sentence of kubemg's, because the cluster's own words can name other people's objects |
+
+The cluster's own words are in the server's log. That log can name objects of any application, so limit who can read it.
+
 ## Taking the trail out of the console
 
 `GET /api/v1/audit/export` returns the filtered trail as CSV. See the [REST API reference](../dev/api.md).
@@ -93,13 +123,14 @@ A refused call leaves both records, so a count of refusals counts it twice. Assi
 - It takes the same parameters as `GET /api/v1/audit`, so an export reproduces the screen. `limit` and `offset` are ignored.
 - A non-admin exports only their own rows.
 - It stops at 5000 rows, adds a trailing comment row saying so, and sets `X-Kubemg-Export-Truncated`. The console warns about a truncated export instead of reporting success.
+- `application` and `application_level` are the last two columns.
 - Exporting is not itself audited.
 
 ## Verb naming
 
 A call is named by the Kubernetes verb it performs, not its HTTP method.
 
-- `GET` is `list` for a collection, `get` for one object, and `watch` whenever the API server will watch a collection: `?watch=true`, or any other value but `0` and `false` (`watch=1`, `watch=t`, a bare `?watch`). A `watch` is a streaming call, so no verb selection drops it. On a named object the API server reads no `watch` and answers once, so that call is a `get`, as RBAC sees it.
+- `GET` is `list` for a collection, `get` for one object, and `watch` whenever the API server will watch a collection: `?watch=true`, or any other value but `0` and `false` (`watch=1`, `watch=t`, a bare `?watch`). A `watch` is a streaming call, so no verb selection drops it. On a named object the API server reads no `watch` and answers once, so that call is a `get`, as RBAC sees it. A watch in the older path spelling is a `watch` too, on a named object as well, and its `namespace`, `resource` and `name` are those of the object watched.
 - `POST`/`PUT`/`PATCH`/`DELETE` are `create`/`update`/`patch`/`delete`.
 - A subresource names the call instead: `exec`, `attach`, `portforward`, and `GET` on `pods/log` is `log`. A shell in a production pod is never filed as a plain `get`.
 
@@ -149,7 +180,7 @@ On a busy fleet most rows are `list`/`get` that nobody reads. Selective audit na
 Suppressible verbs: `get`, `list`, `watch`, `create`, `update`, `patch`, `delete`, `log`, `exec`, `attach`, `portforward`.
 
 - It applies only to the database table, never to the structured log or a forwarder.
-- **Never suppressed:** any refusal or error, any streaming call, and kubemg's own `replay`, `recording-get`, `recording-delete`, `jit-*`, `agent-connected`, `agent-disconnected`, `agent-token-rotate`, `agent-team-groups`, `group-k8s-name`, `agent-displaced`, `mfa-reset`, `mfa-remove`, `mfa-recovery-used`, `read-only-on`, `read-only-off`, `assistant-tool` and `ai-investigate`.
+- **Never suppressed:** any refusal or error, any streaming call, and kubemg's own `replay`, `recording-get`, `recording-delete`, `jit-*`, `agent-connected`, `agent-disconnected`, `agent-token-rotate`, `agent-team-groups`, `group-k8s-name`, `agent-displaced`, `mfa-reset`, `mfa-remove`, `mfa-recovery-used`, `read-only-on`, `read-only-off`, `assistant-tool`, `ai-investigate` and the six `application-*` verbs.
 - An agent on an unstable link writes two rows every time it reconnects, and no selection hides them.
 - A verb this build does not recognise is always recorded.
 - An empty selection means "record every verb again", not "record nothing".

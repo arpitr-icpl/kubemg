@@ -44,3 +44,35 @@ it('closes when the cluster changes under it, so nothing is written to the next 
   expect(screen.queryByRole('dialog')).toBeNull()
   await waitFor(() => expect(onClose).toHaveBeenCalled())
 })
+
+it('offers the changes a role allows in the namespace of the object, and only there', () => {
+  const cluster = {
+    ...on(1),
+    k8s_role: 'view',
+    namespaces: [] as string[],
+    scopes: [
+      { role: 'view', namespaces: [] as string[], source: 'local' },
+      { role: 'edit', namespaces: ['shop'], source: 'local' },
+    ],
+  }
+  const drawer = (namespace: string) => (
+    <MemoryRouter>
+      <ConfirmProvider>
+        <ResourceDetailDrawer
+          key={namespace}
+          cluster={cluster}
+          target={{ kind: 'deployments', label: 'Deployment', name: 'api', namespace }}
+          onClose={() => {}}
+        />
+      </ConfirmProvider>
+    </MemoryRouter>
+  )
+  const { rerender } = render(drawer('shop'))
+  expect(screen.getByRole('button', { name: 'Scale' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: 'Restart' })).toBeTruthy()
+
+  rerender(drawer('pay'))
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Scale' })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Restart' })).toBeNull()
+})

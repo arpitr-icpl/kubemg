@@ -403,14 +403,15 @@ func anyMap(value any) map[string]any {
 // covers that. An administrator's grant is cluster-admin with no scope, unless
 // read-only mode has lowered it.
 func canMute(grant db.UserClusterAccess, namespace string) bool {
-	if grant.K8sRole != db.K8sRoleEdit && grant.K8sRole != db.K8sRoleClusterAdmin {
-		return false
-	}
-	scope := grant.NamespaceList()
-	if len(scope) == 0 {
-		return true
-	}
-	return namespace != "" && slices.Contains(scope, namespace)
+	return canEdit(grant, namespace)
+}
+
+// canEdit reports whether a grant carries edit or more in one namespace, or on
+// the cluster itself when no namespace is named. It is for the few writes KubeMG
+// decides by itself; one that reaches the cluster is the cluster's to decide.
+func canEdit(grant db.UserClusterAccess, namespace string) bool {
+	here, ok := grant.At(namespace)
+	return ok && (here.K8sRole == db.K8sRoleEdit || here.K8sRole == db.K8sRoleClusterAdmin)
 }
 
 // listFiringAlerts reads what the cluster's Alertmanager holds, narrowed to the

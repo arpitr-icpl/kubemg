@@ -146,7 +146,7 @@ export function AccessReviewPanel({
   useEffect(() => {
     let cancelled = false
     setIdentity(null)
-    fetchGrantIdentity(cluster.id)
+    fetchGrantIdentity(cluster.id, scope || undefined)
       .then((answer) => {
         if (cancelled) return
         setIdentity(answer)
@@ -162,7 +162,7 @@ export function AccessReviewPanel({
     return () => {
       cancelled = true
     }
-  }, [cluster.id])
+  }, [cluster.id, scope])
 
   useEffect(() => {
     let cancelled = false

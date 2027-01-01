@@ -11,6 +11,8 @@ A machine account is an ordinary account whose type is `machine`, so it uses the
 - **It has no password.** Login refuses it as an unknown username, so accounts cannot be enumerated (see [account enumeration](sso.md#account-enumeration)).
 - **It is always the `user` system role**, so it can never be made an admin.
 
+It cannot use [access to an application](applications.md). Give it a grant on the cluster.
+
 The name is sent to the cluster as `kubemg:u:<name>` (see [Why the username is prefixed](model.md#why-the-username-is-prefixed)) and must match:
 
 ```

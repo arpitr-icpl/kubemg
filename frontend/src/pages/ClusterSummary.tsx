@@ -50,6 +50,7 @@ import {
   TickMeter,
 } from '../components/primitives'
 import { CardSkeleton, SkeletonBlock } from '../components/SkeletonLoader'
+import { accessLines, accessScopes, scopePlace } from '../lib/access'
 import { isBehind, newestAgentVersion } from '../lib/fleet'
 import { useLiveTick, useRefusalHold } from '../lib/live'
 import { INSTALL_PARAM, clusterPageHref } from '../lib/navigation'
@@ -751,17 +752,39 @@ function AccessPath({ cluster, username }: { cluster: Cluster; username: string 
   // kubemg:* groups to real ClusterRoles, so the last hop is no longer a gap.
   const viaAgent = cluster.connection_mode === 'agent'
 
+  const scopes = accessScopes(cluster)
+  const roles = [...new Set(scopes.map((scope) => scope.role))]
+
+  // A role and its namespaces are two hops while there is one of each. With
+  // more they are read as pairs, because each role holds only in its own.
+  const granted =
+    scopes.length === 1
+      ? [
+          { label: 'Role', values: [scopes[0].role], gap: false },
+          {
+            label: 'Namespaces',
+            values: [scopes[0].namespaces.length > 0 ? scopePlace(scopes[0]) : 'all'],
+            gap: false,
+          },
+        ]
+      : [
+          {
+            label: 'Roles',
+            values: scopes.length > 0 ? accessLines(cluster) : ['no access now'],
+            gap: false,
+          },
+        ]
+
   const hops = [
-    { label: 'Identity', value: username, gap: false },
-    { label: 'Role', value: cluster.k8s_role, gap: false },
-    {
-      label: 'Namespaces',
-      value: cluster.namespaces.length > 0 ? cluster.namespaces.join(', ') : 'all',
-      gap: false,
-    },
+    { label: 'Identity', values: [username], gap: false },
+    ...granted,
     viaAgent
-      ? { label: 'Cluster RBAC', value: `kubemg:${cluster.k8s_role}`, gap: false }
-      : { label: 'Cluster RBAC', value: 'no RoleBinding', gap: true },
+      ? {
+          label: 'Cluster RBAC',
+          values: roles.length > 0 ? roles.map((role) => `kubemg:${role}`) : ['none'],
+          gap: false,
+        }
+      : { label: 'Cluster RBAC', values: ['no RoleBinding'], gap: true },
   ]
 
   return (
@@ -775,15 +798,18 @@ function AccessPath({ cluster, username }: { cluster: Cluster; username: string 
             }`}
           >
             <span className="label">{hop.label}</span>
-            <span
-              className={`flex items-center gap-1.5 truncate font-data text-body ${
-                hop.gap ? 'text-warn' : 'text-fg'
-              }`}
-              title={hop.value}
-            >
-              {hop.gap ? <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" /> : null}
-              {hop.value}
-            </span>
+            {hop.values.map((value) => (
+              <span
+                key={value}
+                className={`flex items-center gap-1.5 truncate font-data text-body ${
+                  hop.gap ? 'text-warn' : 'text-fg'
+                }`}
+                title={value}
+              >
+                {hop.gap ? <AlertTriangle aria-hidden="true" className="size-3.5 shrink-0" /> : null}
+                {value}
+              </span>
+            ))}
             {index < hops.length - 1 ? (
               <ChevronRight
                 aria-hidden="true"

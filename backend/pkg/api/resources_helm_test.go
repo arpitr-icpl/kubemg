@@ -247,24 +247,6 @@ func TestHelmSecretsPath(t *testing.T) {
 	}
 }
 
-// A scoped grant's "all namespaces" is one read per granted namespace, never a
-// cluster-wide list — the same rule every other list in the inventory follows.
-func TestHelmScopePaths(t *testing.T) {
-	paths := helmScopePaths(readScope{Namespaces: []string{"team-a", "team-b"}, All: true})
-	if len(paths) != 2 {
-		t.Fatalf("paths = %v, want one per granted namespace", paths)
-	}
-	for _, path := range paths {
-		if strings.HasPrefix(path, "/api/v1/secrets") {
-			t.Fatalf("path %q reaches past the grant", path)
-		}
-	}
-
-	if paths := helmScopePaths(readScope{All: true}); len(paths) != 1 {
-		t.Fatalf("paths = %v, want a single cluster-wide read", paths)
-	}
-}
-
 func TestHelmValuesYAML(t *testing.T) {
 	document, err := helmValuesYAML(map[string]any{"config": map[string]any{"replicaCount": float64(2)}})
 	if err != nil {

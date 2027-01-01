@@ -1,4 +1,5 @@
 import type { ShellState } from '../api/types'
+import { accessScopes } from './access'
 import { formatTTL } from './time'
 
 /*
@@ -55,12 +56,12 @@ export function shellView(state: ShellState | undefined): ShellView | null {
  * read once and resented afterwards.
  */
 export function shellReach(state: ShellState): string {
-  const role = state.k8s_role || 'view'
-  const scope =
-    state.namespaces && state.namespaces.length > 0
-      ? state.namespaces.join(', ')
-      : 'every namespace'
-  return `Runs as you - ${role} on ${scope}`
+  const held = accessScopes({
+    k8s_role: state.k8s_role || 'view',
+    namespaces: state.namespaces ?? [],
+    scopes: state.scopes,
+  }).map((scope) => `${scope.role} on ${scope.namespaces.join(', ') || 'every namespace'}`)
+  return `Runs as you - ${[...new Set(held)].join('; ') || 'no access now'}`
 }
 
 /**

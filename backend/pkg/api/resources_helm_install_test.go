@@ -155,7 +155,8 @@ func planFor(t *testing.T, grant db.UserClusterAccess,
 	t.Helper()
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
-	plan, _ := (&server{}).planApply(c, discovery, grant, rendered, nil, "app", "team-a")
+	s := &server{proxy: bastion.NewProxy(bastion.ProxyOptions{})}
+	plan, _ := s.planApply(c, &db.User{ID: 1}, &db.Cluster{}, discovery, grant, rendered, nil, "app", "team-a", "")
 	return plan, recorder
 }
 
@@ -217,7 +218,7 @@ func TestAnUnscopedGrantMayInstallAClusterScopedObject(t *testing.T) {
 		{APIVersion: "rbac.authorization.k8s.io/v1", Kind: "ClusterRole", Name: "r"},
 	}}
 
-	plan, recorder := planFor(t, db.UserClusterAccess{}, twoKinds(), rendered)
+	plan, recorder := planFor(t, db.UserClusterAccess{K8sRole: db.K8sRoleClusterAdmin}, twoKinds(), rendered)
 	if plan == nil {
 		t.Fatalf("an unscoped grant was refused: %d (%s)", recorder.Code, recorder.Body.String())
 	}
@@ -231,7 +232,7 @@ func TestAKindTheClusterDoesNotServeIsRefusedRatherThanGuessedAt(t *testing.T) {
 			Source: "demo/templates/widget.yaml"},
 	}}
 
-	plan, recorder := planFor(t, db.UserClusterAccess{}, twoKinds(), rendered)
+	plan, recorder := planFor(t, db.UserClusterAccess{K8sRole: db.K8sRoleClusterAdmin}, twoKinds(), rendered)
 	if plan != nil || recorder.Code != http.StatusConflict {
 		t.Fatalf("expected %d, got %d (%s)", http.StatusConflict, recorder.Code, recorder.Body.String())
 	}
@@ -248,7 +249,7 @@ func TestTheRunIsOrderedCRDsThenPreHooksThenTheReleaseThenPostHooks(t *testing.T
 		PostInstall: []helm.Object{{APIVersion: "v1", Kind: "ConfigMap", Name: "post", Namespace: "team-a"}},
 	}
 
-	plan, recorder := planFor(t, db.UserClusterAccess{}, twoKinds(), rendered)
+	plan, recorder := planFor(t, db.UserClusterAccess{K8sRole: db.K8sRoleClusterAdmin}, twoKinds(), rendered)
 	if plan == nil {
 		t.Fatalf("planning failed: %s", recorder.Body.String())
 	}
@@ -399,7 +400,7 @@ func TestAKindTheChartDefinesInTheSameRunIsAddressedByItsDefinition(t *testing.T
 		"CustomResourceDefinition": {Plural: "customresourcedefinitions"},
 	}
 
-	plan, recorder := planFor(t, db.UserClusterAccess{}, discovery, rendered)
+	plan, recorder := planFor(t, db.UserClusterAccess{K8sRole: db.K8sRoleClusterAdmin}, discovery, rendered)
 	if plan == nil {
 		t.Fatalf("the instance was refused: %d (%s)", recorder.Code, recorder.Body.String())
 	}

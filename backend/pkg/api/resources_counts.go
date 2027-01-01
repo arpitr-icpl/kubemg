@@ -279,7 +279,8 @@ func countOver(read func(candidates []string) countResult, groups [][]string, ke
 			Reason:    "this cluster did not report a total for " + key,
 		}
 	}
-	return resourceCountView{Count: &total, Available: true, Approximate: approximate}
+	// A namespace that refused is not in the total, so the reason goes with it.
+	return resourceCountView{Count: &total, Available: true, Approximate: approximate, Reason: reason}
 }
 
 // countPaths renders the candidate path groups a count reads: one group per

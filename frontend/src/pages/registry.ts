@@ -28,6 +28,8 @@ export const pages = {
   IssuedCredentials: lazyPage(() =>
     import('./IssuedCredentials').then((m) => m.IssuedCredentials),
   ),
+  MyApplications: lazyPage(() => import('./MyApplications').then((m) => m.MyApplications)),
+  MyApplication: lazyPage(() => import('./MyApplication').then((m) => m.MyApplication)),
   Profile: lazyPage(() => import('./Profile').then((m) => m.Profile)),
 }
 
@@ -38,6 +40,7 @@ export const adminPages = {
   ),
   ClusterWizard: lazyPage(() => import('./ClusterWizard').then((m) => m.ClusterWizard)),
   AppTemplates: lazyPage(() => import('./AppTemplates').then((m) => m.AppTemplates)),
+  Applications: lazyPage(() => import('./Applications').then((m) => m.Applications)),
   UserManagement: lazyPage(() => import('./UserManagement').then((m) => m.UserManagement)),
   UserDetail: lazyPage(() => import('./UserDetail').then((m) => m.UserDetail)),
   GroupManagement: lazyPage(() => import('./GroupManagement').then((m) => m.GroupManagement)),

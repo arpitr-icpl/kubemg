@@ -34,7 +34,13 @@ vi.mock('../api/client', async (original) => {
   }
 })
 
-const cluster = { id: 7, name: 'prod', connection_mode: 'agent' } as Cluster
+const cluster = {
+  id: 7,
+  name: 'prod',
+  connection_mode: 'agent',
+  k8s_role: 'edit',
+  namespaces: [] as string[],
+} as Cluster
 
 const container = (name: string, over: object = {}) => ({
   name,

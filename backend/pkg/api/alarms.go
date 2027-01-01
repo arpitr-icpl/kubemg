@@ -706,6 +706,8 @@ var auditVerbVocabulary = append(
 	verbReadOnlyOn, verbReadOnlyOff,
 	verbPasswordExpire,
 	verbRiskAccept, verbRiskWithdraw,
+	verbApplicationCreate, verbApplicationUpdate, verbApplicationDelete,
+	verbApplicationTargets, verbApplicationGrant, verbApplicationRevoke,
 )
 
 // joinList renders a submitted list into the stored comma-separated form,

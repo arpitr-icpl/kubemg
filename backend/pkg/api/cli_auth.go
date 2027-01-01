@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -574,6 +575,10 @@ type cliCluster struct {
 	ConnectionMode string   `json:"connection_mode"`
 	Role           string   `json:"role"`
 	Namespaces     []string `json:"namespaces,omitempty"`
+	// Applications are the ones access to which opens this cluster, beside any
+	// role. With no role on it the role reads "application", and the namespaces
+	// are where those applications are.
+	Applications []cliApplication `json:"applications,omitempty"`
 	// Server, ContextName and CAData are set for an agent-mode cluster only.
 	// A direct-mode one is reached with a token the cluster mints, which this
 	// path does not hand out; Note says so.
@@ -582,6 +587,15 @@ type cliCluster struct {
 	CAData      string `json:"ca_data,omitempty"`
 	Note        string `json:"note,omitempty"`
 }
+
+type cliApplication struct {
+	Name  string `json:"name"`
+	Level string `json:"level"`
+}
+
+// applicationRole is the role shown for a cluster somebody reaches only through
+// an application. It is not a role on the cluster.
+const applicationRole = "application"
 
 // cliClusters lists what the session's account can reach.
 func (s *server) cliClusters(c *gin.Context) {
@@ -596,17 +610,55 @@ func (s *server) cliClusters(c *gin.Context) {
 	if !ok {
 		return
 	}
+	applications, err := bastion.UsableApplicationGrants(ctx, s.store, user, 0)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load access to applications"})
+		return
+	}
+	held := map[uint][]db.ApplicationGrant{}
+	for _, grant := range applications {
+		held[grant.ClusterID] = append(held[grant.ClusterID], grant)
+	}
+	if len(held) > 0 {
+		all, err := s.store.Clusters(ctx)
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not list clusters"})
+			return
+		}
+		for _, cluster := range all {
+			listed := slices.ContainsFunc(clusters, func(one db.Cluster) bool { return one.ID == cluster.ID })
+			if len(held[cluster.ID]) > 0 && !listed && cluster.UsesAgent() {
+				clusters = append(clusters, cluster)
+			}
+		}
+		slices.SortStableFunc(clusters, func(a, b db.Cluster) int { return strings.Compare(a.Name, b.Name) })
+	}
 	publicURL := strings.TrimRight(s.settings(ctx).PublicURL, "/")
 	out := make([]cliCluster, 0, len(clusters))
 	for _, cluster := range clusters {
 		grant, ok := effectiveGrant(c, user, &cluster, grants)
-		if !ok {
+		if !ok && len(held[cluster.ID]) == 0 {
 			continue
 		}
 		entry := cliCluster{
 			ID: cluster.ID, Name: cluster.Name, Environment: cluster.Environment,
 			ConnectionMode: cluster.ConnectionMode, Role: grant.K8sRole,
 			Namespaces: grant.NamespaceList(),
+		}
+		if !ok {
+			entry.Role = applicationRole
+		}
+		for _, application := range held[cluster.ID] {
+			entry.Applications = append(entry.Applications, cliApplication{application.Name, application.Level})
+		}
+		// The namespaces of a grant come first: the first is the one a
+		// kubeconfig opens on. A grant with none covers them all already.
+		if !ok || len(entry.Namespaces) > 0 {
+			for _, namespace := range db.ApplicationNamespaces(held[cluster.ID]) {
+				if !slices.Contains(entry.Namespaces, namespace) {
+					entry.Namespaces = append(entry.Namespaces, namespace)
+				}
+			}
 		}
 		if cluster.UsesAgent() && publicURL != "" {
 			entry.Server = fmt.Sprintf("%s/api/v1/clusters/%d/proxy", publicURL, cluster.ID)
@@ -663,11 +715,7 @@ func (s *server) cliCredential(c *gin.Context) {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load cluster"})
 		return
 	}
-	grant, _, ok := s.authorizeCluster(c, user, cluster)
-	if !ok {
-		return
-	}
-	namespace, ok := resolveNamespace(c, req.Namespace, grant)
+	grant, namespace, ok := s.cliAccess(c, user, cluster, req.Namespace)
 	if !ok {
 		return
 	}
@@ -709,6 +757,42 @@ func (s *server) cliCredential(c *gin.Context) {
 	}
 	s.touchCLISession(ctx, session)
 	c.JSON(http.StatusOK, cliCredentialResponse{Token: token, ExpiresAt: expiresAt, ReadOnly: req.ReadOnly})
+}
+
+// cliAccess decides what a CLI credential is minted under: the grant on the
+// cluster where it covers what was asked for, and otherwise access to the
+// applications there. The credential itself carries neither, so every call it
+// makes is decided again.
+func (s *server) cliAccess(c *gin.Context, user *db.User, cluster *db.Cluster, asked string) (
+	db.UserClusterAccess, string, bool,
+) {
+	grants, ok := s.grantsFor(c, user)
+	if !ok {
+		return db.UserClusterAccess{}, "", false
+	}
+	grant, held := effectiveGrant(c, user, cluster, grants)
+	if allowed := grant.NamespaceList(); held && (asked == "" || len(allowed) == 0 || slices.Contains(allowed, asked)) {
+		namespace, ok := resolveNamespace(c, asked, grant)
+		return grant, namespace, ok
+	}
+	applications, err := bastion.UsableApplicationGrants(c.Request.Context(), s.store, user, cluster.ID)
+	if err != nil {
+		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load access to applications"})
+		return db.UserClusterAccess{}, "", false
+	}
+	namespaces := db.ApplicationNamespaces(applications)
+	switch {
+	case len(applications) == 0 && !held:
+		c.JSON(http.StatusForbidden, gin.H{"error": "no access to this cluster"})
+		return db.UserClusterAccess{}, "", false
+	case asked != "" && !slices.Contains(namespaces, asked):
+		c.JSON(http.StatusForbidden, gin.H{"error": "namespace is outside your granted scope"})
+		return db.UserClusterAccess{}, "", false
+	case asked == "" && len(namespaces) == 1:
+		asked = namespaces[0]
+	}
+	return db.UserClusterAccess{UserID: user.ID, ClusterID: cluster.ID, K8sRole: db.K8sRoleView,
+		Namespaces: db.JoinNamespaces(namespaces)}, asked, true
 }
 
 // cliOnlyRefusal is what an agent-mode download says under cli_only.

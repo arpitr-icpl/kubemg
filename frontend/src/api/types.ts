@@ -85,6 +85,11 @@ export interface User {
       screen until the password is changed. */
   password_change_required?: boolean
   created_at: string
+  /** Holds access to at least one application. Only `/auth/me` answers this and
+      the next; absent means not known, never no. */
+  application_access?: boolean
+  /** Holds at least one ordinary grant on a cluster. */
+  cluster_access?: boolean
 }
 
 export type AccountType = 'user' | 'machine'
@@ -129,6 +134,7 @@ export interface MachineAccountAccess {
   cluster_name: string
   k8s_role: K8sRole
   namespaces: string[]
+  scopes?: AccessScope[]
 }
 
 /** One issued credential, as it reads back. The secret is never here — it is
@@ -336,6 +342,42 @@ export type SubjectType = 'user' | 'group'
 
 export type K8sRole = 'cluster-admin' | 'edit' | 'view' | 'custom'
 
+/**
+ * One grant in force, in the places it was given for. A person holds one per
+ * grant, and they are never joined: `edit` in one namespace says nothing about
+ * the next.
+ */
+export interface AccessScope {
+  role: string
+  /** Empty means the whole cluster. */
+  namespaces: string[]
+  /** `local`, `sso`, `jit`, `group` or `admin`. */
+  source: string
+  /** The team groups the cluster is really told of here. What they are bound to
+      is the cluster's own, so they may allow more than `role` says. */
+  team_groups?: string[]
+  expires_at?: string | null
+}
+
+/** One place where a person reaches less than when grants were joined. */
+export interface MergeImpactRow {
+  user_id: number
+  username: string
+  cluster_id: number
+  cluster: string
+  /** Empty means every namespace not named by another row. */
+  namespace: string
+  role_before: string
+  /** Empty means no access. */
+  role_after: string
+}
+
+export interface MergeImpactPage {
+  rows: MergeImpactRow[]
+  /** Every affected row, not only the ones on this page. */
+  total: number
+}
+
 export interface Permission {
   subject_type: SubjectType
   subject_id: number
@@ -390,8 +432,11 @@ export interface Cluster {
   kubernetes_version?: string
   last_checked_at?: string
   created_at: string
+  /** A summary of `scopes`, for a server that sends none. Ask `lib/access`
+      what holds in a namespace rather than reading this. */
   k8s_role: string
   namespaces: string[]
+  scopes?: AccessScope[]
   connection_mode: ConnectionMode
   agent_version?: string
   agent_connected_at?: string
@@ -559,8 +604,8 @@ export interface Branding {
     lime means "you can press this", and a banner is not pressable. */
 export type BannerTone = 'neutral' | 'caution' | 'critical'
 
-/** One reason somebody can reach a cluster. Several of these merge into the
-    effective answer; this is not that answer. */
+/** One reason somebody can reach a cluster, as it was written. What is in force
+    is `ClusterAccess.scopes`, which read-only mode may have lowered. */
 export interface ContributingGrant {
   /** `direct` is a row written against the user — by an administrator, by the
       federation sync, or by an approved elevation. `group` is inherited. */
@@ -582,12 +627,14 @@ export interface ClusterAccess {
   cluster: string
   environment: Environment
   short_name?: string
-  /** The *effective* answer — what the proxy will actually allow, resolved
-      server-side with the same merge the gateway uses. It is deliberately not
-      recomputed here: a page that said `view` while the proxy granted `edit`
-      would be worse than no page. */
+  /** A summary of `scopes`, for a server that sends none. */
   k8s_role: string
   namespaces: string[]
+  /** The *effective* answer — what the proxy will actually allow in each place,
+      resolved server-side. It is deliberately not worked out from `grants`: a
+      page that said `view` while the proxy granted `edit` would be worse than
+      no page. */
+  scopes?: AccessScope[]
   expires_at?: string
   grants: ContributingGrant[]
 }
@@ -663,6 +710,12 @@ export interface AuditEvent {
   /** `mcp` or `console-assistant` when an assistant made the call in this
       person's name. Absent when a person's own client did. */
   via?: string
+  /**
+   * The application, and its level, that let the call through where no grant on
+   * the cluster did. A list that several covered names each, comma-separated.
+   */
+  application?: string
+  application_level?: string
   /**
    * Where the call came from, as the server saw it. Both are absent on a record
    * with no caller (something this server did on its own) and on every row
@@ -766,6 +819,7 @@ export interface ShellState {
   /** What the credential inside the shell can do — the caller's own grant. */
   k8s_role?: string
   namespaces?: string[]
+  scopes?: AccessScope[]
   /** Whether the session is captured for replay. Said before the first keystroke. */
   recorded: boolean
   /**
@@ -3950,3 +4004,119 @@ export type InvestigateEvent =
   | { type: 'wait' }
   | { type: 'done'; outcome: 'answered' | 'refused' | 'cut_short'; text?: string }
   | { type: 'error'; error: string }
+
+/** What a grant on an application allows. */
+export type ApplicationLevel = 'logs' | 'viewer'
+
+export interface ApplicationRef {
+  id: number
+  name: string
+}
+
+/** What an application is made of: a Helm release, or one object by its name. */
+export interface ApplicationTargetInput {
+  cluster_id: number
+  namespace: string
+  kind: 'helm_release' | 'object'
+  /** The release's name, or `Kind.group/name`, or `Kind/name` with no API group. */
+  value: string
+}
+
+export interface ApplicationTarget extends ApplicationTargetInput {
+  id: number
+  cluster_name: string
+  environment: Environment
+}
+
+export interface Application extends ApplicationRef {
+  description: string
+  targets: ApplicationTarget[]
+  access_count: number
+  created_at: string
+}
+
+/** One person's or one group's access to an application on one cluster. */
+export interface ApplicationAccess {
+  id: number
+  cluster_id: number
+  cluster_name: string
+  user: { id: number; username: string } | null
+  group: ApplicationRef | null
+  level: ApplicationLevel
+  expires_at: string | null
+  created_at: string
+}
+
+/** Exactly one of `user_id` and `group_id`. */
+export interface ApplicationAccessInput {
+  cluster_id: number
+  user_id?: number
+  group_id?: number
+  level: ApplicationLevel
+  expires_at?: string
+}
+
+/** What one namespace holds that an application could be made of. */
+export interface ApplicationCandidates {
+  releases: Array<{ name: string; namespace: string; application: ApplicationRef | null }>
+  /** Top objects no application owns. */
+  objects: Array<{ kind: string; group: string; name: string; namespace: string }>
+  /** Something could not be read, so the lists are short. */
+  incomplete: boolean
+  reason: string
+}
+
+/** One cluster an application of the reader's runs on. */
+export interface MyApplicationCluster {
+  cluster_id: number
+  cluster_name: string
+  environment: Environment
+  connected: boolean
+  namespaces: string[]
+  level: ApplicationLevel
+  expires_at: string | null
+  /** Null when it could not be read, which is not the same as none. */
+  pods: { ready: number; total: number } | null
+}
+
+export interface MyApplication extends ApplicationRef {
+  description: string
+  clusters: MyApplicationCluster[]
+}
+
+export interface ApplicationContainer {
+  name: string
+  ready: boolean
+  restarts: number
+  state: string
+  reason: string
+  init: boolean
+}
+
+export interface ApplicationPod {
+  name: string
+  namespace: string
+  phase: string
+  /** The pod's own Ready condition. */
+  ready: boolean
+  containers: ApplicationContainer[]
+  created_at: string
+  /** The top object it belongs to, as `Kind/name`. */
+  workload: string | null
+}
+
+export interface ApplicationPods {
+  items: ApplicationPod[]
+  /** The cluster had more pods than were read. */
+  partial: boolean
+}
+
+export interface ApplicationWorkload {
+  kind: string
+  name: string
+  namespace: string
+  desired: number | null
+  ready: number | null
+  images: string[]
+  created_at: string
+}

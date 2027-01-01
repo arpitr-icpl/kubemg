@@ -6,7 +6,8 @@ import { Login } from './pages/Login'
 import { PasswordExpired } from './pages/PasswordExpired'
 import { adminPages, pages, rarePages } from './pages/registry'
 import type { ClusterPage } from './lib/navigation'
-import { DEFAULT_RESOURCE } from './lib/navigation'
+import { onlyApplications } from './lib/applications'
+import { APPLICATIONS_HOME, DEFAULT_RESOURCE } from './lib/navigation'
 import type { LazyPage } from './lib/lazyPage'
 import { forgetReturnTo, rememberReturnTo, returnTo } from './lib/returnTo'
 import { AuthProvider } from './state/AuthProvider'
@@ -34,6 +35,8 @@ const {
   Explore,
   GitOps,
   IssuedCredentials,
+  MyApplication,
+  MyApplications,
   NamespaceDetail,
   NodeCapacity,
   Overview,
@@ -46,6 +49,7 @@ const {
 const {
   AgentSettings,
   AlertingSettings,
+  Applications,
   AppTemplates,
   AuditSettings,
   BrandingSettings,
@@ -91,16 +95,20 @@ function RestoringSession() {
  * may not open would be worse than an explanation.
  *
  * And it draws the deck, so that one sidebar stays on screen from page to page.
- * `bare` is the one signed-in page drawn without it.
+ * `bare` is the one signed-in page drawn without it. `home` marks the fleet's own
+ * address, which is no page for somebody who holds applications and no cluster:
+ * they are sent to those.
  */
 function RequireAuth({
   children,
   adminOnly = false,
   bare = false,
+  home = false,
 }: {
   children: ReactElement
   adminOnly?: boolean
   bare?: boolean
+  home?: boolean
 }) {
   const { user, loading, setupRequired, setupLoading } = useAuth()
   const location = useLocation()
@@ -129,6 +137,7 @@ function RequireAuth({
     return user.role === 'admin' ? <Navigate to="/setup" replace /> : <SetupPending />
   }
   if (adminOnly && user.role !== 'admin') return <Navigate to="/" replace />
+  if (home && onlyApplications(user)) return <Navigate to={APPLICATIONS_HOME} replace />
 
   return (
     <ClustersProvider>
@@ -301,7 +310,7 @@ export default function App() {
             <Route
               path="/"
               element={
-                <RequireAuth>
+                <RequireAuth home>
                   <Overview />
                 </RequireAuth>
               }
@@ -552,6 +561,24 @@ export default function App() {
                 </RequireAuth>
               }
             />
+            {/* What somebody was given one application at a time. The server
+                answers only the reader's own, and 404 for any other. */}
+            <Route
+              path="/me/applications"
+              element={
+                <RequireAuth>
+                  <MyApplications />
+                </RequireAuth>
+              }
+            />
+            <Route
+              path="/me/applications/:id/clusters/:cluster"
+              element={
+                <RequireAuth>
+                  <MyApplication />
+                </RequireAuth>
+              }
+            />
             <Route
               path="/me/access"
               element={
@@ -628,6 +655,16 @@ export default function App() {
               element={
                 <RequireAuth adminOnly>
                   <GroupManagement />
+                </RequireAuth>
+              }
+            />
+            {/* Several releases can share a namespace, and a grant shows all of
+                them. This gives access to one. */}
+            <Route
+              path="/admin/applications"
+              element={
+                <RequireAuth adminOnly>
+                  <Applications />
                 </RequireAuth>
               }
             />

@@ -41,7 +41,15 @@ const guardrailBlocked = "guardrail_blocked"
 // guardAPIRequest evaluates a proxied call. It returns the decision so the
 // caller can record it; a nil decision, or one that only warns, allows the call.
 func (p *Proxy) guardAPIRequest(clusterID uint, method, path string) *guardrails.Decision {
-	return p.guard.EvaluateAPIRequest(clusterID, method, path)
+	decision := p.guard.EvaluateAPIRequest(clusterID, method, path)
+	// A rule names a call the way it is written today. An older spelling of the
+	// same call must not step around it; the stricter of the two answers holds.
+	if current := currentSpelling(path); current != path && !decision.Blocked() {
+		if other := p.guard.EvaluateAPIRequest(clusterID, method, current); other.Blocked() || decision == nil {
+			return other
+		}
+	}
+	return decision
 }
 
 // guardCommand evaluates a command about to run inside a container.

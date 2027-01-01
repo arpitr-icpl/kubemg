@@ -131,8 +131,11 @@ func ReadOnlyRole(role string) string {
 //
 // An administrator holds cluster-admin on every cluster and has no stored grant;
 // for anybody else grants is AccessForUser's answer, and false means no access.
-// The read-only limit is applied last, to the merged result, so nothing merged
-// into it (a live JIT elevation, a group, the administrator's own role) lifts it.
+// The read-only limit is applied last, to every scope, so no grant (a live JIT
+// elevation, a group, the administrator's own role) lifts it anywhere.
+//
+// The answer covers the whole cluster. A caller that knows which namespace it is
+// deciding about narrows it with At.
 func EffectiveGrant(
 	user *User, cluster *Cluster, grants map[uint]UserClusterAccess, readOnlyCredential bool, now time.Time,
 ) (UserClusterAccess, bool) {
@@ -148,25 +151,42 @@ func EffectiveGrant(
 		return UserClusterAccess{}, false
 	}
 
-	limit := ReadOnlyLimit{Credential: readOnlyCredential, HeldRole: grant.K8sRole}
+	limit := ReadOnlyLimit{Credential: readOnlyCredential}
 	if mode := user.ReadOnly(); mode.Covers(cluster, now) {
 		limit.Mode, limit.Until = true, mode.Until
 	}
-	if !limit.Credential && !limit.Mode {
-		return grant, true
-	}
 
-	// The weaker of the two, never view outright: a role that ranks below view
-	// must not be raised to it. Such a role reads only through its team groups,
-	// so those stay, and the proxy's own refusal of writes does the work.
-	if grant.K8sRole != "" && k8sRoleRank(grant.K8sRole) < k8sRoleRank(K8sRoleView) {
-		grant.ReadOnly = &limit
-		return grant, true
+	scopes := []AccessScope{}
+	for _, scope := range grant.ScopeList() {
+		// AccessForUser has left expired grants out already. Asked again here so
+		// that a grant read before its end cannot be used after it.
+		if scope.ExpiresAt != nil && !scope.ExpiresAt.After(now) {
+			continue
+		}
+		if limit.Credential || limit.Mode {
+			scope = scope.lowered(limit)
+		}
+		scopes = append(scopes, scope)
 	}
-	grant.K8sRole = ReadOnlyRole(grant.K8sRole)
-	limit.TeamsWithheld = true
-	grant.ReadOnly = &limit
-	return grant, true
+	if len(scopes) == 0 {
+		return UserClusterAccess{}, false
+	}
+	return grant.withScopes(scopes), true
+}
+
+// lowered is a scope with a read-only limit on it.
+//
+// It gets the weaker of its role and view, never view outright: a role that ranks
+// below view must not be raised to it. Such a role reads only through its team
+// groups, so those stay, and the proxy's own refusal of writes does the work.
+func (s AccessScope) lowered(limit ReadOnlyLimit) AccessScope {
+	limit.HeldRole = s.K8sRole
+	if s.K8sRole == "" || k8sRoleRank(s.K8sRole) >= k8sRoleRank(K8sRoleView) {
+		s.K8sRole = ReadOnlyRole(s.K8sRole)
+		limit.TeamsWithheld = true
+	}
+	s.ReadOnly = &limit
+	return s
 }
 
 // ErrReadOnlyNarrower refuses a change to the mode that would give access back.

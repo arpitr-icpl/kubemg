@@ -500,7 +500,7 @@ func TestGroupPermissionIsInheritedByMembers(t *testing.T) {
 	}
 }
 
-func TestDirectGrantWinsOverWeakerGroupGrant(t *testing.T) {
+func TestDirectGrantAndGroupGrantEachCountWhereGiven(t *testing.T) {
 	env := newTestEnv(t)
 	member := env.store.addUser("devops", "pw", db.RoleUser)
 	cluster := env.store.addCluster("dev-eu", db.EnvDev)
@@ -517,8 +517,17 @@ func TestDirectGrantWinsOverWeakerGroupGrant(t *testing.T) {
 
 	rec := env.do(t, http.MethodGet, "/api/v1/clusters", env.tokenFor(t, member), nil)
 	clusters := decode[clusterListResponse](t, rec).Clusters
-	if len(clusters) != 1 || clusters[0].K8sRole != db.K8sRoleEdit {
-		t.Fatalf("expected the stronger direct grant to win, got %+v", clusters)
+	// The summary is the cluster-wide role. `edit` holds in team-a only, and the
+	// scopes say so.
+	if len(clusters) != 1 || clusters[0].K8sRole != db.K8sRoleView {
+		t.Fatalf("expected the cluster-wide view as the summary, got %+v", clusters)
+	}
+	scopes := map[string]string{}
+	for _, scope := range clusters[0].Scopes {
+		scopes[scope.Source] = scope.Role + " " + strings.Join(scope.Namespaces, ",")
+	}
+	if len(scopes) != 2 || scopes["local"] != "edit team-a" || scopes["group"] != "view " {
+		t.Fatalf("expected each grant as its own scope, got %+v", clusters[0].Scopes)
 	}
 	// The group grant is unscoped, which means every namespace, so the merged
 	// grant must not stay pinned to team-a.

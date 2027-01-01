@@ -404,9 +404,21 @@ func (a *app) clusters(ctx context.Context, args []string) error {
 		if cluster.Server == "" {
 			access = "console download (direct API access)"
 		}
-		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\n", cluster.Name, cluster.Environment, cluster.Role, namespacesWord(cluster), access)
+		fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%s\n", cluster.Name, cluster.Environment, roleWord(cluster), namespacesWord(cluster), access)
 	}
 	return table.Flush()
+}
+
+// roleWord is the role on a cluster, or the applications that stand in for one.
+func roleWord(cluster client.Cluster) string {
+	if cluster.Role != client.RoleApplication || len(cluster.Applications) == 0 {
+		return cluster.Role
+	}
+	words := []string{}
+	for _, application := range cluster.Applications {
+		words = append(words, application.Name+" ("+application.Level+")")
+	}
+	return strings.Join(words, ", ")
 }
 
 func namespacesWord(cluster client.Cluster) string {
@@ -662,7 +674,7 @@ func (a *app) selectClusters(list []client.Cluster, names []string, all bool, se
 	fmt.Fprintf(a.stderr, "Clusters %s can reach on %s:\n\n", username, server)
 	table := tabwriter.NewWriter(a.stderr, 0, 0, 2, ' ', 0)
 	for i, cluster := range reachable {
-		fmt.Fprintf(table, "  %d)\t%s\t%s\t%s\t%s\n", i+1, cluster.Name, cluster.Environment, cluster.Role, namespacesWord(cluster))
+		fmt.Fprintf(table, "  %d)\t%s\t%s\t%s\t%s\n", i+1, cluster.Name, cluster.Environment, roleWord(cluster), namespacesWord(cluster))
 	}
 	for _, cluster := range list {
 		if cluster.Server == "" {
@@ -716,6 +728,12 @@ func (a *app) addCluster(
 	ns := opts.namespace
 	if ns == "" && len(cluster.Namespaces) > 0 {
 		ns = cluster.Namespaces[0]
+	}
+	if opts.namespace == "" && cluster.Role == client.RoleApplication && len(cluster.Namespaces) > 1 {
+		// None of them is the obvious one, and the wrong one looks empty.
+		ns = ""
+		fmt.Fprintf(a.stderr, "Your applications on %s are in %s: add -n to kubectl, or run this again with --namespace.\n",
+			cluster.Name, strings.Join(cluster.Namespaces, ", "))
 	}
 	if ns != "" && len(cluster.Namespaces) > 0 && !slices.Contains(cluster.Namespaces, ns) {
 		return "", "", fmt.Errorf("%s is outside your grant on %s, which covers %s", ns, cluster.Name, strings.Join(cluster.Namespaces, ", "))

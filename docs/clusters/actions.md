@@ -93,7 +93,7 @@ Unlike a [debug container](terminals-and-logs.md#debugging-a-pod-with-no-shell),
 Both buttons appear only when all of this is true:
 
 - The cluster runs Kubernetes 1.38 or newer with the `DynamicContainers` feature gate on, in the API server **and** on the nodes. A managed cluster usually does not let you turn on an alpha feature.
-- Your grant on the cluster is `cluster-admin`. Kubernetes leaves this out of its `edit` role on purpose.
+- Your role in the pod's namespace is `cluster-admin`. Kubernetes leaves this out of its `edit` role on purpose.
 - The pod is running.
 
 What to expect:

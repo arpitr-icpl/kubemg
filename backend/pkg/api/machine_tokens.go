@@ -259,7 +259,7 @@ func (s *server) issueMachineToken(c *gin.Context) {
 		Filename:   fmt.Sprintf("%s-%s.kubeconfig", cluster.Name, account.Username),
 		Context:    input.ContextName(),
 		Server:     server,
-		K8sRole:    grant.K8sRole,
+		K8sRole:    heldRoleIn(grant, namespace),
 		Warning:    warning,
 	})
 }
