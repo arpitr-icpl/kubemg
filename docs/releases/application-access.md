@@ -140,10 +140,14 @@ Nobody gains or loses access through this feature until you create an applicatio
 **What a person can still see**
 
 - **Log lines are not masked.** If an application prints a password, the person can read it.
-- **Other access is not reduced.** An ordinary grant on the namespace wins, and shows everything that grant allows. kubemg also cannot restrict another way into the cluster, such as a separate kubeconfig.
+- **Other access is not reduced.** An ordinary grant on the namespace wins, and shows everything that grant allows, except a [custom](../access/team-roles.md) grant. kubemg also cannot restrict another way into the cluster, such as a separate kubeconfig.
 - **Helm's annotations decide what belongs to a release.** Anyone who can edit objects in the namespace can change them, and so change what an application covers.
 - **A rough count can be guessed.** In a very large namespace, a person can estimate how many other objects there are, also by using selectors. They do not see names.
 - **The cluster's own server address is visible** to `kubectl`.
+
+**With a custom role**
+
+- A [custom](../access/team-roles.md) member who also has an application in that namespace keeps both. What the team's Role allows is answered first and whole. What it refuses is answered by the application.
 
 **What does not work**
 

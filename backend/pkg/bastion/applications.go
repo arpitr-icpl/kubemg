@@ -847,10 +847,19 @@ type applicationRequest struct {
 // whether it did. A caller with a grant keeps the ordinary refusal unless the
 // call is for a namespace one of their applications is in.
 func (p *Proxy) handleApplication(c *gin.Context, req applicationRequest) bool {
+	// A custom grant is whatever the cluster binds to the team, which may be
+	// nothing here. It does not win over an application the way a role does.
+	var custom *db.UserClusterAccess
 	if req.held {
-		if _, outside := grantForCall(req.grant, c.Request.Method, req.parsed, req.path); outside == "" ||
-			ambiguousPath(req.path) != "" || req.parsed.Namespace == "" {
+		here, outside := grantForCall(req.grant, c.Request.Method, req.parsed, req.path)
+		if ambiguousPath(req.path) != "" || req.parsed.Namespace == "" {
 			return false
+		}
+		if outside == "" {
+			if here.K8sRole != db.K8sRoleCustom {
+				return false
+			}
+			custom = &here
 		}
 	}
 	grants, err := UsableApplicationGrants(c.Request.Context(), p.applications, req.user, req.cluster.ID)
@@ -882,6 +891,9 @@ func (p *Proxy) handleApplication(c *gin.Context, req applicationRequest) bool {
 	}
 
 	call := p.newAppCall(req.user, req.cluster, req.parsed.Namespace, grants)
+	if custom != nil && !p.teamRefused(c, req, call, *custom, namespaces) {
+		return false
+	}
 	event := call.event(req.started, c.Request.Method, req.path)
 	if len(call.grants) == 0 {
 		nameApplications(&event, grants...)
@@ -933,6 +945,72 @@ func (p *Proxy) handleApplication(c *gin.Context, req applicationRequest) bool {
 		p.refuse(c, &event, refused)
 	}
 	return true
+}
+
+// teamRefused reports whether a custom member's read is one access to an
+// application serves and the cluster refuses their team. The two add up: what the
+// team is bound to is answered first and whole, so a shell, or a list its Role
+// allows, is never narrowed to an application. Every other call, and every
+// refusal of KubeMG's own, stays on the ordinary path, which records it.
+//
+// The cluster is asked with the smallest read that has the same authorization,
+// and the ask is not recorded: the request is one row, whichever path serves it.
+func (p *Proxy) teamRefused(c *gin.Context, req applicationRequest, call *appCall,
+	here db.UserClusterAccess, namespaces []string,
+) bool {
+	method := c.Request.Method
+	if kubeparams.TooManyParams(req.path) || req.delimiter != "" ||
+		call.refusal(method, req.path, req.parsed, namespaces) != nil ||
+		p.agentNamespaceRefusal(req.user, here, req.parsed) != "" ||
+		p.guardAPIRequest(req.cluster.ID, method, req.path).Blocked() {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(c.Request.Context(), proxyTimeout)
+	defer cancel()
+	if p.limiter.Wait(ctx, req.user.ID, req.user.Username, req.cluster.ID, req.cluster.Name) != nil {
+		return false
+	}
+	tunnel, ok := p.registry.Get(req.cluster.ID)
+	if !ok {
+		return false
+	}
+	resp, err := tunnel.Do(ctx, &Request{Method: http.MethodGet, Path: probePath(req.path, req.parsed),
+		Header: map[string][]string{
+			"Accept":            {"application/json"},
+			"Impersonate-User":  {ImpersonationUser(req.user)},
+			"Impersonate-Group": ImpersonationGroups(here, req.cluster),
+		}})
+	if err != nil {
+		var remote *ErrRemoteStatus
+		return errors.As(err, &remote) && remote.Status == http.StatusForbidden
+	}
+	return resp.Status == http.StatusForbidden
+}
+
+// probePath is a read trimmed to as little as the API server will answer: a log
+// of one line that is not followed, and a list of one object.
+func probePath(path string, parsed APIPath) string {
+	bare, _, _ := strings.Cut(path, "?")
+	asked := kubeparams.Query(path)
+	keep := url.Values{}
+	switch {
+	case parsed.Subresource == "log":
+		keep.Set("tailLines", "1")
+		if container := asked.Get("container"); container != "" {
+			keep.Set("container", container)
+		}
+	case parsed.Name == "":
+		keep.Set("limit", "1")
+		for _, name := range []string{"labelSelector", "fieldSelector"} {
+			if value := asked.Get(name); value != "" {
+				keep.Set(name, value)
+			}
+		}
+	}
+	if len(keep) == 0 {
+		return bare
+	}
+	return bare + "?" + keep.Encode()
 }
 
 func (a *appCall) event(started time.Time, method, path string) Event {

@@ -12,7 +12,7 @@ import type { ResourceKey } from './resources'
 /** Anything that carries a grant: a cluster in the fleet list, a row of a review. */
 export type Granted = Pick<Cluster, 'k8s_role' | 'namespaces' | 'scopes'>
 
-const ROLE_RANK: Readonly<Record<string, number>> = { view: 1, edit: 2, 'cluster-admin': 3 }
+const ROLE_RANK: Readonly<Record<string, number>> = { custom: 1, view: 2, edit: 3, 'cluster-admin': 4 }
 
 const rank = (role: string) => ROLE_RANK[role] ?? 0
 

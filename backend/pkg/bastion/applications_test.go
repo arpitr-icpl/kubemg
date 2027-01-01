@@ -73,6 +73,8 @@ type appHarness struct {
 	apps    *fakeApplications
 	dana    *db.User
 	agent   *fakeAgent
+	// answer, when set, may answer a call in the cluster's place.
+	answer func(Request) (Response, bool)
 }
 
 func newAppHarness(t *testing.T, level string) *appHarness {
@@ -86,6 +88,11 @@ func newAppHarness(t *testing.T, level string) *appHarness {
 	apps.set(9, releaseGrant("shop", level))
 	var err error
 	out.agent, err = h.dialStreamingAgent("agent-token", func(request Request) Response {
+		if out.answer != nil {
+			if response, ok := out.answer(request); ok {
+				return response
+			}
+		}
 		status, body := out.cluster.Get(request.Path, headerValue(request.Header, "Accept"))
 		return Response{Status: status, Header: map[string][]string{"Content-Type": {"application/json"}}, Body: body}
 	}, func(agent *fakeAgent, id string, _ StreamOpen) {
