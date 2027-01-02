@@ -173,8 +173,8 @@ const PALETTE_HINT = /mac/i.test(navigator.platform) ? '⌘K' : 'Ctrl\u00a0K'
 
 /**
  * How many clusters the rail carries. Past this the rail would become the fleet
- * list it is meant to shortcut, and the mark, the switcher and ⌘K all reach the
- * rest. The cut is by id — the order the fleet was registered in — because it is
+ * list it is meant to shortcut, so the rest are counted on one chip that opens
+ * the switcher (`RailOverflow`). The cut is by id — the order the fleet was registered in — because it is
  * stable: a rail whose chips reorder themselves is a rail you cannot build
  * muscle memory against.
  */
@@ -517,6 +517,12 @@ export function Deck({ children }: { children: ReactNode }) {
               )
             })}
 
+            <RailOverflow
+              hidden={clusters.length - railClusters.length}
+              cluster={openCluster}
+              clusters={clusters}
+            />
+
             {/* A plus below a column of clusters reads as "add one to this
                 column", so that is what it does. Only an administrator may
                 register a cluster, so nobody else is offered it: the rail's
@@ -783,6 +789,82 @@ function EnvironmentEdge({ environment }: { environment: Environment }) {
       aria-hidden="true"
       className={`pointer-events-none absolute inset-y-0 left-16 z-10 -ml-px w-px bg-current [mask-image:linear-gradient(to_bottom,transparent,black_20%,black_80%,transparent)] ${ENVIRONMENT_EDGE[environment]}`}
     />
+  )
+}
+
+/**
+ * RailOverflow says how many clusters the rail left out, and opens the same
+ * `ClusterMenu` as the switchers. It holds its own copy of the menu because the
+ * panel's is not on screen with the tree hidden or inside Administration.
+ *
+ * The wrapper must stay unpositioned: the menu is placed against the sidebar
+ * card, and a positioned ancestor inside the rail's scroll box would clip it.
+ */
+function RailOverflow({
+  hidden,
+  cluster,
+  clusters,
+}: {
+  hidden: number
+  cluster: Cluster | undefined
+  clusters: Cluster[]
+}) {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    function onOutside(event: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(event.target as Node)) setOpen(false)
+    }
+    window.addEventListener('mousedown', onOutside)
+    return () => window.removeEventListener('mousedown', onOutside)
+  }, [open])
+
+  useEffect(() => {
+    setOpen(false)
+  }, [pathname])
+
+  if (hidden <= 0) return null
+
+  const noun = hidden === 1 ? 'cluster' : 'clusters'
+  const slot = cluster ? currentClusterSlot(pathname, cluster.id) : null
+
+  return (
+    <div ref={rootRef} className="shrink-0">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        title={`${hidden} more ${noun}`}
+        onClick={() => setOpen((current) => !current)}
+        className="grid size-10 place-items-center rounded-control border border-rail-line bg-rail-raised font-data text-meta font-semibold text-rail-muted transition-colors duration-500 hover:border-accent-line hover:text-accent"
+      >
+        <span>
+          +{hidden}
+          <span className="sr-only"> more {noun}</span>
+        </span>
+      </button>
+
+      {open ? (
+        <ClusterMenu
+          clusters={clusters}
+          currentId={cluster?.id}
+          onPick={(target) => {
+            setOpen(false)
+            navigate(slot ? clusterSlotHref(target, slot) : clusterHref(target))
+          }}
+          onFleet={() => {
+            setOpen(false)
+            navigate('/')
+          }}
+          onClose={() => setOpen(false)}
+          className="absolute top-2 left-16 z-40 ml-2"
+        />
+      ) : null}
+    </div>
   )
 }
 

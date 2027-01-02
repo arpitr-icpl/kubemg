@@ -24,12 +24,21 @@ const cluster = {
   status: 'connected',
 } as unknown as Cluster
 
+/** A fleet of `count`, registered in order: cluster-1, cluster-2, … */
+const fleetOf = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    ...cluster,
+    id: index + 1,
+    name: `cluster-${index + 1}`,
+  })) as Cluster[]
+
 const version = vi.fn(async () => ({ version: '1.2.3', docs_url: 'https://docs.test/' }))
 
 const session = vi.hoisted(() => ({
   readOnly: undefined as ReadOnlyMode | undefined,
   /** Laid over the administrator the deck is drawn for. */
   account: {} as object,
+  role: 'admin',
   clusters: undefined as Cluster[] | undefined,
 }))
 
@@ -42,7 +51,7 @@ vi.mock('../lib/useVulnCounts', () => ({ useVulnCounts: () => new Map() }))
 vi.mock('../pages/registry', () => ({ preloadPages: () => () => {} }))
 vi.mock('../state/auth-context', () => ({
   useAuth: () => ({
-    user: { id: 1, username: 'ada', role: 'admin', read_only: session.readOnly, ...session.account },
+    user: { id: 1, username: 'ada', role: session.role, read_only: session.readOnly, ...session.account },
     signOut: () => {},
     replaceUser: () => {},
   }),
@@ -61,9 +70,14 @@ vi.mock('../state/branding-context', () => ({
 const scrollTo = vi.fn()
 
 beforeEach(() => {
+  session.role = 'admin'
+  session.clusters = [cluster]
+  localStorage.clear()
   version.mockClear()
   scrollTo.mockClear()
   vi.stubGlobal('scrollTo', scrollTo)
+  // jsdom has no layout to scroll; the cluster menu asks for it on opening.
+  Element.prototype.scrollIntoView = () => {}
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }))
   vi.stubGlobal(
     'ResizeObserver',
@@ -81,14 +95,15 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function draw() {
+function draw(at = '/clusters/1/pods') {
   return render(
     <ResultContext.Provider value={() => {}}>
-      <MemoryRouter initialEntries={['/clusters/1/pods']}>
+      <MemoryRouter initialEntries={[at]}>
         <Deck>
           <Routes>
             <Route path="/clusters/1/pods" element={<h1>Pods page</h1>} />
             <Route path="/clusters/1/services" element={<Link to="/clusters/1/pods">back</Link>} />
+            <Route path="/clusters/10/pods" element={<h1>Pods on the tenth</h1>} />
             <Route path="*" element={<h1>Elsewhere</h1>} />
           </Routes>
         </Deck>
@@ -195,4 +210,86 @@ it('leaves the menu as it was for somebody with no application', () => {
   draw()
   expect(screen.queryByRole('link', { name: 'My applications' })).toBeNull()
   expect(screen.getByRole('link', { name: 'My access' })).toBeTruthy()
+})
+
+const rail = () => screen.getByRole('navigation', { name: 'Clusters' })
+const chips = () =>
+  [...rail().querySelectorAll('a')].map((link) => link.title).filter((title) => title.startsWith('cluster-'))
+const more = () => within(rail()).queryByRole('button', { name: /more clusters?$/ })
+const register = () => within(rail()).queryByRole('link', { name: 'Register a cluster' })
+const menu = () => screen.queryByRole('menu', { name: 'Switch cluster' })
+
+it.each([0, 1, 8])('draws no overflow chip for a fleet of %i', (count) => {
+  session.clusters = fleetOf(count)
+  draw()
+  expect(chips()).toHaveLength(count)
+  expect(more()).toBeNull()
+})
+
+it.each([
+  [9, '+1 more cluster', '1 more cluster'],
+  [11, '+3 more clusters', '3 more clusters'],
+])('counts what the rail left out of a fleet of %i', (count, name, title) => {
+  session.clusters = fleetOf(count)
+  draw()
+  expect(chips()).toEqual(fleetOf(8).map((entry) => entry.name))
+  expect(more()?.textContent).toBe(name)
+  expect(more()?.title).toBe(title)
+})
+
+it('shows the overflow chip to everybody, and registering only to an admin', () => {
+  session.clusters = fleetOf(11)
+  draw()
+  const plus = register() as HTMLElement
+  // Count first, then the plus: the chip belongs to the clusters above it.
+  expect(more()!.compareDocumentPosition(plus) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  expect(plus.className).toContain('border-dashed')
+  expect(more()!.className).not.toContain('border-dashed')
+  cleanup()
+
+  session.role = 'user'
+  draw()
+  expect(more()).toBeTruthy()
+  expect(register()).toBeNull()
+})
+
+it('opens the whole fleet from the overflow chip, and keeps the page on the cluster picked', () => {
+  session.clusters = fleetOf(11)
+  draw()
+  expect(menu()).toBeNull()
+  fireEvent.click(more()!)
+  // Eleven clusters and the way back to the fleet.
+  expect(within(menu()!).getAllByRole('menuitem')).toHaveLength(12)
+
+  fireEvent.click(within(menu()!).getByRole('menuitem', { name: /cluster-10/ }))
+  expect(screen.getByText('Pods on the tenth')).toBeTruthy()
+  expect(menu()).toBeNull()
+})
+
+it('opens the switcher with the tree hidden and inside Administration', () => {
+  session.clusters = fleetOf(11)
+  draw()
+  fireEvent.click(screen.getByRole('button', { name: 'Hide the tree' }))
+  expect(tree()).toBeNull()
+  fireEvent.click(more()!)
+  expect(menu()).toBeTruthy()
+  cleanup()
+
+  draw('/admin/users')
+  fireEvent.click(more()!)
+  expect(menu()).toBeTruthy()
+})
+
+it('closes the overflow switcher on Escape and on a click outside it', () => {
+  session.clusters = fleetOf(11)
+  draw()
+  fireEvent.click(more()!)
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Filter clusters' }), { key: 'Escape' })
+  expect(menu()).toBeNull()
+
+  fireEvent.click(more()!)
+  fireEvent.mouseDown(menu()!)
+  expect(menu()).toBeTruthy()
+  fireEvent.mouseDown(document.body)
+  expect(menu()).toBeNull()
 })
