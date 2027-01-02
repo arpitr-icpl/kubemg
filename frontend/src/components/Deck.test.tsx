@@ -293,3 +293,27 @@ it('closes the overflow switcher on Escape and on a click outside it', () => {
   fireEvent.mouseDown(document.body)
   expect(menu()).toBeNull()
 })
+
+it('draws no overflow chip, and no cluster rail, for somebody with only applications', () => {
+  session.account = { role: 'user', application_access: true, cluster_access: false }
+  session.clusters = []
+  draw('/me/applications')
+  const home = within(screen.getByRole('navigation', { name: 'Home' }))
+  expect(home.queryByRole('button', { name: /more clusters?$/ })).toBeNull()
+  expect(home.queryByRole('link', { name: 'Register a cluster' })).toBeNull()
+  // Nothing but the mark is left on the rail.
+  expect(home.getAllByRole('link')).toHaveLength(1)
+  expect(screen.queryByRole('navigation', { name: 'Clusters' })).toBeNull()
+})
+
+it('counts only clusters for somebody who holds applications as well', () => {
+  session.account = { role: 'user', application_access: true, cluster_access: true }
+  session.clusters = fleetOf(8)
+  draw()
+  expect(more()).toBeNull()
+  cleanup()
+
+  session.clusters = fleetOf(10)
+  draw()
+  expect(more()?.title).toBe('2 more clusters')
+})

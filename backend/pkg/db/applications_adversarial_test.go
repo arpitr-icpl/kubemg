@@ -140,6 +140,58 @@ func TestRemovingTheLastTargetOnAClusterRemovesItsAccessPostgres(t *testing.T) {
 	}
 }
 
+// Removing a cluster takes an application's targets and access there with it,
+// for a person and a group, and leaves the same application's other cluster alone.
+func TestDeletingAClusterWithApplicationTargetsPostgres(t *testing.T) {
+	store, gdb := postgresStore(t)
+	ctx := context.Background()
+	user, clusters := seedTeam(t, gdb)
+	group := seedGroup(t, store, gdb, "Payments Team", "payments", user, clusters[0])
+	app := &Application{Name: "shop"}
+	if err := store.CreateApplication(ctx, app); err != nil {
+		t.Fatal(err)
+	}
+	var targets []ApplicationTarget
+	for _, cluster := range clusters {
+		targets = append(targets,
+			ApplicationTarget{ClusterID: cluster.ID, Namespace: "data", Kind: TargetHelmRelease, Value: "shop"},
+			ApplicationTarget{ClusterID: cluster.ID, Namespace: "data", Kind: TargetObject, Value: "Service/shop"})
+	}
+	if err := store.SetApplicationTargets(ctx, app.ID, targets); err != nil {
+		t.Fatal(err)
+	}
+	for _, cluster := range clusters {
+		for _, row := range []ApplicationAccess{{UserID: &user.ID}, {GroupID: &group.ID}} {
+			row.ApplicationID, row.ClusterID, row.Level = app.ID, cluster.ID, ApplicationLevelViewer
+			if _, err := store.SetApplicationAccess(ctx, &row); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	name, err := store.DeleteCluster(ctx, clusters[0].ID)
+	if err != nil || name != clusters[0].Name {
+		t.Fatalf("deleted %q, %v; want %q", name, err, clusters[0].Name)
+	}
+	left, err := store.ApplicationByID(ctx, app.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left.Targets) != 2 || left.Targets[0].ClusterID != clusters[1].ID || left.Targets[1].ClusterID != clusters[1].ID {
+		t.Errorf("targets left: %+v", left.Targets)
+	}
+	rows, err := store.ApplicationAccessList(ctx, app.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 2 || rows[0].ClusterID != clusters[1].ID || rows[1].ClusterID != clusters[1].ID {
+		t.Errorf("access left: %+v", rows)
+	}
+	if _, err := store.DeleteCluster(ctx, clusters[0].ID); !errors.Is(err, ErrNotFound) {
+		t.Errorf("deleted twice: %v", err)
+	}
+}
+
 // The other ways an application's last target on a cluster goes: moved to another
 // cluster, all of them at once, and while somebody is being given access. What
 // ended has not come back when the cluster is used again, for a group either.

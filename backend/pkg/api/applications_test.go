@@ -742,6 +742,18 @@ func TestMeSaysWhichKindsOfAccessThereAre(t *testing.T) {
 	}
 }
 
+// The console counts this list for the sidebar's "+N" chip, so an application's
+// clusters must not be in it, however many there are.
+func TestTheClusterListIsEmptyForSomebodyWithOnlyApplicationAccess(t *testing.T) {
+	env := newAppEnv(t)
+	out := decode[struct {
+		Clusters []clusterResponse `json:"clusters"`
+	}](t, env.do(t, http.MethodGet, "/api/v1/clusters", env.token, nil))
+	if len(out.Clusters) != 0 {
+		t.Errorf("dana is listed %+v", out.Clusters)
+	}
+}
+
 func TestTheCLIReachesAnApplicationsCluster(t *testing.T) {
 	env := newAppEnv(t)
 	refresh := signInCLI(t, env.testEnv, env.dana).RefreshToken
