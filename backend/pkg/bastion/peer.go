@@ -21,6 +21,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"github.com/kubemg/kubemg/backend/pkg/db"
 )
 
 /*
@@ -44,6 +46,9 @@ const (
 	// change looks like. Adding a field to a frame does not change it.
 	peerProtocol       = "1"
 	peerProtocolHeader = "Kubemg-Peer-Protocol"
+	// peerReplicaHeader names the replica a question is for. A container that
+	// crashed comes back at the same address as another replica.
+	peerReplicaHeader = "Kubemg-Peer-Replica"
 
 	peerPingPath     = "/peer/v1/ping"
 	peerTunnelPath   = "/peer/v1/tunnels/"
@@ -139,6 +144,10 @@ func (d *Directory) PeerHandler() http.Handler {
 			http.Error(w, "this replica speaks peer protocol "+peerProtocol, http.StatusUpgradeRequired)
 			return
 		}
+		if asked := r.Header.Get(peerReplicaHeader); asked != "" && asked != d.self.ID {
+			http.Error(w, "that replica is gone; another one is at its address", http.StatusGone)
+			return
+		}
 		mux.ServeHTTP(w, r)
 	})
 }
@@ -227,7 +236,7 @@ func (d *Directory) addOpenSessions(ctx context.Context, userID uint, open map[u
 	answers := make(chan map[uint]int, len(others))
 	for _, other := range others {
 		go func() {
-			theirs, err := d.askOpenSessions(ctx, other.Address, userID)
+			theirs, err := d.askOpenSessions(ctx, other, userID)
 			if err != nil {
 				d.logger.Warn("could not ask a replica for its open sessions", "error", err.Error())
 				theirs = nil
@@ -246,16 +255,16 @@ func (d *Directory) addOpenSessions(ctx context.Context, userID uint, open map[u
 	return complete
 }
 
-func (d *Directory) askOpenSessions(ctx context.Context, address string, userID uint) (map[uint]int, error) {
+func (d *Directory) askOpenSessions(ctx context.Context, replica db.Replica, userID uint) (map[uint]int, error) {
 	ctx, cancel := context.WithTimeout(ctx, peerDialTimeout)
 	defer cancel()
-	resp, err := d.askPeer(ctx, address, peerSessionsPath+strconv.FormatUint(uint64(userID), 10))
+	resp, err := d.askPeer(ctx, replica, peerSessionsPath+strconv.FormatUint(uint64(userID), 10))
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("the replica at %s answered %s", address, resp.Status)
+		return nil, fmt.Errorf("the replica at %s answered %s", replica.Address, resp.Status)
 	}
 	out := map[uint]int{}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {
@@ -264,23 +273,24 @@ func (d *Directory) askOpenSessions(ctx context.Context, address string, userID 
 	return out, nil
 }
 
-func (d *Directory) askPeer(ctx context.Context, address, path string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+address+path, nil)
+func (d *Directory) askPeer(ctx context.Context, replica db.Replica, path string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+replica.Address+path, nil)
 	if err != nil {
 		return nil, err
 	}
 	req.Header.Set(peerProtocolHeader, peerProtocol)
+	req.Header.Set(peerReplicaHeader, replica.ID)
 	return d.client.Do(req)
 }
 
 // pingPeer reports whether a replica still answers on its peer listener.
-func (d *Directory) pingPeer(ctx context.Context, address string) bool {
+func (d *Directory) pingPeer(ctx context.Context, replica db.Replica) bool {
 	ctx, cancel := context.WithTimeout(ctx, peerDialTimeout)
 	defer cancel()
-	resp, err := d.askPeer(ctx, address, peerPingPath)
+	resp, err := d.askPeer(ctx, replica, peerPingPath)
 	if err != nil {
 		return false
 	}
 	_ = resp.Body.Close()
-	return true
+	return resp.StatusCode != http.StatusGone
 }

@@ -644,3 +644,22 @@ func TestOpenSessionsAreCountedOnEveryReplica(t *testing.T) {
 		t.Fatalf("with a replica out of reach: open = %v, complete = %v", open, complete)
 	}
 }
+
+// A container that crashed is started again in the same pod, at the same address.
+// It must not vouch for the one it replaces.
+func TestARestartedReplicaDoesNotAnswerForItsPredecessor(t *testing.T) {
+	store, a, b, _ := twoReplicas(t)
+	old := db.Replica{ID: "before-the-crash", Address: b.directory.self.Address}
+	if err := store.BeatReplica(t.Context(), old); err != nil {
+		t.Fatal(err)
+	}
+	if !a.directory.pingPeer(t.Context(), b.directory.self) {
+		t.Fatal("the running replica did not answer")
+	}
+	if a.directory.pingPeer(t.Context(), old) {
+		t.Fatal("the replica's address answered for the process that is gone")
+	}
+	if _, err := a.directory.askOpenSessions(t.Context(), old, 7); err == nil {
+		t.Fatal("its sessions would be counted twice")
+	}
+}

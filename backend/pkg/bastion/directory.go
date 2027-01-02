@@ -445,7 +445,7 @@ func (d *Directory) reap(ctx context.Context, silence time.Duration) {
 		return
 	}
 	for _, replica := range silent {
-		if replica.ID == d.self.ID || d.pingPeer(ctx, replica.Address) {
+		if replica.ID == d.self.ID || d.pingPeer(ctx, replica) {
 			continue
 		}
 		d.logger.Warn("a replica is gone; its agents are taken for disconnected until they redial",
