@@ -197,6 +197,7 @@ import type {
 } from './types'
 import type { ResizeForm } from '../lib/podResize'
 import { completeCapacity } from './capacity'
+import { completeHelmDrift, type HelmDrift } from './helmDrift'
 import { completeWaste, type ClusterWaste, type CostRates, type WasteSpan } from './waste'
 import {
   completeGitopsDiff,
@@ -1750,6 +1751,18 @@ export async function fetchHelmHistory(
     params: { namespace },
   })
   return data
+}
+
+/** fetchHelmDrift compares the cluster with what one release installed. */
+export async function fetchHelmDrift(
+  clusterId: number,
+  name: string,
+  namespace: string,
+): Promise<HelmDrift> {
+  const { data } = await http.get<HelmDrift>(`${helmReleaseURL(clusterId, name)}/drift`, {
+    params: { namespace },
+  })
+  return completeHelmDrift(data)
 }
 
 /**

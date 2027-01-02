@@ -397,6 +397,22 @@ in the database rather than a Postgres advisory lock, so the holder survives a
 connection blip. **A store error while taking the lease means do not run**, not
 run anyway.
 
+## Helm drift
+
+`pkg/helmdrift` compares one recorded object with the live one and says what the
+next upgrade does about each difference. It has no connection and no store, so
+every rule is a table test. `pkg/api/helm_drift.go` picks the revision, reads the
+objects and turns every failed read into `unknown`.
+
+- Both sides go through the kind's Go type first, so defaults, `1000m` against
+  `1` and an unset `false` are not differences. A field the type does not know
+  is kept.
+- `metadata.managedFields` tells an edit from the API server's own work. A
+  write by Helm, or by KubeMG for a release KubeMG wrote, counts as the
+  release's own only up to when the release Secret was written.
+- A `404` means missing only when the API server itself says `NotFound`.
+- Where the evidence runs out the difference is reported.
+
 ## Vulnerability findings
 
 `pkg/api/vuln_findings.go` summarises Trivy Operator's `VulnerabilityReport`s

@@ -60,6 +60,7 @@ import { canInvestigate, needsLook } from '../lib/investigate'
 import { ask, conversationOf, wasTold, watchInvestigations } from '../lib/investigations'
 import { hasAlerting, supportsAlarms } from '../lib/alerting'
 import { InvestigatePanel } from './InvestigatePanel'
+import { HelmDriftPanel } from './HelmDriftPanel'
 import { HelmHistoryPanel } from './HelmHistoryPanel'
 import { HelmValuesPanel } from './HelmValuesPanel'
 import { LogExplorer } from './LogExplorer'
@@ -103,9 +104,9 @@ const PodTerminal = lazy(() =>
 )
 
 /**
- * Which face of the object the drawer opens on. `values` and `history` are the
- * Helm ones and appear only for a release, which has no manifest for `yaml` to
- * address and no API object for `describe` to read.
+ * Which face of the object the drawer opens on. `values`, `history` and `drift`
+ * are the Helm ones and appear only for a release, which has no manifest for
+ * `yaml` to address and no API object for `describe` to read.
  */
 export type DetailTab =
   | 'overview'
@@ -114,6 +115,7 @@ export type DetailTab =
   | 'logs'
   | 'values'
   | 'history'
+  | 'drift'
   | 'reachability'
   | 'investigate'
 
@@ -221,13 +223,13 @@ export function ResourceDetailDrawer({
 }) {
   const confirm = useConfirm()
   const release = target.release
-  // A release's two faces are not the object tabs, so an inherited `overview`
+  // A release's faces are not the object tabs, so an inherited `overview`
   // would land on a tab it does not have; anything else the row asked for is
   // honoured, which is how a History row action opens on the history.
   const [tab, setTab] = useState<DetailTab>(
     release
-      ? target.tab === 'history'
-        ? 'history'
+      ? target.tab === 'history' || target.tab === 'drift'
+        ? target.tab
         : 'values'
       : (target.tab ?? 'overview'),
   )
@@ -419,12 +421,14 @@ export function ResourceDetailDrawer({
   }, [confirm, dirty, onClose])
 
   const tabs: Array<{ value: DetailTab; label: string; count?: number }> = release
-    ? // A release has two faces: what it is set to, and what it has been. The
-      // second is the only place a rollback can be offered from, since choosing
-      // one means reading the revisions to choose between.
+    ? // A release has three faces: what it is set to, what it has been, and
+      // where the cluster no longer matches it. The second is the only place a
+      // rollback can be offered from, since choosing one means reading the
+      // revisions to choose between.
       [
         { value: 'values', label: 'Values' },
         { value: 'history', label: 'History' },
+        { value: 'drift', label: 'Drift' },
       ]
     : [
         { value: 'overview', label: 'Overview' },
@@ -739,6 +743,8 @@ export function ResourceDetailDrawer({
       {tab === 'history' && release ? (
         <HelmHistoryPanel cluster={cluster} release={release} onApplied={followWrite} />
       ) : null}
+
+      {tab === 'drift' && release ? <HelmDriftPanel cluster={cluster} release={release} /> : null}
 
       {tab === 'history' && !release && target.namespace && supportsRolloutHistory(target.kind) ? (
         <WorkloadHistoryPanel

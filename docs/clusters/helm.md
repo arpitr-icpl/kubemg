@@ -15,7 +15,7 @@ Reading a release means reading a Secret, and the built-in `view` role excludes 
 | Name, namespace, chart name and version, app version, revision, status, updated time | The chart's **rendered manifest** (it often holds generated passwords) |
 | The values the operator supplied (what `helm get values` prints, without chart defaults) | |
 
-A release opens in the detail drawer on two panels: **values** and **history**.
+A release opens in the detail drawer on three panels: **values**, **history** and **drift**.
 
 ## Installing a chart
 
@@ -61,6 +61,39 @@ Install from a [registered repository](#chart-repositories). The version is reso
 | A revision Helm has pruned | `404` ("has no revision `<n>` - Helm may have pruned it") |
 | The current revision | `409` ("already the current one") |
 | A revision with no stored manifest (old, or written by the values-only fallback) | `409` naming the reason |
+
+## Drift
+
+The **Drift** tab shows where the cluster differs from what the release installed, and what the next upgrade does about each difference. It compares the manifest Helm recorded with the live objects, field by field, and only reads.
+
+| Result | Meaning |
+|---|---|
+| Matches | Every object was read and compared, and none differs |
+| Differs | A field the chart set was changed or removed, or an object is gone |
+| Only additions | Everything the chart set is in place, and something was added beside it |
+| Unknown | Something could not be read. The reason is shown, and it is never counted as a match |
+
+Each difference says what an upgrade with the same chart and values does:
+
+| Shown | When |
+|---|---|
+| Overwrites it, puts it back | The chart sets the field |
+| Leaves it | The chart never set the field |
+| Removes it | It was added inside a list the chart replaces whole, such as a role's rules |
+| Stops with a conflict | The release uses server-side apply (Helm 4) and another tool owns the field |
+| Fails | The API server does not let the field change, such as a Deployment's selector |
+| Depends on the tool | The object is a custom resource. An upgrade from kubemg puts the chart's value back; the `helm` command does so only when the chart's own value changed |
+
+Values the API server fills in by default are not differences. Some real differences are harmless and are listed apart, not counted: a replica count an autoscaler set, a change an admission webhook made while Helm wrote the object, a certificate bundle a controller fills in, the mark a rollout restart leaves.
+
+- **You see what your role sees.** Objects are read as you. One your role cannot read, or outside your namespaces, is unknown.
+- **Secret values are never shown.** Neither are ConfigMap values, environment values, commands, arguments, annotations, or text in a custom resource. The field's name is.
+- **The tool is named, not the person.** "Last written by" is what the API server recorded, such as `kubectl-edit`.
+- When the newest revision failed, the cluster is compared with the last one that succeeded, and the tab says so.
+- Hooks and CRDs from `crds/` are not compared. Only the first 500 objects of a release are.
+
+!!! note "Argo CD and Flux"
+    A release Argo CD renders leaves no Helm record, so it is not listed here. Drift from Git is on the [GitOps page](gitops.md).
 
 ## Uninstalling a release
 
