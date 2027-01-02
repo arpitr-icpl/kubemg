@@ -88,7 +88,8 @@ Values the API server fills in by default are not differences. Some real differe
 
 - **You see what your role sees.** Objects are read as you. One your role cannot read, or outside your namespaces, is unknown.
 - **Secret values are never shown.** Neither are ConfigMap values, environment values, commands, arguments, annotations, or text in a custom resource. The field's name is.
-- **The tool is named, not the person.** "Last written by" is what the API server recorded, such as `kubectl-edit`.
+- **The tool that wrote a field** is what the API server recorded, such as `kubectl-edit`.
+- **The person is named only for a write through kubemg**: the last one to the object since Helm recorded the revision, from the audit trail. It is not proof that this write made the difference. An administrator sees everyone's writes, anyone else their own. A change made outside kubemg leaves no record here, so no name never means nobody changed it.
 - When the newest revision failed, the cluster is compared with the last one that succeeded, and the tab says so.
 - Hooks and CRDs from `crds/` are not compared. Only the first 500 objects of a release are.
 

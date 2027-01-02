@@ -44,6 +44,9 @@ export interface DriftObject {
   reason?: string
   fields: DriftField[]
   truncated?: boolean
+  /** The last write to it that went through kubemg since this revision, never a
+      claim that it made the difference. Absent says nothing about other writes. */
+  change?: { username: string; verb: string; at: string }
 }
 
 export interface DriftCounts {

@@ -158,6 +158,12 @@ function ObjectDrift({ object }: { object: DriftObject }) {
           ))}
         </ul>
       ) : null}
+      {object.change ? (
+        <p className="text-meta text-muted">
+          Last write through kubemg: <span className="font-data text-fg">{object.change.username}</span>,{' '}
+          <span className="font-data">{object.change.verb}</span>, <Age iso={object.change.at} />.
+        </p>
+      ) : null}
       {object.truncated ? (
         <p className="text-meta text-muted">There are more differences than are listed here.</p>
       ) : null}

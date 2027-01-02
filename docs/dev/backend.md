@@ -426,6 +426,12 @@ unknown.
 object that differs, plus the unread ones whose last known state was the same. A
 release whose newest revision is not the compared one carries it over untouched.
 
+`helm_drift_attribution.go` looks up the last write to a drifted object in the
+audit trail, by the plural the cluster's discovery gave. The window opens one
+second after the release Secret's own `managedFields` time, which is how the
+release's own writes stay out of it. Dry runs and calls on a subresource other
+than `scale` are skipped.
+
 ## Vulnerability findings
 
 `pkg/api/vuln_findings.go` summarises Trivy Operator's `VulnerabilityReport`s

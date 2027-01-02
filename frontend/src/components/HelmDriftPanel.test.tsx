@@ -77,6 +77,17 @@ describe('HelmDriftPanel', () => {
     expect(screen.getByText(/It is not in the cluster/)).toBeTruthy()
   })
 
+  it('names the last write through kubemg, where there was one', async () => {
+    answer = report('drifted', [
+      object('web', { status: 'drifted', absent: true, change: { username: 'alice', verb: 'delete', at: '2026-05-01T09:00:00Z' } }),
+      object('api', { status: 'drifted', absent: true }),
+    ])
+    draw()
+    const named = await screen.findByRole('region', { name: 'Deployment web' })
+    expect(named.textContent).toMatch(/Last write through kubemg: alice, delete, .*ago\./)
+    expect(screen.getByRole('region', { name: 'Deployment api' }).textContent).not.toContain('Last write')
+  })
+
   it('says a value is withheld', async () => {
     answer = report('drifted', [
       object('creds', {

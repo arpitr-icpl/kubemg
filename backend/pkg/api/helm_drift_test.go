@@ -264,7 +264,12 @@ func TestShowHelmReleaseDrift(t *testing.T) {
 			if query.Get("labelSelector") != "owner=helm,name=web" {
 				return 400, "{}"
 			}
-			return 200, map[string]any{"items": []any{map[string]any{"data": map[string]any{"release": helmSecretData(t, release)}}}}
+			return 200, map[string]any{"items": []any{map[string]any{
+				"metadata": map[string]any{"managedFields": []any{
+					map[string]any{"manager": "helm", "time": "2026-05-01T10:00:00Z"},
+				}},
+				"data": map[string]any{"release": helmSecretData(t, release)},
+			}}}
 		case "/api/v1":
 			return 200, driftCoreAPI
 		case mapPath + "a":
@@ -275,6 +280,12 @@ func TestShowHelmReleaseDrift(t *testing.T) {
 		return 404, driftNotFound
 	})
 
+	write := driftWrite("2026-05-02T10:00:00Z", "dana", "secrets", "s")
+	write.UserID, write.ClusterID = user.ID, cluster.ID
+	other := driftWrite("2026-05-03T10:00:00Z", "somebody-else", "secrets", "s")
+	other.UserID, other.ClusterID = user.ID+1, cluster.ID
+	env.store.audit = append(env.store.audit, write, other)
+
 	rec := env.do(t, http.MethodGet, "/api/v1/clusters/"+itoa(cluster.ID)+
 		"/resources/helm/releases/web/drift?namespace=shop", env.tokenFor(t, user), nil)
 	if rec.Code != http.StatusOK {
@@ -284,7 +295,11 @@ func TestShowHelmReleaseDrift(t *testing.T) {
 	if report.Status != driftDrifted || report.Counts.Changed != 1 || report.Counts.InSync != 1 {
 		t.Errorf("got %s %+v", report.Status, report.Counts)
 	}
-	for _, secret := range []string{"hunter2", "aHVudGVyMg", "swordfish", "c3dvcmRmaXNo", "manifest"} {
+	if change := report.Objects[1].Change; change == nil || change.Username != "dana" {
+		t.Errorf("their own change is not named: %+v", change)
+	}
+	// Neither a credential nor what a colleague did, which the trail would refuse.
+	for _, secret := range []string{"somebody-else", "hunter2", "aHVudGVyMg", "swordfish", "c3dvcmRmaXNo", "manifest"} {
 		if strings.Contains(rec.Body.String(), secret) {
 			t.Errorf("%q is in the answer: %s", secret, rec.Body.String())
 		}

@@ -120,6 +120,39 @@ func TestHelmDriftAlarmsOnceOnNewDrift(t *testing.T) {
 	}
 }
 
+func TestHelmDriftAlarmNamesTheLastWrite(t *testing.T) {
+	d := newDriftAlarms(t)
+	revision := stored(1, "deployed", "---\n"+configMap("a", "1"))
+	page := secretPage(t, "", revision)
+	page = strings.Replace(page, `"metadata":{"labels"`, `"metadata":{"managedFields":[{"manager":"helm","time":"2026-05-01T09:00:00Z"}],"labels"`, 1)
+	d.table.set(helmPage(helmStatusPath("deployed"), helmPageSize, ""), 200, page)
+	d.table.set(helmPage(helmSecretsPath("shop", "web"), helmPageSize, ""), 200, page)
+	drift := func(value string) observability.Signal {
+		t.Helper()
+		d.live("1")
+		d.pass()
+		d.live(value)
+		if d.pass() != 1 {
+			t.Fatalf("%d alarms", len(d.signals))
+		}
+		return d.signals[0]
+	}
+
+	if signal := drift("2"); signal.Username != "" || !strings.Contains(signal.Message, "outside KubeMG leaves no record") {
+		t.Errorf("no write found: %+v", signal)
+	}
+	d.watch.keepsEveryWrite = func(context.Context) bool { return false }
+	if signal := drift("3"); strings.Contains(signal.Message, "No write") {
+		t.Errorf("a trail that drops writes was taken for proof: %s", signal.Message)
+	}
+	write := driftWrite("2026-05-01T12:00:00Z", "alice", "configmaps", "a")
+	write.ClusterID = d.cluster.ID
+	d.env.store.audit = append(d.env.store.audit, write)
+	if signal := drift("4"); signal.Username != "alice" || !strings.Contains(signal.Message, "patch of ConfigMap/a by alice") {
+		t.Errorf("the write is not named: %+v", signal)
+	}
+}
+
 // Drift while the cluster was away, or while the object was unreadable, is new
 // once it is seen.
 func TestHelmDriftAlarmsAfterAGap(t *testing.T) {

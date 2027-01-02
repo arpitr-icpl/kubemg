@@ -285,8 +285,10 @@ type helmDriftWatch struct {
 	// rules are the enabled helm_drift alarm rules, and observe offers an alarm.
 	rules   func() []db.AlarmRule
 	observe func(observability.Signal)
-	log     *slog.Logger
-	now     func() time.Time
+	// keepsEveryWrite is whether the audit trail holds every write.
+	keepsEveryWrite func(ctx context.Context) bool
+	log             *slog.Logger
+	now             func() time.Time
 }
 
 func (s *server) helmDriftWatch() *helmDriftWatch {
@@ -314,9 +316,10 @@ func (s *server) helmDriftWatch() *helmDriftWatch {
 			}
 			return s.alarms.Rules(db.TriggerHelmDrift)
 		},
-		observe: s.alarms.Observe,
-		log:     s.log(),
-		now:     func() time.Time { return time.Now().UTC() },
+		observe:         s.alarms.Observe,
+		keepsEveryWrite: s.keepsEveryWrite,
+		log:             s.log(),
+		now:             func() time.Time { return time.Now().UTC() },
 	}
 }
 

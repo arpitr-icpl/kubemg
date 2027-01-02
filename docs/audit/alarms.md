@@ -192,6 +192,8 @@ A helm-controller drift report in `warn` mode does not change the release's `Rea
 
 A `helm_drift` rule fires when the [background drift check](../clusters/helm.md#across-the-fleet) finds an object that differs from what its Helm release installed, or is gone, and did not at the check before. **It needs that check turned on**, and is as quick as the check is frequent. One alarm goes out per release, naming the objects that are new and never a field or a value. Its `alertname` is `KubeMGHelmDrift`, its `application` label is the release, and it links to the Helm drift page.
 
+It names the **last write to those objects that went through kubemg** since Helm recorded the revision, and carries that person as `username`. When there is none it says that a change made outside kubemg leaves no record here.
+
 It stays quiet when:
 
 - A release is compared for the first time. That is where it stands, and it is on the page.

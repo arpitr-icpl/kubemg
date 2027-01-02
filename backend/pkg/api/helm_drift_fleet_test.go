@@ -158,8 +158,10 @@ func driftWatch(store Store, now *time.Time, hours int, read func(id uint) (traf
 		lease:    func(context.Context) bool { return true },
 		rules:    func() []db.AlarmRule { return nil },
 		observe:  func(observability.Signal) {},
-		log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
-		now:      func() time.Time { return *now },
+
+		keepsEveryWrite: func(context.Context) bool { return true },
+		log:             slog.New(slog.NewTextHandler(io.Discard, nil)),
+		now:             func() time.Time { return *now },
 	}
 }
 

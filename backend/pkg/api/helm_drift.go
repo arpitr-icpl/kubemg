@@ -64,6 +64,9 @@ type helmDriftObject struct {
 	Fields []helmdrift.Field `json:"fields,omitempty"`
 	// Truncated means there are more differences than Fields lists.
 	Truncated bool `json:"truncated,omitempty"`
+	// Change is the last write to it that went through KubeMG since Helm
+	// recorded the revision, as far as the caller may read the audit trail.
+	Change *gitopsChange `json:"change,omitempty"`
 
 	plural string // as the cluster serves it, for the audit trail
 }
@@ -411,7 +414,10 @@ func (s *server) showHelmReleaseDrift(c *gin.Context) {
 	if !ok {
 		return
 	}
-	c.JSON(http.StatusOK, s.helmDriftFor(c, user, cluster, grant).release(namespace, revisions))
+	report := s.helmDriftFor(c, user, cluster, grant).release(namespace, revisions)
+	ctx := c.Request.Context()
+	attributeHelmDrift(ctx, s.store, user, cluster.ID, &report, s.keepsEveryWrite(ctx))
+	c.JSON(http.StatusOK, report)
 }
 
 func (s *server) helmDriftFor(c *gin.Context, user *db.User, cluster *db.Cluster,

@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -84,12 +85,13 @@ func (w *helmDriftWatch) settle(ctx context.Context, cluster *db.Cluster,
 		if len(found) == 0 || !armed {
 			continue
 		}
-		again, err := w.again(ctx, cluster, row.Namespace, row.Name)
+		report, err := w.again(ctx, cluster, row.Namespace, row.Name)
 		if err != nil {
 			// Not confirmed, so still new to the next check.
 			row.Known = previous.Known
 			continue
 		}
+		again := helmDriftRow(row.Namespace, row.Name, report)
 		confirmed := []string{}
 		for _, object := range newHelmDrift(previous, &again) {
 			if slices.Contains(found, object) {
@@ -100,26 +102,31 @@ func (w *helmDriftWatch) settle(ctx context.Context, cluster *db.Cluster,
 		}
 		*row = again
 		if len(confirmed) > 0 {
-			signals = append(signals, helmDriftSignal(cluster, *row, confirmed, w.now()))
+			signal := helmDriftSignal(cluster, *row, confirmed, w.now())
+			username, sentence := driftSignalWrite(ctx, w.store, cluster.ID, report, row.Namespace, confirmed,
+				w.keepsEveryWrite(ctx))
+			signal.Username = username
+			signal.Message += sentence
+			signals = append(signals, signal)
 		}
 	}
 	return signals
 }
 
 // again reads and compares one release once more, from its history on.
-func (w *helmDriftWatch) again(ctx context.Context, cluster *db.Cluster, namespace, name string) (db.HelmDriftRelease, error) {
+func (w *helmDriftWatch) again(ctx context.Context, cluster *db.Cluster, namespace, name string) (helmDriftReport, error) {
 	read, ok := w.reader(ctx, cluster)
 	if !ok {
-		return db.HelmDriftRelease{}, errHelmDriftOffline
+		return helmDriftReport{}, errHelmDriftOffline
 	}
 	history, err := helmHistory(read, namespace, name)
 	if err != nil {
-		return db.HelmDriftRelease{}, err
+		return helmDriftReport{}, err
 	}
 	if len(history) == 0 {
-		return unreadableHelmRelease(namespace, name), nil
+		return helmDriftReport{}, errors.New("its release record could not be read")
 	}
-	return helmDriftRow(namespace, name, newHelmDriftCheck(read, nil).release(namespace, history)), nil
+	return newHelmDriftCheck(read, nil).release(namespace, history), nil
 }
 
 // helmDriftSignalNames is how many objects a message names.
