@@ -48,7 +48,7 @@ export function HelmDriftPanel({ cluster, release }: { cluster: Cluster; release
       <div className="flex flex-wrap items-center gap-2">
         {drift ? (
           <p className="text-meta text-muted">
-            Checked <Age iso={drift.checked_at} /> ago, with your own access to this cluster.
+            Checked <Age iso={drift.checked_at} />, with your own access to this cluster.
           </p>
         ) : null}
         <div className="ml-auto">
@@ -189,7 +189,7 @@ function FieldDrift({ field }: { field: DriftField }) {
             {field.at ? (
               <>
                 {' '}
-                <Age iso={field.at} /> ago
+                <Age iso={field.at} />
               </>
             ) : null}
             .
