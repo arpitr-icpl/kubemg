@@ -41,7 +41,7 @@ A regular expression matched against one of two subjects, with an action on a ma
 
 ### The preset catalogue
 
-`GET /api/v1/guardrails/templates` returns ready-made rules to apply as-is or edit. A fresh install is seeded with them **disabled**, so an upgrade never starts refusing calls overnight.
+`GET /api/v1/guardrails/templates` returns ready-made rules to apply as-is or edit. A fresh install is seeded with them **disabled**, so an upgrade never starts refusing calls overnight. An install from before `delete-volume` existed gets that rule once, also disabled, at its first start on the new version. A seeded rule you delete does not come back.
 
 | `key` | Name | Target | Action |
 | --- | --- | --- | --- |
@@ -52,6 +52,7 @@ A regular expression matched against one of two subjects, with an action on a ma
 | `disk-overwrite` | Block writing directly to a block device | `terminal_exec` | `block` |
 | `delete-crd` | Block deleting a CustomResourceDefinition | `api_request` | `block` |
 | `delete-node` | Block deleting a Node object | `api_request` | `block` |
+| `delete-volume` | Block deleting PersistentVolumeClaims and PersistentVolumes | `api_request` | `block` |
 | `flag-secret-reads` | Flag reads of a single Secret | `api_request` | `warn` |
 
 ## Matching rules
@@ -67,6 +68,19 @@ A regular expression matched against one of two subjects, with an action on a ma
 A pattern must not match the empty string. `.*`, `.?` and `^` are refused at save, because a `block` rule that matches everything would lock everyone out of the console that could undo it. The matched subject is truncated at 4096 characters.
 
 **Evaluation order:** fleet-wide rules are checked before a cluster's own. A `block` wins immediately. A `warn` is remembered but evaluation continues, so a cluster-specific `block` is never masked by a fleet-wide rule that only observes.
+
+### What the volume rule cannot stop
+
+`delete-volume` refuses a delete of a PersistentVolumeClaim or a PersistentVolume, one object or a whole collection, **when the call goes through kubemg**. It does not protect the data by itself:
+
+- **Operators and controllers** call the API server from inside the cluster. kubemg never sees those calls, so a database operator that removes its own claims is not stopped.
+- **Deleting a namespace** makes Kubernetes delete the claims in it. Enable `delete-namespace` too.
+- **Deleting something that owns a claim** has the same effect: a StatefulSet whose `persistentVolumeClaimRetentionPolicy` is `Delete`, or a custom resource whose operator cleans up after it.
+- **Anyone with another way into the cluster**, such as a kubeconfig that does not go through kubemg, is not covered.
+
+For data that must survive a deleted claim, set the volume's reclaim policy to `Retain` and keep backups.
+
+Uninstalling a Helm release through kubemg deletes its objects one by one. With the rule enabled, a claim the chart made is refused and stays.
 
 ## Three worked policies
 

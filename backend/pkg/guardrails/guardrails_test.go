@@ -302,6 +302,40 @@ func TestPresetsCatchWhatTheyClaim(t *testing.T) {
 		}
 	})
 
+	// kubectl sends one DELETE per claim for `--all`, and the API also takes one
+	// DELETE for the whole collection. Both have to be caught.
+	t.Run("volume deletion", func(t *testing.T) {
+		engine := byKey(t, "delete-volume")
+		for _, path := range []string{
+			"/api/v1/namespaces/default/persistentvolumeclaims/data-db-0",
+			"/api/v1/namespaces/default/persistentvolumeclaims/data-db-0?propagationPolicy=Background",
+			"/api/v1/namespaces/default/persistentvolumeclaims/data-db-0/",
+			"/api/v1/namespaces/default/persistentvolumeclaims",
+			"/api/v1/namespaces/default/persistentvolumeclaims/",
+			"/api/v1/namespaces/default/persistentvolumeclaims?labelSelector=app%3Ddb",
+			"/api/v1/persistentvolumes/pv-1",
+			"/api/v1/persistentvolumes",
+			"/api/v1/persistentvolumes?labelSelector=tier%3Dgold",
+		} {
+			if !engine.EvaluateAPIRequest(1, "DELETE", path).Blocked() {
+				t.Fatalf("expected the volume delete %q to be blocked", path)
+			}
+		}
+		for _, call := range [][2]string{
+			{"GET", "/api/v1/namespaces/default/persistentvolumeclaims/data-db-0"},
+			{"GET", "/api/v1/persistentvolumes"},
+			{"PATCH", "/api/v1/namespaces/default/persistentvolumeclaims/data-db-0"},
+			{"POST", "/api/v1/namespaces/default/persistentvolumeclaims"},
+			{"DELETE", "/api/v1/namespaces/default/pods/persistentvolumeclaims"},
+			{"DELETE", "/api/v1/namespaces/persistentvolumes"},
+			{"DELETE", "/apis/example.com/v1/namespaces/default/persistentvolumeclaims/x"},
+		} {
+			if d := engine.EvaluateAPIRequest(1, call[0], call[1]); d != nil {
+				t.Fatalf("%s %s deletes no volume, got %+v", call[0], call[1], d)
+			}
+		}
+	})
+
 	t.Run("fork bomb", func(t *testing.T) {
 		engine := byKey(t, "fork-bomb")
 		if !engine.EvaluateTerminalInput(1, ":(){ :|:& };:").Blocked() {

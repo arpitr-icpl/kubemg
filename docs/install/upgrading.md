@@ -140,6 +140,8 @@ A release that asks something beyond pulling the image is listed here.
     - **Helm releases and large Secrets or ConfigMaps lists load in the console.** A list page the agent refused for its size (8 MiB) is now asked for again in smaller pages instead of failing the whole view, and Secrets, ConfigMaps and Helm release records are read in smaller pages from the start.
     - **A webhook that does not answer no longer delays other alarm channels.** Each channel delivers from its own queue, so a dead endpoint holds only its own alarms, still in order.
     - The console moves to `react-router` 8.5.3 (CVE-2026-139995, CVE-2026-139996, CVE-2026-139998).
+- **0.18.0**, from 0.17.x:
+    - **One new guardrail appears under Settings → Guardrails, disabled**: *Block deleting PersistentVolumeClaims and PersistentVolumes*. Nothing is refused until an administrator enables it. Read [what it cannot stop](../access/guardrails.md#what-the-volume-rule-cannot-stop) first.
 
 An install that runs from a clone of the repository has one more thing to get right: see [Upgrading a git checkout](#upgrading-a-git-checkout).
 

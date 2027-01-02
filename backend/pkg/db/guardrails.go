@@ -93,7 +93,8 @@ func (s *Store) DeleteGuardrailPolicy(ctx context.Context, id uint) error {
 // trusts the list.
 const guardrailDefaultsSeeded = "guardrail_defaults_seeded"
 
-// SeedGuardrailPolicies installs the preset catalogue on a fresh database.
+// SeedGuardrailPolicies installs the preset catalogue on a fresh database, and a
+// preset added since on one that was seeded before it existed.
 //
 // Every seeded rule is stored **disabled**. That is the whole design of this
 // function: guardrails refuse calls that RBAC permits, so an upgrade that armed
@@ -109,32 +110,85 @@ func SeedGuardrailPolicies(gdb *gorm.DB) error {
 		return fmt.Errorf("read guardrail seed marker: %w", err)
 	}
 	if marked > 0 {
+		return seedAddedGuardrail(gdb, guardrailDeleteVolume)
+	}
+
+	return gdb.Transaction(func(tx *gorm.DB) error {
+		for _, template := range GuardrailTemplates {
+			if err := createSeededGuardrail(tx, template); err != nil {
+				return err
+			}
+		}
+		if err := tx.Save(&Setting{Key: guardrailDefaultsSeeded, Value: "1"}).Error; err != nil {
+			return fmt.Errorf("mark guardrail seed: %w", err)
+		}
+		// This database has every preset, so a later boot must not add one again.
+		return markGuardrailAdded(tx, guardrailDeleteVolume)
+	})
+}
+
+// seedAddedGuardrail gives an install that was seeded before a preset existed
+// that one preset, once. It has a marker of its own, so a rule an administrator
+// then deletes stays deleted. One they already wrote with the same pattern is
+// left as the only copy.
+func seedAddedGuardrail(gdb *gorm.DB, key string) error {
+	var marked int64
+	if err := gdb.Model(&Setting{}).
+		Where("key = ?", guardrailAddedMarker(key)).
+		Count(&marked).Error; err != nil {
+		return fmt.Errorf("read guardrail marker for %q: %w", key, err)
+	}
+	if marked > 0 {
 		return nil
 	}
-
-	for _, template := range GuardrailTemplates {
-		policy := GuardrailPolicy{
-			Name:        template.Name,
-			Description: template.Description,
-			Pattern:     template.Pattern,
-			Target:      template.Target,
-			Action:      template.Action,
-			Enabled:     false,
-		}
-		// The columns are named explicitly so `enabled` is in the INSERT whatever
-		// default the column happens to carry — including one left behind in an
-		// existing database by an earlier schema. Relying on the struct alone is
-		// what let a false become a true here once already.
-		if err := gdb.Select(
-			"name", "description", "cluster_id", "pattern", "target", "action",
-			"enabled", "created_at", "updated_at",
-		).Create(&policy).Error; err != nil {
-			return fmt.Errorf("seed guardrail policy %q: %w", template.Key, err)
-		}
+	template, ok := GuardrailTemplateByKey(key)
+	if !ok {
+		return fmt.Errorf("no guardrail preset %q", key)
 	}
+	return gdb.Transaction(func(tx *gorm.DB) error {
+		var same int64
+		if err := tx.Model(&GuardrailPolicy{}).
+			Where("cluster_id = 0 AND pattern = ?", template.Pattern).
+			Count(&same).Error; err != nil {
+			return fmt.Errorf("look for guardrail policy %q: %w", key, err)
+		}
+		if same == 0 {
+			if err := createSeededGuardrail(tx, template); err != nil {
+				return err
+			}
+		}
+		return markGuardrailAdded(tx, key)
+	})
+}
 
-	if err := gdb.Save(&Setting{Key: guardrailDefaultsSeeded, Value: "1"}).Error; err != nil {
-		return fmt.Errorf("mark guardrail seed: %w", err)
+func guardrailAddedMarker(key string) string { return "guardrail_added_" + key }
+
+func markGuardrailAdded(gdb *gorm.DB, key string) error {
+	if err := gdb.Save(&Setting{Key: guardrailAddedMarker(key), Value: "1"}).Error; err != nil {
+		return fmt.Errorf("mark guardrail preset %q: %w", key, err)
+	}
+	return nil
+}
+
+// createSeededGuardrail stores one preset as a fleet-wide rule, disabled.
+func createSeededGuardrail(gdb *gorm.DB, template GuardrailTemplate) error {
+	policy := GuardrailPolicy{
+		Name:        template.Name,
+		Description: template.Description,
+		Pattern:     template.Pattern,
+		Target:      template.Target,
+		Action:      template.Action,
+		Enabled:     false,
+	}
+	// The columns are named explicitly so `enabled` is in the INSERT whatever
+	// default the column happens to carry — including one left behind in an
+	// existing database by an earlier schema. Relying on the struct alone is
+	// what let a false become a true here once already.
+	if err := gdb.Select(
+		"name", "description", "cluster_id", "pattern", "target", "action",
+		"enabled", "created_at", "updated_at",
+	).Create(&policy).Error; err != nil {
+		return fmt.Errorf("seed guardrail policy %q: %w", template.Key, err)
 	}
 	return nil
 }

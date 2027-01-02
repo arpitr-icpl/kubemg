@@ -14,6 +14,10 @@ package db
  * switch in reach.
  */
 
+// guardrailDeleteVolume is named because installs older than it are given it by
+// seedAddedGuardrail.
+const guardrailDeleteVolume = "delete-volume"
+
 // GuardrailTemplate is one preset rule an administrator can apply as-is or edit first.
 type GuardrailTemplate struct {
 	Key         string `json:"key"`
@@ -97,6 +101,18 @@ var GuardrailTemplates = []GuardrailTemplate{
 		Description: "Deleting the Node evicts everything on it and, on most managed " +
 			"platforms, is not how a machine is meant to be removed.",
 		Pattern: `^DELETE /api/v1/nodes/`,
+		Target:  GuardrailTargetAPIRequest,
+		Action:  GuardrailActionBlock,
+	},
+	{
+		Key:  guardrailDeleteVolume,
+		Name: "Block deleting PersistentVolumeClaims and PersistentVolumes",
+		Description: "Deleting a claim can delete the disk behind it and the data on it. " +
+			"Covers one object and a bulk delete. It sees only calls made through KubeMG: an " +
+			"operator, a controller or a namespace deletion can still remove volumes.",
+		// The tail is open to a name, a query or nothing, so one rule covers both the
+		// named object and the collection. Subresources are left alone by [^/?]*.
+		Pattern: `^DELETE /api/v1/(namespaces/[^/?]+/persistentvolumeclaims|persistentvolumes)(/[^/?]*)?(\?.*)?$`,
 		Target:  GuardrailTargetAPIRequest,
 		Action:  GuardrailActionBlock,
 	},
