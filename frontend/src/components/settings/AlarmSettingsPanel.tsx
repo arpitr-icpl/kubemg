@@ -1060,6 +1060,11 @@ const AUDIT_VERBS = [
   'risk-accept',
   'risk-withdraw',
   ...APPLICATION_VERBS,
+  'cluster-create',
+  'cluster-update',
+  'cluster-delete',
+  'permission-assign',
+  'permission-revoke',
 ]
 
 function splitList(raw: string | undefined): string[] {

@@ -69,6 +69,13 @@ var Verbs = []string{
 //     known by on the clusters, which decides which identities a RoleBinding
 //     there can name. Hidden, the set of names RBAC can be bound to could
 //     change with no trail.
+//   - cluster-create / cluster-update / cluster-delete: a cluster being
+//     registered, relabelled or removed. Removing one takes its grants with it,
+//     so the record is the only thing left to say it was ever there and who
+//     removed it.
+//   - permission-assign / permission-revoke: somebody being given or losing
+//     access to a cluster. It is the act every other row depends on, and it
+//     never reaches the cluster whose own log might otherwise show it.
 //   - mfa-reset / mfa-remove / mfa-recovery-used: somebody's second factor
 //     being taken away or stood in for. Each one weakens how an account
 //     authenticates, which is exactly what an attacker holding a session wants
@@ -124,6 +131,12 @@ var alwaysRecorded = map[string]bool{
 	"application-targets": true,
 	"application-grant":   true,
 	"application-revoke":  true,
+	// Which clusters there are, and who may use them.
+	"cluster-create":    true,
+	"cluster-update":    true,
+	"cluster-delete":    true,
+	"permission-assign": true,
+	"permission-revoke": true,
 }
 
 // Snapshot is one resolved policy. It is replaced wholesale rather than mutated,

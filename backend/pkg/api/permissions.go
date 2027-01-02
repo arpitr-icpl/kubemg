@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"time"
@@ -148,34 +149,38 @@ func (s *server) assignPermission(c *gin.Context) {
 		return
 	}
 
+	change := permissionChange(req.SubjectType, req.SubjectID, req.ClusterID)
+	namespaces := db.JoinNamespaces(req.Namespaces)
+	change.addGrant(req.K8sRole, "", namespaces)
 	if err := db.CheckNamespaces(req.Namespaces); err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		s.failChange(c, change, http.StatusBadRequest, err.Error())
 		return
 	}
 
 	// custom asserts none of the built-in role groups, so it means something only
 	// as the grant of a group, whose team group the cluster binds a Role to.
 	if req.K8sRole == db.K8sRoleCustom && req.SubjectType != subjectGroup {
-		c.JSON(http.StatusBadRequest, gin.H{"error": customNeedsGroupReason})
+		s.failChange(c, change, http.StatusBadRequest, customNeedsGroupReason)
 		return
 	}
 
 	ctx := c.Request.Context()
 	cluster, err := s.store.ClusterByID(ctx, req.ClusterID)
 	if errors.Is(err, db.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+		s.failChange(c, change, http.StatusNotFound, "cluster not found")
 		return
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load the cluster"})
+		s.failChange(c, change, http.StatusInternalServerError, "could not load the cluster")
 		return
 	}
 	if req.K8sRole == db.K8sRoleCustom && !cluster.UsesAgent() {
-		c.JSON(http.StatusConflict, gin.H{"error": customNeedsAgentReason})
+		s.failChange(c, change, http.StatusConflict, customNeedsAgentReason)
 		return
 	}
 
-	namespaces := db.JoinNamespaces(req.Namespaces)
+	change.cluster = cluster
+
 	out := permissionResponse{
 		SubjectType: req.SubjectType,
 		SubjectID:   req.SubjectID,
@@ -188,14 +193,15 @@ func (s *server) assignPermission(c *gin.Context) {
 	if req.SubjectType == subjectUser {
 		user, err := s.store.UserByID(ctx, req.SubjectID)
 		if errors.Is(err, db.ErrNotFound) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "user not found"})
+			s.failChange(c, change, http.StatusNotFound, "user not found")
 			return
 		}
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load the user"})
+			s.failChange(c, change, http.StatusInternalServerError, "could not load the user")
 			return
 		}
 
+		change.nameSubject(subjectUser, user.Username)
 		grant := db.UserClusterAccess{
 			UserID:     user.ID,
 			ClusterID:  cluster.ID,
@@ -203,9 +209,10 @@ func (s *server) assignPermission(c *gin.Context) {
 			Namespaces: namespaces,
 		}
 		if err := s.store.AssignUserAccess(ctx, &grant); err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not assign the permission"})
+			s.failChange(c, change, http.StatusInternalServerError, "could not assign the permission")
 			return
 		}
+		s.recordChange(c, change, http.StatusOK, "")
 		out.SubjectName = user.Username
 		c.JSON(http.StatusOK, out)
 		return
@@ -213,17 +220,18 @@ func (s *server) assignPermission(c *gin.Context) {
 
 	group, err := s.store.GroupByID(ctx, req.SubjectID)
 	if errors.Is(err, db.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "group not found"})
+		s.failChange(c, change, http.StatusNotFound, "group not found")
 		return
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load the group"})
+		s.failChange(c, change, http.StatusInternalServerError, "could not load the group")
 		return
 	}
 
+	change.nameSubject(subjectGroup, group.Name)
 	if req.K8sRole == db.K8sRoleCustom && !db.ValidTeamGroupName(group.K8sName) {
-		c.JSON(http.StatusConflict, gin.H{"error": "the custom role needs the group to have a Kubernetes name, " +
-			"and this group has none yet; it is given one when the server migrates"})
+		s.failChange(c, change, http.StatusConflict, "the custom role needs the group to have a Kubernetes name, "+
+			"and this group has none yet; it is given one when the server migrates")
 		return
 	}
 
@@ -234,9 +242,10 @@ func (s *server) assignPermission(c *gin.Context) {
 		Namespaces: namespaces,
 	}
 	if err := s.store.AssignGroupAccess(ctx, &grant); err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not assign the permission"})
+		s.failChange(c, change, http.StatusInternalServerError, "could not assign the permission")
 		return
 	}
+	s.recordChange(c, change, http.StatusOK, "")
 	out.SubjectName = group.Name
 	c.JSON(http.StatusOK, out)
 }
@@ -250,21 +259,49 @@ func (s *server) revokePermission(c *gin.Context) {
 	}
 
 	ctx := c.Request.Context()
+	change := s.revocation(ctx, req)
 	var err error
 	if req.SubjectType == subjectUser {
-		err = s.store.RevokeUserAccess(ctx, req.SubjectID, req.ClusterID)
+		var removed []db.UserClusterAccess
+		removed, err = s.store.RevokeUserAccess(ctx, req.SubjectID, req.ClusterID)
+		for _, grant := range removed {
+			change.addGrant(grant.K8sRole, grant.Source, grant.Namespaces)
+		}
 	} else {
-		err = s.store.RevokeGroupAccess(ctx, req.SubjectID, req.ClusterID)
+		var removed *db.GroupClusterAccess
+		removed, err = s.store.RevokeGroupAccess(ctx, req.SubjectID, req.ClusterID)
+		if removed != nil {
+			change.addGrant(removed.K8sRole, "", removed.Namespaces)
+		}
 	}
 
 	if errors.Is(err, db.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "that permission does not exist"})
+		s.failChange(c, change, http.StatusNotFound, "that permission does not exist")
 		return
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not revoke the permission"})
+		s.failChange(c, change, http.StatusInternalServerError, "could not revoke the permission")
 		return
 	}
 
+	s.recordChange(c, change, http.StatusNoContent, "")
 	c.Status(http.StatusNoContent)
+}
+
+// revocation names who loses access to what, for the audit trail. A name that
+// cannot be read leaves the id in its place: taking access away must not wait
+// on being able to describe it.
+func (s *server) revocation(ctx context.Context, req revokePermissionRequest) configChange {
+	change := permissionChange(req.SubjectType, req.SubjectID, req.ClusterID)
+	if cluster, err := s.store.ClusterByID(ctx, req.ClusterID); err == nil {
+		change.cluster = cluster
+	}
+	if req.SubjectType == subjectUser {
+		if user, err := s.store.UserByID(ctx, req.SubjectID); err == nil {
+			change.nameSubject(subjectUser, user.Username)
+		}
+	} else if group, err := s.store.GroupByID(ctx, req.SubjectID); err == nil {
+		change.nameSubject(subjectGroup, group.Name)
+	}
+	return change
 }

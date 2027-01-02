@@ -159,6 +159,8 @@ A release that asks something beyond pulling the image is listed here.
         - **After a rollback**, people who have only application access are refused, because the older version does not know it. The applications and the access stay in the database and count again when you return to this version, except those that ended in between. Remove access that must not come back before you roll back.
 
 An install that runs from a clone of the repository has one more thing to get right: see [Upgrading a git checkout](#upgrading-a-git-checkout).
+- **0.18.0**, from 0.17.x:
+    - **The audit trail records [changes to clusters and permissions](../audit/trail.md#changes-to-clusters-and-permissions)**, including refused attempts. There is no schema step and the audit selection cannot switch them off. A forwarder starts sending the five new verbs, and an alarm rule on the audit trail that names no verb can start matching them, so check both if they page somebody.
 
 ## Rollback
 

@@ -160,7 +160,8 @@ func TestApplicationStorePostgres(t *testing.T) {
 	}
 	give(ApplicationAccess{ApplicationID: shop.ID, ClusterID: clusters[0].ID, UserID: &user.ID, Level: "logs"})
 	must(store.DeleteUser(ctx, user.ID))
-	must(store.DeleteCluster(ctx, clusters[1].ID))
+	_, err = store.DeleteCluster(ctx, clusters[1].ID)
+	must(err)
 	now, err = store.ApplicationByID(ctx, shop.ID)
 	must(err)
 	if now.AccessCount != 0 || len(now.Targets) != 1 {

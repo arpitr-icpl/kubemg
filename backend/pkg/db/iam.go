@@ -403,21 +403,25 @@ func (s *Store) AssignGroupAccess(ctx context.Context, grant *GroupClusterAccess
 	return nil
 }
 
-// RevokeUserAccess drops a user's direct grant on a cluster.
-func (s *Store) RevokeUserAccess(ctx context.Context, userID, clusterID uint) error {
+// RevokeUserAccess drops a user's direct grants on a cluster, and returns what
+// they were. There can be more than one: a temporary grant from an approved
+// request goes with the standing one.
+func (s *Store) RevokeUserAccess(ctx context.Context, userID, clusterID uint) ([]UserClusterAccess, error) {
+	var removed []UserClusterAccess
 	res := s.gdb.WithContext(ctx).
+		Clauses(clause.Returning{}).
 		Where("user_id = ? AND cluster_id = ?", userID, clusterID).
-		Delete(&UserClusterAccess{})
+		Delete(&removed)
 	if res.Error != nil {
-		return fmt.Errorf("revoke user access: %w", res.Error)
+		return nil, fmt.Errorf("revoke user access: %w", res.Error)
 	}
 	if res.RowsAffected == 0 {
-		return ErrNotFound
+		return nil, ErrNotFound
 	}
-	return nil
+	return removed, nil
 }
 
-// RevokeGroupAccess drops a group's grant on a cluster.
+// RevokeGroupAccess drops a group's grant on a cluster, and returns what it was.
 //
 // The group's team confirmation on that cluster goes with it. The agent package
 // applied there still names the group until the next re-apply, but nothing says
@@ -425,10 +429,12 @@ func (s *Store) RevokeUserAccess(ctx context.Context, userID, clusterID uint) er
 // asserted at once against an agent that may no longer allow it, and the
 // cluster would refuse every call its members make. A later grant waits for a
 // fresh confirmation instead.
-func (s *Store) RevokeGroupAccess(ctx context.Context, groupID, clusterID uint) error {
-	return s.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		res := tx.Where("group_id = ? AND cluster_id = ?", groupID, clusterID).
-			Delete(&GroupClusterAccess{})
+func (s *Store) RevokeGroupAccess(ctx context.Context, groupID, clusterID uint) (*GroupClusterAccess, error) {
+	var removed []GroupClusterAccess
+	err := s.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Clauses(clause.Returning{}).
+			Where("group_id = ? AND cluster_id = ?", groupID, clusterID).
+			Delete(&removed)
 		if res.Error != nil {
 			return fmt.Errorf("revoke group access: %w", res.Error)
 		}
@@ -445,6 +451,10 @@ func (s *Store) RevokeGroupAccess(ctx context.Context, groupID, clusterID uint) 
 		_, err := forgetAgentTeamGroup(tx, clusterID, group.K8sName)
 		return err
 	})
+	if err != nil {
+		return nil, err
+	}
+	return &removed[0], nil
 }
 
 // ForgetAgentTeamGroup withdraws the confirmation of one team group on one

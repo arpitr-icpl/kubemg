@@ -9,6 +9,7 @@ The audit trail records every call kubemg proxies to a cluster, plus kubemg's ow
 - Second-factor events: `mfa-enroll`, `mfa-remove`, `mfa-reset` (the administrator as the user, the account reset as the impersonated user), `mfa-recovery-used` and `mfa-recovery-regenerate`. See [Two-factor authentication](../access/mfa.md#in-the-audit-trail).
 - Password events: `password-change` (an account changing its own password) and `password-expire` (an administrator forcing somebody's to be changed - the administrator as the user, the account as the impersonated user). See [Password expiry](../access/password-expiry.md#in-the-audit-trail).
 - Accepted risk: `risk-accept` and `risk-withdraw`, for a vulnerability accepted on a workload or put back in the counts. The resource names the workload and the CVE, and `risk-accept` carries the reason in the error column. See [Vulnerability alerts](../clusters/vulnerability-alerts.md#accepting-a-risk).
+- Changes to clusters and to who may use them: `cluster-create`, `cluster-update`, `cluster-delete`, `permission-assign` and `permission-revoke`. See [Changes to clusters and permissions](#changes-to-clusters-and-permissions).
 - CLI sign-in events: `cli-login` (an approved `kubemg login`, with the machine and source address in the path query) and `cli-session-revoke`. See [The kubemg command line](../access/cli.md#in-the-audit-trail).
 - Read-only mode: `read-only-on` and `read-only-off`, with the clusters and the end in the path query. See [Read-only access](../access/read-only.md#in-the-audit-trail).
 - Changes to applications and to who may see them: six `application-*` verbs. See [Application access](#application-access).
@@ -30,6 +31,7 @@ The trail records every attempt, not only the calls that reached a cluster. When
 - A metrics or logs chart that would cover namespaces outside your grant.
 - A `kubectl` call on a cluster you hold no grant on.
 - A call over your [rate limit](../reference/settings.md#proxy_rate_limit_per_second-and-proxy_rate_limit_burst) for that cluster (`status` `429`). A call that only waited for its turn is recorded as normal.
+- An account that is not an administrator trying to register, edit or remove a cluster, or to assign or revoke a permission. So is an administrator's own attempt that is refused, such as a cluster name already taken.
 - A `kubectl` call whose query has more parameters than Go's `net/url` reads, 10,000 by default (`status` `400`). Past that, whether the cluster reads the query depends on the Go its API server was built with, so kubemg cannot tell whether the call is a watch. The row names the verb the call asked for.
 
 These rows carry `refused_by: kubemg` and the message you were given as `error`. They carry no impersonated identity, because nothing was asserted to the cluster. A refusal the cluster gave has no `refused_by` and is recorded once, by the call that carried it.
@@ -39,6 +41,24 @@ Not recorded:
 - A request with no valid session (`401`). There is no account to put on the row.
 - A server error (`5xx`). That is a failure, not a refusal. Calls that reached a cluster are recorded either way.
 - Refusals on kubemg's own configuration pages for a cluster (consoles, cost rates, sidebar curation, datasource settings) and on kubeconfig generation. These reach neither the cluster nor its data.
+
+### Changes to clusters and permissions
+
+These changes happen inside kubemg, so a cluster's own audit log never shows them. Each attempt leaves one row, whether it succeeded, was refused or failed.
+
+| Verb | `name` | In the path query |
+|---|---|---|
+| `cluster-create` | The cluster | `environment` and `connection_mode` |
+| `cluster-update` | The cluster | `environment` and `short_name`, each with its `previous_` value, only when it changed. `description=changed` when the description was edited, without its text |
+| `cluster-delete` | The cluster. It stays readable after the cluster is gone | Nothing |
+| `permission-assign` | `user` or `group`, then its name | `role`, `namespaces`, `subject_type`, `subject_id` and `cluster_id` |
+| `permission-revoke` | `user` or `group`, then its name | The same, for the access that was removed, and for a user its `source` |
+
+- `namespaces=*` means the whole cluster.
+- Revoking a user's access also ends a temporary [JIT](../access/jit.md) grant on that cluster. The row then carries a `role`, `namespaces` and `source` for each grant removed, in the same order.
+- Deleting a cluster removes every grant on it. That is the one `cluster-delete` row, not a `permission-revoke` for each.
+- A request refused before kubemg reads what it is about, such as one from an account that is not an administrator, has no `name`.
+- A registration token, a ServiceAccount token, a CA certificate and the API URL are never recorded.
 
 ## The record
 
@@ -180,7 +200,7 @@ On a busy fleet most rows are `list`/`get` that nobody reads. Selective audit na
 Suppressible verbs: `get`, `list`, `watch`, `create`, `update`, `patch`, `delete`, `log`, `exec`, `attach`, `portforward`.
 
 - It applies only to the database table, never to the structured log or a forwarder.
-- **Never suppressed:** any refusal or error, any streaming call, and kubemg's own `replay`, `recording-get`, `recording-delete`, `jit-*`, `agent-connected`, `agent-disconnected`, `agent-token-rotate`, `agent-team-groups`, `group-k8s-name`, `agent-displaced`, `mfa-reset`, `mfa-remove`, `mfa-recovery-used`, `read-only-on`, `read-only-off`, `assistant-tool`, `ai-investigate` and the six `application-*` verbs.
+- **Never suppressed:** any refusal or error, any streaming call, and kubemg's own `replay`, `recording-get`, `recording-delete`, `jit-*`, `agent-connected`, `agent-disconnected`, `agent-token-rotate`, `agent-team-groups`, `group-k8s-name`, `agent-displaced`, `cluster-create`, `cluster-update`, `cluster-delete`, `permission-assign`, `permission-revoke`, `mfa-reset`, `mfa-remove`, `mfa-recovery-used`, `read-only-on`, `read-only-off`, `assistant-tool`, `ai-investigate` and the six `application-*` verbs.
 - An agent on an unstable link writes two rows every time it reconnects, and no selection hides them.
 - A verb this build does not recognise is always recorded.
 - An empty selection means "record every verb again", not "record nothing".

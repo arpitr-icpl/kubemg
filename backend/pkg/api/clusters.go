@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -274,17 +275,21 @@ func (s *server) createCluster(c *gin.Context) {
 		Status:         db.StatusPending,
 	}
 
+	change := configChange{
+		name:    cluster.Name,
+		details: url.Values{"environment": {cluster.Environment}, "connection_mode": {mode}},
+	}
+
 	if mode == db.ModeDirect {
 		if req.APIURL == "" || req.ServiceAccountToken == "" {
-			c.JSON(http.StatusBadRequest, gin.H{
-				"error": "api_url and service_account_token are required for a direct connection",
-			})
+			s.failChange(c, change, http.StatusBadRequest,
+				"api_url and service_account_token are required for a direct connection")
 			return
 		}
 		// Reject an unusable CA at registration time rather than at kubeconfig
 		// generation time, when it is far more confusing.
 		if _, err := k8s.DecodeCACert(req.CACertData); err != nil {
-			c.JSON(http.StatusBadRequest, gin.H{"error": "ca_cert_data must be PEM or base64-encoded PEM"})
+			s.failChange(c, change, http.StatusBadRequest, "ca_cert_data must be PEM or base64-encoded PEM")
 			return
 		}
 		cluster.APIURL = req.APIURL
@@ -295,7 +300,7 @@ func (s *server) createCluster(c *gin.Context) {
 		// stores the one credential the cluster will use to reach us.
 		token, err := bastion.NewAgentToken()
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "could not mint a registration token"})
+			s.failChange(c, change, http.StatusInternalServerError, "could not mint a registration token")
 			return
 		}
 		cluster.AgentToken = token
@@ -303,13 +308,16 @@ func (s *server) createCluster(c *gin.Context) {
 
 	err := s.store.CreateCluster(c.Request.Context(), &cluster)
 	if errors.Is(err, db.ErrConflict) {
-		c.JSON(http.StatusConflict, gin.H{"error": "cluster name already registered"})
+		s.failChange(c, change, http.StatusConflict, "cluster name already registered")
 		return
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not register cluster"})
+		s.failChange(c, change, http.StatusInternalServerError, "could not register cluster")
 		return
 	}
+
+	change.cluster = &cluster
+	s.recordChange(c, change, http.StatusCreated, "")
 
 	c.JSON(http.StatusCreated, s.withTunnelState(toAdminClusterResponse(cluster)))
 }
@@ -355,11 +363,11 @@ func (s *server) patchCluster(c *gin.Context) {
 	ctx := c.Request.Context()
 	cluster, err := s.store.ClusterByID(ctx, uint(id))
 	if errors.Is(err, db.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+		s.failChange(c, configChange{}, http.StatusNotFound, "cluster not found")
 		return
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not load cluster"})
+		s.failChange(c, configChange{}, http.StatusInternalServerError, "could not load cluster")
 		return
 	}
 
@@ -378,6 +386,8 @@ func (s *server) patchCluster(c *gin.Context) {
 		labels.Description = strings.TrimSpace(*req.Description)
 	}
 
+	change := configChange{name: cluster.Name, cluster: cluster, details: labelChanges(cluster, labels)}
+
 	caller, ok := s.currentUser(c)
 	if !ok {
 		return
@@ -385,20 +395,21 @@ func (s *server) patchCluster(c *gin.Context) {
 	relabelled := *cluster
 	relabelled.Environment = labels.Environment
 	if mode, now := caller.ReadOnly(), time.Now(); mode.Covers(cluster, now) && !mode.Covers(&relabelled, now) {
-		c.JSON(http.StatusConflict, gin.H{
-			"error": "your read-only mode covers this cluster because it is production - end the mode before changing that",
-		})
+		s.failChange(c, change, http.StatusConflict,
+			"your read-only mode covers this cluster because it is production - end the mode before changing that")
 		return
 	}
 
 	if err := s.store.UpdateClusterLabels(ctx, cluster.ID, labels); err != nil {
 		if errors.Is(err, db.ErrNotFound) {
-			c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+			s.failChange(c, change, http.StatusNotFound, "cluster not found")
 			return
 		}
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not update the cluster"})
+		s.failChange(c, change, http.StatusInternalServerError, "could not update the cluster")
 		return
 	}
+
+	s.recordChange(c, change, http.StatusOK, "")
 
 	cluster.ShortName = labels.ShortName
 	cluster.Environment = labels.Environment
@@ -415,15 +426,24 @@ func (s *server) deleteCluster(c *gin.Context) {
 		return
 	}
 
-	err = s.store.DeleteCluster(c.Request.Context(), uint(id))
+	ctx := c.Request.Context()
+	name, err := s.store.DeleteCluster(ctx, uint(id))
 	if errors.Is(err, db.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "cluster not found"})
+		s.failChange(c, configChange{}, http.StatusNotFound, "cluster not found")
 		return
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "could not delete cluster"})
+		// Nothing was removed, so the cluster can still be read to name it.
+		var change configChange
+		if cluster, err := s.store.ClusterByID(ctx, uint(id)); err == nil {
+			change.name, change.cluster = cluster.Name, cluster
+		}
+		s.failChange(c, change, http.StatusInternalServerError, "could not delete cluster")
 		return
 	}
 
+	// The id resolves to nothing from here on, so the record carries the name.
+	s.recordChange(c, configChange{name: name, cluster: &db.Cluster{ID: uint(id), Name: name}},
+		http.StatusNoContent, "")
 	c.Status(http.StatusNoContent)
 }
