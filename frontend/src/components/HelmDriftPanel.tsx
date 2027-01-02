@@ -181,7 +181,8 @@ function FieldDrift({ field }: { field: DriftField }) {
         </dl>
       )}
       <p className="text-meta text-muted">
-        {field.expected ? field.expected : `${UPGRADE_WORDS[field.upgrade]}.`}
+        {field.expected ? `${field.expected} ` : ''}
+        {!field.expected || field.upgrade === 'conflicts' ? `${UPGRADE_WORDS[field.upgrade]}.` : ''}
         {field.by ? (
           <>
             {' '}
