@@ -70,6 +70,8 @@ func Migrate(gdb *gorm.DB) error {
 		&ClusterCostRates{},
 		&ClusterVulnScanning{},
 		&VulnWorkloadSummary{},
+		&HelmDriftCluster{},
+		&HelmDriftRelease{},
 		&VulnIntelSource{},
 		&VulnAcceptance{},
 		&VulnKEVEntry{},

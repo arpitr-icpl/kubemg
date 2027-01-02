@@ -97,6 +97,9 @@ type runtimeSettings struct {
 	// which is the build's default — never "off".
 	ProxyRateLimitPerSecond int `json:"proxy_rate_limit_per_second"`
 	ProxyRateLimitBurst     int `json:"proxy_rate_limit_burst"`
+	// HelmDriftCheckHours is how often the background check compares clusters
+	// with their Helm releases. Zero is off, and the override's "unset".
+	HelmDriftCheckHours int `json:"helm_drift_check_hours"`
 }
 
 type settingsResponse struct {
@@ -159,6 +162,8 @@ type updateSettingsRequest struct {
 	// to the default. There is no value that turns the limit off.
 	ProxyRateLimitPerSecond *int `json:"proxy_rate_limit_per_second"`
 	ProxyRateLimitBurst     *int `json:"proxy_rate_limit_burst"`
+	// HelmDriftCheckHours accepts 0 to turn the background check off.
+	HelmDriftCheckHours *int `json:"helm_drift_check_hours"`
 }
 
 // Audit retention bounds. The floor stops an operator from silently emptying
@@ -304,6 +309,8 @@ func (s *server) settings(ctx context.Context) runtimeSettings {
 	out.KubeconfigIssuance = normalizeIssuance(stored[db.SettingKubeconfigIssuance])
 	out.PasswordMaxAgeDays = storedBounded(stored, db.SettingPasswordMaxAgeDays,
 		minPasswordMaxAgeDays, maxPasswordMaxAgeDays)
+	out.HelmDriftCheckHours = storedBounded(stored, db.SettingHelmDriftCheckHours,
+		minHelmDriftCheckHours, maxHelmDriftCheckHours)
 	if v := storedBounded(stored, db.SettingProxyRateLimitPerSecond,
 		minProxyRateLimitPerSecond, maxProxyRateLimitPerSecond); v > 0 {
 		out.ProxyRateLimitPerSecond = v
@@ -515,6 +522,8 @@ func (s *server) getSettings(c *gin.Context) {
 		MCPEnabled:         effective.MCPEnabled,
 		PasswordMaxAgeDays: storedBounded(stored, db.SettingPasswordMaxAgeDays,
 			minPasswordMaxAgeDays, maxPasswordMaxAgeDays),
+		HelmDriftCheckHours: storedBounded(stored, db.SettingHelmDriftCheckHours,
+			minHelmDriftCheckHours, maxHelmDriftCheckHours),
 		ProxyRateLimitPerSecond: storedBounded(stored, db.SettingProxyRateLimitPerSecond,
 			minProxyRateLimitPerSecond, maxProxyRateLimitPerSecond),
 		ProxyRateLimitBurst: storedBounded(stored, db.SettingProxyRateLimitBurst,
@@ -765,6 +774,22 @@ func (s *server) updateSettings(c *gin.Context) {
 			return
 		default:
 			values[db.SettingPasswordMaxAgeDays] = strconv.Itoa(days)
+		}
+	}
+
+	if req.HelmDriftCheckHours != nil {
+		hours := *req.HelmDriftCheckHours
+		switch {
+		case hours == 0:
+			values[db.SettingHelmDriftCheckHours] = ""
+		case hours < minHelmDriftCheckHours || hours > maxHelmDriftCheckHours:
+			c.JSON(http.StatusBadRequest, gin.H{
+				"error": fmt.Sprintf("the Helm drift check must run every %d to %d hours, or 0 to turn it off",
+					minHelmDriftCheckHours, maxHelmDriftCheckHours),
+			})
+			return
+		default:
+			values[db.SettingHelmDriftCheckHours] = strconv.Itoa(hours)
 		}
 	}
 

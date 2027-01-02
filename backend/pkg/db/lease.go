@@ -81,6 +81,9 @@ const (
 	// LeaseVulnIntel covers refreshing the KEV and EPSS lists from the internet:
 	// the Helm index's reason — one fetch per installation, not per replica.
 	LeaseVulnIntel = "vuln_intel"
+	// LeaseHelmDrift covers comparing every cluster with its Helm releases. It
+	// reads each object a release installed, so one replica does it, not each.
+	LeaseHelmDrift = "helm_drift"
 )
 
 // Lease is one held claim on a background job.

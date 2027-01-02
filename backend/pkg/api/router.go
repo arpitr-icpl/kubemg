@@ -316,6 +316,11 @@ type Store interface {
 	VulnWorkloadSummaryFor(ctx context.Context, clusterID uint, namespace, kind, name string) (*db.VulnWorkloadSummary, error)
 	VulnCountsByCluster(ctx context.Context) ([]db.VulnClusterCounts, error)
 	EnabledVulnScanning(ctx context.Context) ([]db.ClusterVulnScanning, error)
+	// What the background Helm drift check last found — see helm_drift_fleet.go.
+	ReplaceHelmDrift(ctx context.Context, clusterID uint, at time.Time, releases []db.HelmDriftRelease) error
+	RecordHelmDriftFailure(ctx context.Context, clusterID uint, at time.Time, message string) error
+	HelmDriftClusters(ctx context.Context) ([]db.HelmDriftCluster, error)
+	HelmDriftReleases(ctx context.Context, clusterIDs []uint) ([]db.HelmDriftRelease, error)
 	VulnIntelSources(ctx context.Context) ([]db.VulnIntelSource, error)
 	PutVulnIntelSource(ctx context.Context, kind string, enabled bool, url string) error
 	RecordVulnIntelFailure(ctx context.Context, kind, message string) error
@@ -774,6 +779,10 @@ func NewRouter(opts Options) *gin.Engine {
 		// lists and the findings page; see vuln_findings.go.
 		if opts.Proxy != nil {
 			go s.startVulnWatcher(opts.Background)
+			// Clusters are compared with their Helm releases the same way, and
+			// only once an administrator has set how often; see
+			// helm_drift_fleet.go.
+			go s.startHelmDriftWatcher(opts.Background)
 		}
 		// Stops the event watches nobody is reading. It is a sweeper rather than
 		// a timer per cluster, for the reason the JIT expirer is: one loop that
@@ -1016,6 +1025,10 @@ func NewRouter(opts Options) *gin.Engine {
 		// granted to — you cannot be shown a chart from a source you cannot know
 		// exists — while changing it is administrative, and the credential never
 		// travels back out.
+		// What the background check last found, across the clusters the caller
+		// is in the audience for. It reads the store and no cluster.
+		v1.GET("/helm/drift", requireAuth, s.listHelmDrift)
+
 		// Where charts may be installed from. Deliberately **not** under
 		// /clusters: what this installation is allowed to reach out to and
 		// download templates from is a fact about the installation, not about

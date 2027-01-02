@@ -74,6 +74,8 @@ type fakeStore struct {
 	costRates    map[uint]db.ClusterCostRates
 	vulnScanning map[uint]db.ClusterVulnScanning
 	vulnSummaries map[uint][]db.VulnWorkloadSummary
+	driftClusters map[uint]db.HelmDriftCluster
+	driftReleases map[uint][]db.HelmDriftRelease
 	// vulnIntel holds the KEV/EPSS state; nil maps read as never configured.
 	vulnIntel       map[string]db.VulnIntelSource
 	vulnKEV         map[string]db.VulnKEVEntry
@@ -166,6 +168,8 @@ func newFakeStore() *fakeStore {
 		costRates:    map[uint]db.ClusterCostRates{},
 		vulnScanning: map[uint]db.ClusterVulnScanning{},
 		vulnSummaries: map[uint][]db.VulnWorkloadSummary{},
+		driftClusters: map[uint]db.HelmDriftCluster{},
+		driftReleases: map[uint][]db.HelmDriftRelease{},
 		hiddenCRDs:   map[uint][]string{},
 		providers:    map[uint]*db.SSOProviderConfig{},
 		mappings:     map[uint]*db.SSOGroupMapping{},
@@ -1335,6 +1339,38 @@ func (f *fakeStore) VulnCountsByCluster(_ context.Context) ([]db.VulnClusterCoun
 			}
 		}
 		out = append(out, count)
+	}
+	return out, nil
+}
+
+func (f *fakeStore) ReplaceHelmDrift(_ context.Context, clusterID uint, at time.Time, releases []db.HelmDriftRelease) error {
+	f.driftClusters[clusterID] = db.HelmDriftCluster{ClusterID: clusterID, AttemptedAt: at, CheckedAt: &at}
+	f.driftReleases[clusterID] = append([]db.HelmDriftRelease(nil), releases...)
+	return nil
+}
+
+func (f *fakeStore) RecordHelmDriftFailure(_ context.Context, clusterID uint, at time.Time, message string) error {
+	row := f.driftClusters[clusterID]
+	row.ClusterID, row.AttemptedAt, row.Message = clusterID, at, message
+	f.driftClusters[clusterID] = row
+	return nil
+}
+
+func (f *fakeStore) HelmDriftClusters(_ context.Context) ([]db.HelmDriftCluster, error) {
+	out := []db.HelmDriftCluster{}
+	for _, row := range f.driftClusters {
+		out = append(out, row)
+	}
+	return out, nil
+}
+
+func (f *fakeStore) HelmDriftReleases(_ context.Context, clusterIDs []uint) ([]db.HelmDriftRelease, error) {
+	out := []db.HelmDriftRelease{}
+	for _, id := range clusterIDs {
+		for _, row := range f.driftReleases[id] {
+			row.ClusterID = id
+			out = append(out, row)
+		}
 	}
 	return out, nil
 }

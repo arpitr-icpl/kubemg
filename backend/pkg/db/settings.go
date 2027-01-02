@@ -104,6 +104,10 @@ const (
 	// so there is no value that means "off".
 	SettingProxyRateLimitPerSecond = "proxy_rate_limit_per_second"
 	SettingProxyRateLimitBurst     = "proxy_rate_limit_burst"
+	// SettingHelmDriftCheckHours is how often every agent-mode cluster is compared
+	// with its Helm releases in the background. Unset is off: it reads every
+	// object every release installed, which an operator should choose to pay for.
+	SettingHelmDriftCheckHours = "helm_drift_check_hours"
 	// The console's own identity — see pkg/api/branding.go for what each one is
 	// for and why the mark is stored inline rather than linked.
 	//
@@ -185,6 +189,7 @@ var SettingKeys = []string{
 	SettingPasswordMaxAgeDays,
 	SettingProxyRateLimitPerSecond,
 	SettingProxyRateLimitBurst,
+	SettingHelmDriftCheckHours,
 }
 
 // Setting is one operator-configurable value. An empty Value means "unset" and

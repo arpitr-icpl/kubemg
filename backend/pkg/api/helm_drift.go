@@ -71,6 +71,14 @@ type helmDriftObject struct {
 // ref names an object the way a message does.
 func (o helmDriftObject) ref() string { return o.Kind + "/" + o.Name }
 
+// refFrom is ref, with the namespace when it is not the release's own.
+func (o helmDriftObject) refFrom(namespace string) string {
+	if o.Namespace == "" || o.Namespace == namespace {
+		return o.ref()
+	}
+	return o.Namespace + "/" + o.ref()
+}
+
 type helmDriftCounts struct {
 	Objects  int `json:"objects"`
 	InSync   int `json:"in_sync"`
