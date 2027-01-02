@@ -1365,6 +1365,10 @@ func NewRouter(opts Options) *gin.Engine {
 			// values read out of that history rather than off the wire.
 			helm.GET("/:name/history", s.showHelmReleaseHistory)
 			helm.POST("/:name/rollback", s.rollbackHelmRelease)
+			// Where the cluster differs from what the release installed. It
+			// reads the recorded objects as the caller and writes nothing; see
+			// helm_drift.go.
+			helm.GET("/:name/drift", s.showHelmReleaseDrift)
 			// And removing one. The release's own recorded manifest names the
 			// objects it installed; each is deleted on its own call, with its
 			// own RBAC answer and its own audit record, and the release's

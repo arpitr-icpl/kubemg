@@ -371,6 +371,12 @@ func (s *server) clusterResources(c *gin.Context, user *db.User, cluster *db.Clu
 		return nil, false
 	}
 
+	kinds, err := servedKinds(resp.Body)
+	return kinds, err == nil
+}
+
+// servedKinds reads one group-version's discovery document.
+func servedKinds(document []byte) (map[string]apiResource, error) {
 	var list struct {
 		Resources []struct {
 			Name       string `json:"name"`
@@ -378,8 +384,8 @@ func (s *server) clusterResources(c *gin.Context, user *db.User, cluster *db.Clu
 			Namespaced bool   `json:"namespaced"`
 		} `json:"resources"`
 	}
-	if err := json.Unmarshal(resp.Body, &list); err != nil {
-		return nil, false
+	if err := json.Unmarshal(document, &list); err != nil {
+		return nil, err
 	}
 
 	kinds := make(map[string]apiResource, len(list.Resources))
@@ -394,7 +400,7 @@ func (s *server) clusterResources(c *gin.Context, user *db.User, cluster *db.Clu
 		}
 		kinds[resource.Kind] = apiResource{Plural: resource.Name, Namespaced: resource.Namespaced}
 	}
-	return kinds, true
+	return kinds, nil
 }
 
 // discoveryPath is where a group-version publishes what it serves.

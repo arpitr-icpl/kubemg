@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"helm.sh/helm/v3/pkg/chart"
+	"sigs.k8s.io/yaml"
 )
 
 /*
@@ -357,4 +358,40 @@ func cloneChart(loaded *chart.Chart) *chart.Chart {
 		return nil
 	}
 	return storedChartOf(loaded).chart()
+}
+
+/*
+ * RecordedObjects is ManifestObjects for a caller that has to account for every
+ * document: one that cannot be read comes back in `unreadable`, by the template
+ * it came from, instead of being left out. A drift check that skipped it would
+ * say "no drift" about an object it never looked at.
+ *
+ * It also opens a `kind: List`, which Helm applies item by item.
+ */
+func RecordedObjects(manifest, namespace string) (objects []Object, unreadable []string) {
+	for _, document := range splitManifest(manifest) {
+		if strings.TrimSpace(stripComments(document.body)) == "" {
+			continue
+		}
+		var list struct {
+			Kind  string            `json:"kind"`
+			Items []json.RawMessage `json:"items"`
+		}
+		bodies := []string{document.body}
+		if yaml.Unmarshal([]byte(document.body), &list) == nil && list.Kind == "List" {
+			bodies = bodies[:0]
+			for _, item := range list.Items {
+				bodies = append(bodies, string(item))
+			}
+		}
+		for _, body := range bodies {
+			object, err := objectOf(body, document.source, namespace)
+			if err != nil {
+				unreadable = append(unreadable, document.source)
+				continue
+			}
+			objects = append(objects, object)
+		}
+	}
+	return objects, unreadable
 }
