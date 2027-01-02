@@ -118,6 +118,7 @@ A rule watches exactly one signal:
 - **`audit`**: kubemg's own audit records. Only kubemg can see these. A call it refused never reached the cluster, so there is no Event for it.
 - **`gitops_drift`**: an object going out of sync with what Argo CD or Flux declares. See [GitOps drift](#gitops-drift).
 - **`vulnerability_kev`**: a workload starting to run a vulnerability on CISA's Known Exploited Vulnerabilities catalogue. See [Known exploited vulnerabilities](#known-exploited-vulnerabilities).
+- **`helm_drift`**: an object of a Helm release that stops matching what the release installed. See [Helm drift](#helm-drift).
 
 Cover several streams with one rule each.
 
@@ -130,6 +131,7 @@ Every rule may narrow by `cluster_id` (0 means every cluster, including ones reg
 | `cluster_event` | `event_type` (`Normal` or `Warning`); `event_reasons` (comma-separated, e.g. `OOMKilled,BackOff`) |
 | `audit` | `verbs` (comma-separated audit verbs); `denied_only` (only refusals: a 4xx/5xx or a call that never reached the API server); `min_status` (records at or above an HTTP status) |
 | `vulnerability_kev` | None beyond cluster and namespace (the workload's) |
+| `helm_drift` | None beyond cluster and namespace (the release's) |
 | `gitops_drift` | `gitops_tools` (comma-separated: `argocd`, `flux-kustomization`, `flux-helmrelease`); `gitops_apps` (comma-separated Application, Kustomization or HelmRelease names). For Argo CD the namespace is the drifted object's; for Flux it is the record's target namespace, else its own |
 
 `agent-displaced` fires whenever a new connection takes over a cluster's agent tunnel. Every agent rollout does this once per cluster, so expect it after each re-apply. Outside a rollout it means someone else holding the registration token has become the agent. The message names the new and previous addresses and versions. `agent-token-rotate` fires on each rotation, and `agent-team-groups` fires when an administrator confirms a team group or `kubemg:readonly` on a cluster, and when kubemg withdraws a confirmation the cluster's API server showed to be wrong (that message says kubemg did it; no person is named).
@@ -185,6 +187,19 @@ It fires on the transition only. Something already out of sync when the rule is 
 The alarm (`alertname` `KubeMGGitOpsDrift`, labels `tool` and `application`) names the **last write to the object that went through kubemg** since Argo CD last synced it, and carries that person as `username`. When there is none it says that a change made outside kubemg leaves no record here. Flux alarms name no writer, because Flux records no per-object state.
 
 A helm-controller drift report in `warn` mode does not change the release's `Ready` condition, so it does not fire this trigger. helm-controller emits it as a Kubernetes Event with reason `DriftDetected`, which a `cluster_event` rule can match.
+
+## Helm drift
+
+A `helm_drift` rule fires when the [background drift check](../clusters/helm.md#across-the-fleet) finds an object that differs from what its Helm release installed, or is gone, and did not at the check before. **It needs that check turned on**, and is as quick as the check is frequent. One alarm goes out per release, naming the objects that are new and never a field or a value. Its `alertname` is `KubeMGHelmDrift`, its `application` label is the release, and it links to the Helm drift page.
+
+It stays quiet when:
+
+- A release is compared for the first time. That is where it stands, and it is on the page.
+- An object differs only by what was added to it, which an upgrade keeps.
+- The release's newest revision has not succeeded. During an upgrade, and after a failed one, the cluster differs because of Helm.
+- An object cannot be read. If it drifted in the meantime, the alarm comes once it can be read again.
+
+Before an alarm goes out the release is read a second time, so a difference that has passed, or an upgrade that began during the check, sends nothing. The last results are kept in the database, so a restart does not repeat an alarm.
 
 ## Known exploited vulnerabilities
 

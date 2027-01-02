@@ -426,6 +426,10 @@ function describeRule(rule: AlarmRule, clusters: Cluster[]): string {
     return `a workload newly running a known-exploited vulnerability on ${scope}`
   }
 
+  if (rule.trigger === 'helm_drift') {
+    return `new drift of a Helm release on ${scope}`
+  }
+
   const verbs = rule.verbs || 'any action'
   const outcome = rule.denied_only ? 'refused' : 'audited'
   const status = rule.min_status ? ` at or above HTTP ${rule.min_status}` : ''
@@ -823,7 +827,7 @@ function RuleSheet({
           label="Watch"
           htmlFor="rule_trigger"
           hint={
-            (trigger === 'cluster_event' || trigger === 'gitops_drift') && !vocabulary.cluster_events_available
+            (trigger === 'cluster_event' || trigger === 'gitops_drift' || trigger === 'helm_drift') && !vocabulary.cluster_events_available
               ? 'No proxy, so this never fires.'
               : undefined
           }
@@ -836,6 +840,7 @@ function RuleSheet({
             <option value="cluster_event">Cluster events</option>
             <option value="audit">kubemg audit records</option>
             <option value="gitops_drift">GitOps drift</option>
+            <option value="helm_drift">Helm drift</option>
             <option value="vulnerability_kev">Known exploited vulnerability</option>
           </Select>
         </Field>
@@ -929,6 +934,8 @@ function RuleSheet({
             </Field>
 
           </>
+        ) : trigger === 'helm_drift' ? (
+          <p className="text-meta text-muted">Needs the drift check, in Helm settings.</p>
         ) : trigger === 'vulnerability_kev' ? (
           <p className="text-meta text-muted">
             Needs vulnerability alerts on the cluster and a KEV list (Exploit intelligence).

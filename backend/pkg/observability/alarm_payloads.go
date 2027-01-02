@@ -74,6 +74,8 @@ func summary(signal Signal, severity string) string {
 		if signal.Application != "" {
 			fmt.Fprintf(&b, " (%s)", signal.Application)
 		}
+	case SourceHelmDrift:
+		fmt.Fprintf(&b, "Helm drift: %s", orDash(signal.Object))
 	case SourceVulnerabilityKEV:
 		fmt.Fprintf(&b, "Known exploited vulnerability: %s", orDash(signal.Object))
 	case SourceAudit:
@@ -150,6 +152,9 @@ func alertName(signal Signal) string {
 	if signal.Source == SourceGitOpsDrift {
 		return "KubeMGGitOpsDrift"
 	}
+	if signal.Source == SourceHelmDrift {
+		return "KubeMGHelmDrift"
+	}
 	if signal.Source == SourceVulnerabilityKEV {
 		return "KubeMGKnownExploitedVulnerability"
 	}
@@ -211,6 +216,9 @@ func (d *Dispatcher) generatorURL(signal Signal) string {
 	}
 	if signal.Source == SourceGitOpsDrift && signal.ClusterID != 0 {
 		return fmt.Sprintf("%s/clusters/%d/gitops", d.origin, signal.ClusterID)
+	}
+	if signal.Source == SourceHelmDrift {
+		return d.origin + "/fleet/helm-drift"
 	}
 	if signal.Source == SourceVulnerabilityKEV && signal.ClusterID != 0 {
 		return fmt.Sprintf("%s/clusters/%d/vulnerabilities", d.origin, signal.ClusterID)

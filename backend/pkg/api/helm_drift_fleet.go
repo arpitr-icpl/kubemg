@@ -16,6 +16,7 @@ import (
 
 	"github.com/kubemg/kubemg/backend/pkg/bastion"
 	"github.com/kubemg/kubemg/backend/pkg/db"
+	"github.com/kubemg/kubemg/backend/pkg/observability"
 )
 
 /*
@@ -58,6 +59,8 @@ const (
 	// unknown.
 	maxClusterDriftObjects = 5000
 )
+
+var errHelmDriftOffline = errors.New("the agent is not connected")
 
 // helmDriftServiceReader reads as kubemg:helm-drift-reader.
 type helmDriftServiceReader struct {
@@ -198,13 +201,7 @@ func checkClusterHelmDrift(read trafficReader) ([]db.HelmDriftRelease, error) {
 		if _, seen := rows[key]; seen {
 			continue
 		}
-		var history []helmStoredRevision
-		err := eachHelmRevision(read, helmSecretsPath(key.namespace, key.name),
-			func(_, _ string, stored *helmStoredRevision) {
-				if stored != nil {
-					history = append(history, *stored)
-				}
-			})
+		history, err := helmHistory(read, key.namespace, key.name)
 		if err != nil {
 			return nil, err
 		}
@@ -212,7 +209,6 @@ func checkClusterHelmDrift(read trafficReader) ([]db.HelmDriftRelease, error) {
 			rows[key] = unreadableHelmRelease(key.namespace, key.name)
 			continue
 		}
-		slices.SortStableFunc(history, func(a, b helmStoredRevision) int { return b.revision - a.revision })
 		compare(key, history)
 	}
 
@@ -224,6 +220,19 @@ func checkClusterHelmDrift(read trafficReader) ([]db.HelmDriftRelease, error) {
 		return cmp.Or(cmp.Compare(a.Namespace, b.Namespace), cmp.Compare(a.Name, b.Name))
 	})
 	return out, nil
+}
+
+// helmHistory is every readable revision of one release, newest first.
+func helmHistory(read trafficReader, namespace, name string) ([]helmStoredRevision, error) {
+	var history []helmStoredRevision
+	err := eachHelmRevision(read, helmSecretsPath(namespace, name),
+		func(_, _ string, stored *helmStoredRevision) {
+			if stored != nil {
+				history = append(history, *stored)
+			}
+		})
+	slices.SortStableFunc(history, func(a, b helmStoredRevision) int { return b.revision - a.revision })
+	return history, err
 }
 
 func unreadableHelmRelease(namespace, name string) db.HelmDriftRelease {
@@ -249,6 +258,7 @@ func helmDriftRow(namespace, name string, report helmDriftReport) db.HelmDriftRe
 		case driftDrifted:
 			row.Drifted = append(row.Drifted, object.refFrom(namespace))
 		case driftUnknown:
+			row.Unread = append(row.Unread, object.refFrom(namespace))
 			if row.Reason == "" {
 				row.Reason = object.ref() + ": " + object.Reason
 			}
@@ -272,8 +282,11 @@ type helmDriftWatch struct {
 	reader func(ctx context.Context, cluster *db.Cluster) (trafficReader, bool)
 	// lease takes or renews the right to do this work.
 	lease func(ctx context.Context) bool
-	log   *slog.Logger
-	now   func() time.Time
+	// rules are the enabled helm_drift alarm rules, and observe offers an alarm.
+	rules   func() []db.AlarmRule
+	observe func(observability.Signal)
+	log     *slog.Logger
+	now     func() time.Time
 }
 
 func (s *server) helmDriftWatch() *helmDriftWatch {
@@ -295,8 +308,15 @@ func (s *server) helmDriftWatch() *helmDriftWatch {
 			}
 			return held && err == nil
 		},
-		log: s.log(),
-		now: func() time.Time { return time.Now().UTC() },
+		rules: func() []db.AlarmRule {
+			if s.alarms == nil {
+				return nil
+			}
+			return s.alarms.Rules(db.TriggerHelmDrift)
+		},
+		observe: s.alarms.Observe,
+		log:     s.log(),
+		now:     func() time.Time { return time.Now().UTC() },
 	}
 }
 
@@ -370,14 +390,30 @@ func (w *helmDriftWatch) check(ctx context.Context, cluster *db.Cluster) error {
 	if err != nil {
 		return w.store.RecordHelmDriftFailure(ctx, cluster.ID, w.now(), err.Error())
 	}
-	return w.store.ReplaceHelmDrift(ctx, cluster.ID, w.now(), releases)
+	// Without the last results there is no telling what is new, so nothing is
+	// written over them.
+	before, err := w.store.HelmDriftReleases(ctx, []uint{cluster.ID})
+	if err != nil {
+		return err
+	}
+	signals := w.settle(bounded, cluster, before, releases)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	if err := w.store.ReplaceHelmDrift(ctx, cluster.ID, w.now(), releases); err != nil {
+		return err
+	}
+	// After the write, so a write that fails does not alarm twice.
+	for _, signal := range signals {
+		w.observe(signal)
+	}
+	return nil
 }
 
 func (w *helmDriftWatch) read(ctx context.Context, cluster *db.Cluster) ([]db.HelmDriftRelease, error) {
-	offline := errors.New("the agent is not connected")
 	read, ok := w.reader(ctx, cluster)
 	if !ok {
-		return nil, offline
+		return nil, errHelmDriftOffline
 	}
 	releases, err := checkClusterHelmDrift(read)
 	if err != nil {
@@ -387,7 +423,7 @@ func (w *helmDriftWatch) read(ctx context.Context, cluster *db.Cluster) ([]db.He
 		return nil, fmt.Errorf("the check took longer than %s", helmDriftClusterTimeout)
 	}
 	if _, ok := w.reader(ctx, cluster); !ok {
-		return nil, offline
+		return nil, errHelmDriftOffline
 	}
 	return releases, nil
 }

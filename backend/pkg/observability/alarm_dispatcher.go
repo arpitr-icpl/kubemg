@@ -93,6 +93,9 @@ const (
 	// vulnerability. It has no matchers of its own beyond cluster and
 	// namespace: which CVE is not something a rule should have to guess.
 	SourceVulnerabilityKEV = db.TriggerVulnerabilityKEV
+	// SourceHelmDrift is a Helm release with objects that newly differ from what
+	// it installed. Like the one above, it is matched on cluster and namespace.
+	SourceHelmDrift = db.TriggerHelmDrift
 )
 
 // Signal is one thing that happened, normalised so that a rule can be matched
@@ -136,7 +139,8 @@ type Signal struct {
 	Error    string `json:"error,omitempty"`
 
 	// GitOps-drift fields: which controller recorded the drift, and the
-	// Application, Kustomization or HelmRelease it recorded it on. Username and
+	// Application, Kustomization or HelmRelease it recorded it on. On a
+	// helm_drift signal Application is the Helm release. Username and
 	// UserID, when set on a drift signal, name the last write to the object
 	// that went through KubeMG — never a claim about writes that did not.
 	Tool        string `json:"tool,omitempty"`
@@ -721,7 +725,7 @@ func Matches(rule db.AlarmRule, signal Signal) bool {
 		}
 		return true
 
-	case db.TriggerVulnerabilityKEV:
+	case db.TriggerVulnerabilityKEV, db.TriggerHelmDrift:
 		return true
 
 	default:

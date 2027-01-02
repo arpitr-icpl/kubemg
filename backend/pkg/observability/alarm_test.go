@@ -740,3 +740,17 @@ func TestADroppedDeliveryReleasesItsCooloff(t *testing.T) {
 		t.Fatal("a released claim must let the next occurrence through")
 	}
 }
+
+func TestHelmDriftAlarmNamesTheReleaseAndLinksToTheFleetPage(t *testing.T) {
+	signal := Signal{Source: SourceHelmDrift, ClusterID: 1, Cluster: "edge", Namespace: "shop", Object: "release/web"}
+	if got := summary(signal, db.SeverityWarning); got != "[WARNING] Helm drift: release/web · edge/shop" {
+		t.Errorf("summary = %q", got)
+	}
+	if got := alertName(signal); got != "KubeMGHelmDrift" {
+		t.Errorf("alertname = %q", got)
+	}
+	dispatcher := NewDispatcher(DispatcherOptions{Origin: "https://kubemg.example.com/"})
+	if got := dispatcher.generatorURL(signal); got != "https://kubemg.example.com/fleet/helm-drift" {
+		t.Errorf("link = %q", got)
+	}
+}

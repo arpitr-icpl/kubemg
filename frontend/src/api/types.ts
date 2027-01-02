@@ -2647,7 +2647,7 @@ export type AlarmChannelKind =
 
 export type AlarmAuthMode = 'none' | 'bearer' | 'basic' | 'key'
 
-export type AlarmTrigger = 'cluster_event' | 'audit' | 'gitops_drift' | 'vulnerability_kev'
+export type AlarmTrigger = 'cluster_event' | 'audit' | 'gitops_drift' | 'vulnerability_kev' | 'helm_drift'
 
 export type AlarmSeverity = 'info' | 'warning' | 'critical'
 

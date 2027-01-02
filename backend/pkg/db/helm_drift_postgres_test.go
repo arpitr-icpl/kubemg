@@ -62,13 +62,41 @@ func TestHelmDriftRowsAreReplacedWholeAndSurviveAFailure(t *testing.T) {
 	}
 }
 
-// The reference file runs over what the server built, and alone on an empty
+// "Never compared" and "nothing known" are different answers to the alarm.
+func TestHelmDriftKnownObjectsKeepNullApartFromEmpty(t *testing.T) {
+	store, gdb := postgresStore(t)
+	_, clusters := seedTeam(t, gdb)
+	ctx := context.Background()
+	want := map[string][]string{"empty": {}, "never": nil, "some": {"ConfigMap/a"}}
+	var rows []HelmDriftRelease
+	for name, known := range want {
+		rows = append(rows, HelmDriftRelease{Namespace: "shop", Name: name, Status: "unknown", Known: known})
+	}
+	if err := store.ReplaceHelmDrift(ctx, clusters[0].ID, time.Now(), rows); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.HelmDriftReleases(ctx, []uint{clusters[0].ID})
+	if err != nil || len(got) != len(want) {
+		t.Fatalf("%v %+v", err, got)
+	}
+	for _, row := range got {
+		if known := want[row.Name]; (row.Known == nil) != (known == nil) || len(row.Known) != len(known) {
+			t.Errorf("%s: wrote %#v, read %#v", row.Name, known, row.Known)
+		}
+	}
+}
+
+// The reference files run over what the server built, and alone on an empty
 // database, and the server starts on the result.
 func TestHelmDriftReferenceMigration(t *testing.T) {
 	_, gdb := postgresStore(t)
-	script, err := os.ReadFile("../../migrations/036_helm_drift.sql")
-	if err != nil {
-		t.Fatal(err)
+	var script []byte
+	for _, name := range []string{"036_helm_drift.sql", "037_helm_drift_alarms.sql"} {
+		part, err := os.ReadFile("../../migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		script = append(script, part...)
 	}
 	if err := gdb.Exec(string(script)).Error; err != nil {
 		t.Fatalf("over the server's own schema: %v", err)

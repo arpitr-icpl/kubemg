@@ -87,10 +87,13 @@ const (
 	// TriggerVulnerabilityKEV matches a workload that starts running a
 	// vulnerability on CISA's Known Exploited Vulnerabilities catalogue.
 	TriggerVulnerabilityKEV = "vulnerability_kev"
+	// TriggerHelmDrift matches an object of a Helm release that stops matching
+	// what the release installed, as the background drift check finds it.
+	TriggerHelmDrift = "helm_drift"
 )
 
 // AlarmTriggers enumerates the supported rule sources.
-var AlarmTriggers = []string{TriggerClusterEvent, TriggerAudit, TriggerGitOpsDrift, TriggerVulnerabilityKEV}
+var AlarmTriggers = []string{TriggerClusterEvent, TriggerAudit, TriggerGitOpsDrift, TriggerVulnerabilityKEV, TriggerHelmDrift}
 
 // Alarm severities, ordered least to most urgent. They are KubeMG's own word for
 // it and each channel renders them into its vendor's vocabulary.

@@ -14,6 +14,7 @@ import (
 
 	"github.com/kubemg/kubemg/backend/pkg/bastion"
 	"github.com/kubemg/kubemg/backend/pkg/db"
+	"github.com/kubemg/kubemg/backend/pkg/observability"
 )
 
 /*
@@ -155,6 +156,8 @@ func driftWatch(store Store, now *time.Time, hours int, read func(id uint) (traf
 		interval: func(context.Context) time.Duration { return time.Duration(hours) * time.Hour },
 		reader:   func(_ context.Context, cluster *db.Cluster) (trafficReader, bool) { return read(cluster.ID) },
 		lease:    func(context.Context) bool { return true },
+		rules:    func() []db.AlarmRule { return nil },
+		observe:  func(observability.Signal) {},
 		log:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 		now:      func() time.Time { return *now },
 	}

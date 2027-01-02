@@ -104,6 +104,8 @@ The check is **off until an administrator sets how often it runs**, in **Adminis
 - **What is stored.** Per release: the result, counts, and the names of the objects that differ. No field and no value.
 - **A cluster that could not be read is unknown**, with the reason. Its last result is shown as the last one, not as the current one. It is tried again after 15 minutes.
 
+To be told of new drift, add a [`helm_drift` alarm rule](../audit/alarms.md#helm-drift).
+
 !!! note "Argo CD and Flux"
     A release Argo CD renders leaves no Helm record, so it is not listed here. Drift from Git is on the [GitOps page](gitops.md).
 

@@ -421,6 +421,11 @@ cluster in one transaction and holds counts and object names only; a failed pass
 writes only `helm_drift_clusters.message`, and every release there then reads as
 unknown.
 
+`helm_drift_alarm.go` decides what is new before those rows are replaced.
+`known` is the baseline: null until a release has been compared once, then every
+object that differs, plus the unread ones whose last known state was the same. A
+release whose newest revision is not the compared one carries it over untouched.
+
 ## Vulnerability findings
 
 `pkg/api/vuln_findings.go` summarises Trivy Operator's `VulnerabilityReport`s

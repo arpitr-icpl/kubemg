@@ -57,6 +57,13 @@ type HelmDriftRelease struct {
 	ExtraFields   int `gorm:"not null" json:"extra_fields"`
 	// Drifted names the objects that differ or are gone.
 	Drifted []string `gorm:"serializer:json;type:text" json:"drifted"`
+
+	// Known names the objects an alarm has nothing new to say about: those that
+	// differ, and those that could not be read and were known, or never read,
+	// before. Null until the release has been compared once.
+	Known []string `gorm:"serializer:json;type:text" json:"-"`
+	// Unread names the objects this check could not read.
+	Unread []string `gorm:"-" json:"-"`
 }
 
 // TableName pins the table name.
