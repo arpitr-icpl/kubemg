@@ -23,6 +23,7 @@ POST /api/v1/jit/requests
 
 A request is refused before it is stored when:
 
+- you have **no access at all** to that cluster. The answer is the same as for a cluster that does not exist, so a request never reveals which clusters there are. Ask an administrator for a first grant;
 - another **pending** request exists for that cluster (one open ask per cluster);
 - a **live** elevation already exists for that cluster;
 - your **standing** access already covers what you ask for, in every namespace you name. `edit` in one namespace does not stop a request for `edit` in another.

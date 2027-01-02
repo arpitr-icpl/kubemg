@@ -662,3 +662,48 @@ func TestJitRequestRefusesANamespaceThatIsNotOne(t *testing.T) {
 		}
 	}
 }
+
+// A request for a cluster the caller cannot see must read exactly like one for
+// a cluster that does not exist, or trying numbers would list the fleet.
+func TestJitRequestDoesNotRevealAClusterTheCallerCannotSee(t *testing.T) {
+	env := newJitEnv(t, fixedClock(time.Now().UTC()))
+	dev := env.store.addUser("dev", "pw", db.RoleUser)
+	admin := env.store.addUser("admin", "pw", db.RoleAdmin)
+	hidden := env.store.addCluster("prod-eu", db.EnvProd)
+	ask := func(user *db.User, clusterID uint) (int, string) {
+		t.Helper()
+		rec := env.do(t, http.MethodPost, "/api/v1/jit/requests", env.tokenFor(t, user),
+			requestBody(clusterID, db.K8sRoleEdit, 30))
+		return rec.Code, rec.Body.String()
+	}
+
+	code, body := ask(dev, hidden.ID)
+	missingCode, missingBody := ask(dev, 4242)
+	if code != http.StatusBadRequest || code != missingCode || body != missingBody {
+		t.Fatalf("hidden cluster answered %d %s, a missing one %d %s", code, body, missingCode, missingBody)
+	}
+	if len(env.store.jitTable()) != 0 {
+		t.Fatalf("a refused request was stored: %d", len(env.store.jitTable()))
+	}
+
+	// An administrator sees every cluster, so may still ask.
+	if code, body := ask(admin, hidden.ID); code != http.StatusCreated {
+		t.Fatalf("administrator: want 201, got %d %s", code, body)
+	}
+	// So may somebody who was given one application on it.
+	owner := env.store.addUser("owner", "pw", db.RoleUser)
+	env.store.apps = []db.Application{{ID: 1, Name: "Shop", Targets: []db.ApplicationTarget{{
+		ApplicationID: 1, ClusterID: hidden.ID, Namespace: "apps", Kind: db.TargetHelmRelease, Value: "shop",
+	}}}}
+	env.store.appAccess = []db.ApplicationAccess{{
+		ApplicationID: 1, ClusterID: hidden.ID, UserID: &owner.ID, Level: db.ApplicationLevelLogs,
+	}}
+	if code, body := ask(owner, hidden.ID); code != http.StatusCreated {
+		t.Fatalf("with an application: want 201, got %d %s", code, body)
+	}
+	// And somebody with any grant there.
+	env.store.grant(dev.ID, hidden.ID, db.K8sRoleView, []string{"apps"})
+	if code, body := ask(dev, hidden.ID); code != http.StatusCreated {
+		t.Fatalf("with a grant: want 201, got %d %s", code, body)
+	}
+}
