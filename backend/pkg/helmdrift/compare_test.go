@@ -370,7 +370,21 @@ spec: {containers: [{name: a, image: a}]}`,
 			declared: `{apiVersion: v1, kind: Pod, metadata: {name: p}, spec: {hostNetwork: false, containers: []}}`,
 			live:     `{apiVersion: v1, kind: Pod, metadata: {name: p}, spec: {hostNetwork: true, containers: []}}`,
 			managers: []map[string]any{owned("kubectl-edit", later, `{"f:spec":{"f:hostNetwork":{}}}`)},
-			want:     []string{"extra spec.hostNetwork leaves"},
+			want:     []string{"changed spec.hostNetwork overwrites"},
+		},
+		{
+			name: "an empty value is a value, unless the cluster itself filled it in",
+			declared: `
+{apiVersion: v1, kind: Service, metadata: {name: s}, spec: {clusterIP: "", sessionAffinity: "", externalName: "",
+ externalIPs: [], ports: [{port: 80, protocol: ""}]}}`,
+			live: `
+{apiVersion: v1, kind: Service, metadata: {name: s}, spec: {clusterIP: 10.0.0.1, sessionAffinity: None, externalName: x,
+ externalIPs: [1.2.3.4], ports: [{port: 80, protocol: TCP}]}}`,
+			managers: []map[string]any{
+				owned("helm", installed, `{"f:spec":{"f:sessionAffinity":{},"f:ports":{}}}`),
+				owned("kubectl-edit", later, `{"f:spec":{"f:externalName":{},"f:externalIPs":{}}}`),
+			},
+			want: []string{"changed spec.externalIPs overwrites", "changed spec.externalName overwrites"},
 		},
 		{
 			name: "a webhook's certificate",

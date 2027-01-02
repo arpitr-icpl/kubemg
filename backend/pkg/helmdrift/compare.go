@@ -143,8 +143,8 @@ func Compare(declared, live []byte, opts Options) (Result, error) {
 			c.plain, _ = want["stringData"].(map[string]any)
 			want = foldStringData(want)
 		}
-		want = canonical(want, c.typed)
-		have = canonical(have, c.typed)
+		want = canonical(want, c.typed, true)
+		have = canonical(have, c.typed, false)
 	}
 
 	for _, key := range unionKeys(want, have) {
@@ -212,6 +212,10 @@ var stringMap = reflect.TypeOf(map[string]string{})
 func (c *comparison) entry(at path, want, have map[string]any, key string, f field, owners cursor, atomic bool) {
 	declared, isDeclared := want[key]
 	live, isLive := have[key]
+	if empty, ok := declared.(unstored); ok {
+		c.emptied(at, empty, live, f, owners, atomic)
+		return
+	}
 	switch {
 	case !isDeclared || declared == nil:
 		// A null in a manifest declares nothing: it is a value left unset.
@@ -225,6 +229,23 @@ func (c *comparison) entry(at path, want, have map[string]any, key string, f fie
 	default:
 		c.value(at, declared, live, f, owners, atomic)
 	}
+}
+
+// emptied compares a field the chart sets to nothing, in so many words. The
+// cluster may have put its default there, so a value in its place is a
+// difference only when another tool is recorded for it. An upgrade does empty it
+// again, except for the entries of a keyed list.
+func (c *comparison) emptied(at path, declared unstored, live any, f field, owners cursor, atomic bool) {
+	if isZero(live) {
+		return
+	}
+	owner := owners.last()
+	_, isList := declared.value.([]any)
+	if owner == nil || isHelm(owner.name) || c.writer(owner) == byHelm || (isList && f.mergeKey != "") {
+		c.extras(at, live, f, owners, atomic)
+		return
+	}
+	c.report(at, Changed, declared.value, live, owners, atomic)
 }
 
 // value compares two values that are both there.
