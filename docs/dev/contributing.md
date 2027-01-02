@@ -115,6 +115,11 @@ kubemg is a security product, so these are review criteria, not style:
 - **Upgrades are part of the change:**
     - A schema change is applied by `AutoMigrate`, with a numbered, idempotent
       reference file in `backend/migrations/`.
+    - With several replicas the previous version runs beside the new one during
+      an upgrade, on the new schema. It has to keep working there: add a column
+      nullable or with a default, and remove or rename one only in a later
+      release than the one that stopped using it. The same goes for a change to
+      `peerProtocol` or to what one replica writes for another to read.
     - A manifest change goes to both copies and is called out, because existing
       agent installs must re-apply it.
     - Bumping the tunnel's `ProtocolVersion` breaks every attached agent, so it

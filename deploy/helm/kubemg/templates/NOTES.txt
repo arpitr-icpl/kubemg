@@ -67,11 +67,29 @@ FIRST SIGN-IN
   Password: generated on first boot and printed once to the log:
     kubectl logs -n {{ $ns }} deploy/{{ $fullname }} | grep -A6 'not configured yet'
 {{- end }}
+{{- if .Values.highAvailability.enabled }}
+
+{{ int .Values.highAvailability.replicas }} REPLICAS
+  Each agent connects to one of them, and the others pass calls on to it. A
+  rolling update hands agents over; exec sessions, port-forwards and followed
+  logs on the pod being replaced still end.
+{{- if .Values.secrets.secretKeyPrevious }}
+  secrets.secretKeyPrevious is set, so this upgrade stops every replica before
+  starting the new ones. Remove it once they have booted.
+{{- end }}
+{{- if .Values.postgresql.enabled }}
+
+WARNING: the in-chart PostgreSQL is a single pod, so this install is still down
+while that pod is.
+{{- end }}
+{{- else }}
 
 ONE REPLICA
   The Deployment runs exactly one pod, replaced with Recreate. Each agent's
   tunnel lives in the pod it reached; a second pod would answer 503 for every
-  cluster whose agent chose the other one.
+  cluster whose agent chose the other one. highAvailability.enabled runs
+  several that find each other.
+{{- end }}
 {{- if not (or .Values.secrets.secretKey .Values.secrets.existingSecret) }}
 
 WARNING: secrets.secretKey is not set, so every credential KubeMG stores in its

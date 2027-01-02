@@ -401,8 +401,9 @@ timeline
 - [ ] An external security review and a second core maintainer
 
 **Known gaps, deliberately:** direct mode provisions no RoleBinding (agent mode is where the RBAC
-story closes), and kubemg runs as a single replica — an agent's tunnel lives in the replica it
-dialled.
+story closes), and kubemg runs as a single replica by default — several are
+[opt-in](docs/install/kubernetes.md#several-replicas), and a session still ends with the replica
+that carries it.
 
 ## Development
 

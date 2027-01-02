@@ -201,4 +201,15 @@ connection — so it fails here, with the fix named.
 {{- if and .Values.ingress.enabled (include "kubemg.passthrough" .) .Values.ingress.tlsSecretName -}}
 {{- fail "ingress.tlsSecretName is set in passthrough mode, where the ingress does not terminate TLS. Use tls.existingSecret for the certificate KubeMG serves, or tls.mode=edge." -}}
 {{- end -}}
+{{- if .Values.highAvailability.enabled -}}
+{{- if lt (int .Values.highAvailability.replicas) 2 -}}
+{{- fail "highAvailability.replicas must be at least 2; for one replica leave highAvailability.enabled off." -}}
+{{- end -}}
+{{- if and .Values.recordings.enabled (not (and .Values.recordings.persistence.enabled (has "ReadWriteMany" .Values.recordings.persistence.accessModes))) -}}
+{{- fail "highAvailability needs session recordings on a volume every replica mounts: set recordings.persistence.accessModes to [ReadWriteMany], with a storage class or an existingClaim that provides it, or turn recordings.enabled off. On anything else a recording can be replayed only through the replica that wrote it, and a rolling update waits for a volume the old pod still holds." -}}
+{{- end -}}
+{{- if and .Values.secrets.jwtSecret (not .Values.secrets.existingSecret) (lt (len .Values.secrets.jwtSecret) 32) -}}
+{{- fail "highAvailability needs secrets.jwtSecret to be at least 32 characters, or unset to have one generated: the key replicas know each other by is derived from it." -}}
+{{- end -}}
+{{- end -}}
 {{- end -}}

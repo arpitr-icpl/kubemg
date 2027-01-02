@@ -115,7 +115,8 @@ type Config struct {
 	// `KUBEMG_PEER_LISTEN_ADDR`.
 	PeerListenAddr string
 	// PeerAdvertiseAddr is the host:port the other replicas reach that listener
-	// on, which is this pod's own address and not a Service's.
+	// on, which is this pod's own address and not a Service's. Without a port it
+	// takes PeerListenAddr's.
 	// `KUBEMG_PEER_ADVERTISE_ADDR`.
 	PeerAdvertiseAddr string
 	// StopSettle is how long a stopping replica keeps serving after it says it is
@@ -403,27 +404,37 @@ func ParseAgentURL(raw string) error {
 	return nil
 }
 
-// envList reads a comma-separated environment variable.
-// ParsePeerAddrs checks the two peer settings together: a replica the others
-// cannot reach would take agents they then cannot serve.
-func ParsePeerAddrs(listen, advertise string) error {
+// PeerAddr checks the two peer settings together, and returns the host:port to
+// give the other replicas: one they cannot reach would take agents it then cannot
+// serve for them. An advertised address without a port, such as a pod's own IP,
+// takes the listener's.
+func PeerAddr(listen, advertise string) (string, error) {
 	if listen == "" {
 		if advertise != "" {
-			return fmt.Errorf("KUBEMG_PEER_ADVERTISE_ADDR is set without KUBEMG_PEER_LISTEN_ADDR")
+			return "", fmt.Errorf("KUBEMG_PEER_ADVERTISE_ADDR is set without KUBEMG_PEER_LISTEN_ADDR")
 		}
-		return nil
+		return "", nil
 	}
 	host, port, err := net.SplitHostPort(advertise)
+	if err != nil && advertise != "" {
+		if _, port, err = net.SplitHostPort(listen); err == nil {
+			host = strings.Trim(advertise, "[]")
+			if strings.Contains(host, ":") && net.ParseIP(host) == nil {
+				host = ""
+			}
+		}
+	}
 	if err != nil || host == "" || port == "" || port == "0" {
-		return fmt.Errorf("KUBEMG_PEER_LISTEN_ADDR needs KUBEMG_PEER_ADVERTISE_ADDR, the host:port the other "+
+		return "", fmt.Errorf("KUBEMG_PEER_LISTEN_ADDR needs KUBEMG_PEER_ADVERTISE_ADDR, the host:port the other "+
 			"replicas reach this one on, such as the pod's own address; got %q", advertise)
 	}
 	if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
-		return fmt.Errorf("KUBEMG_PEER_ADVERTISE_ADDR %q names every interface, not an address to dial", advertise)
+		return "", fmt.Errorf("KUBEMG_PEER_ADVERTISE_ADDR %q names every interface, not an address to dial", advertise)
 	}
-	return nil
+	return net.JoinHostPort(host, port), nil
 }
 
+// envList reads a comma-separated environment variable.
 func envList(key string, fallback []string) []string {
 	raw := os.Getenv(key)
 	if strings.TrimSpace(raw) == "" {

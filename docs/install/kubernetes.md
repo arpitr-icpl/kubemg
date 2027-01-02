@@ -319,17 +319,81 @@ carrying the chart across (`helm pull`).
 
 ## Replicas
 
-The chart runs **one** replica with `strategy: Recreate`; there is no value to
-change it. Each upgrade costs a short outage, and agents reconnect on their own
-within a minute.
+The chart runs **one** replica with `strategy: Recreate`. Each upgrade costs a
+short outage, and agents reconnect on their own within a minute.
 
-??? info "Why it works this way"
+??? info "Why not simply two"
     An agent's tunnel lives in the memory of the pod it reached, so a second
     pod answers `503 no agent tunnel is attached to this cluster` for clusters
     whose agent chose the other one. `RollingUpdate` causes the same split
     during every rollout and stalls, because the new pod cannot mount the
-    `ReadWriteOnce` recordings volume. See
-    [Choosing a deployment](index.md#sizing-and-high-availability).
+    `ReadWriteOnce` recordings volume. `highAvailability` below removes both
+    reasons.
+
+### Several replicas
+
+```yaml
+highAvailability:
+  enabled: true
+  replicas: 2
+recordings:
+  persistence:
+    accessModes: [ReadWriteMany]
+    storageClass: <one that offers it>
+```
+
+The pods reach each other on port 8445, by pod address, over mutual TLS. No
+Service carries that port. No agent has to be re-applied.
+
+**What it needs**
+
+- **Recordings on `ReadWriteMany` storage**, so that any replica can play any
+  session, or `recordings.enabled: false`. The chart refuses anything else. An
+  existing `ReadWriteOnce` claim cannot be changed in place: copy the recordings
+  to a new claim and name it in `recordings.persistence.existingClaim`.
+- **Database connections.** Each replica holds up to
+  `database.pool.maxOpenConns`, and a rolling update runs one more replica. Two
+  replicas need 75 at the default of 25. A PostgreSQL that is itself a single
+  pod, such as the chart's own, still takes the whole install down with it.
+- **A signing key of at least 32 characters**, if you set `JWT_SECRET` yourself.
+  Every replica needs the same one.
+- **A load balancer that follows readiness.** A Service and every ingress
+  controller do.
+
+**What to expect**
+
+| Event | What happens |
+|---|---|
+| Upgrade, `kubectl rollout restart`, drain | Each agent is handed over. Calls that arrive in between wait for it, normally a second or two. |
+| A pod or node is lost | Its clusters are out of reach until their agents notice and reconnect: a second or so when the process died, up to about a minute and a half when the node went silent, because an agent waits that long before it gives up on a connection. Other clusters are not affected. The audit trail shows these reconnects as `agent-displaced`, since the lost replica could not say goodbye. |
+| The database is out of reach | No replica can serve until it is back. Tunnels stay up. |
+
+`exec` sessions, port-forwards and followed logs cannot be moved. They end with
+the pod that carries them, and have to be opened again.
+
+Some limits are counted in each replica on its own: the failed sign-in throttle,
+the [call rate limit](../reference/settings.md#proxy_rate_limit_per_second-and-proxy_rate_limit_burst)
+and an alarm's cool-off. With two replicas a caller can get up to twice as much.
+
+After a rollout most agents sit on the replicas that came up first. That costs an
+extra hop inside the cluster and nothing else.
+
+**Turning it on** is an ordinary `helm upgrade` with one short outage, because the
+pod being replaced does not know of the others yet. **Going back**, or **rolling
+back to a version without it**, is the same: scale the Deployment to one, then
+change the version or the value.
+
+**Setting or changing `KUBEMG_SECRET_KEY`** must not happen while replicas with
+the old key run: they could not read what the new ones write. With
+`secrets.secretKeyPrevious` the chart stops every pod first. When you set the key
+for the first time, or keep your keys in `secrets.existingSecret`, run
+`kubectl scale deployment/kubemg -n kubemg --replicas=0` before the upgrade.
+Changing `JWT_SECRET` splits the replicas in the same way until all have
+restarted; scale to zero for that too.
+
+`highAvailability.networkPolicy.enabled` admits only the install's own pods to
+the peer port. It is worth having and not what protects the port: a caller without
+the install's own key gets no further than the TLS handshake.
 
 ## Upgrading
 

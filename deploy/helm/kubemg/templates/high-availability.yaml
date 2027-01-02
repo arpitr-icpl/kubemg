@@ -1,0 +1,48 @@
+{{- $ha := .Values.highAvailability -}}
+{{- if $ha.enabled }}
+# A drain or a node upgrade takes one replica at a time.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "kubemg.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kubemg.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "kubemg.serverSelectorLabels" . | nindent 6 }}
+{{- if $ha.networkPolicy.enabled }}
+---
+# The peer port is for this install's own pods. Every other port the server has
+# is named as open, because selecting the pod closes what is not.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kubemg.fullname" . }}-peers
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kubemg.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "kubemg.serverSelectorLabels" . | nindent 6 }}
+  policyTypes: [Ingress]
+  ingress:
+    - ports:
+        - port: {{ include "kubemg.portName" . }}
+        {{- if .Values.metrics.enabled }}
+        - port: metrics
+        {{- end }}
+        {{- if .Values.agent.endpoint.enabled }}
+        - port: agent
+        {{- end }}
+    - from:
+        - podSelector:
+            matchLabels:
+              {{- include "kubemg.serverSelectorLabels" . | nindent 14 }}
+      ports:
+        - port: peer
+{{- end }}
+{{- end }}

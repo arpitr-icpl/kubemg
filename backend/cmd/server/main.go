@@ -53,7 +53,8 @@ func main() {
 	if err := config.ParseAgentURL(cfg.AgentURL); err != nil {
 		log.Fatalf("refusing to start: %v", err)
 	}
-	if err := config.ParsePeerAddrs(cfg.PeerListenAddr, cfg.PeerAdvertiseAddr); err != nil {
+	peerAddr, err := config.PeerAddr(cfg.PeerListenAddr, cfg.PeerAdvertiseAddr)
+	if err != nil {
 		log.Fatalf("refusing to start: %v", err)
 	}
 	if cfg.PeerListenAddr != "" && cfg.DB.MaxOpenConns == 1 {
@@ -279,7 +280,7 @@ func main() {
 			log.Fatalf("refusing to start: %v", err)
 		}
 		directory = gateway.UseDirectory(bastion.DirectoryOptions{
-			Store: store, Address: cfg.PeerAdvertiseAddr, Version: version, TLS: peerTLS, Logger: logger,
+			Store: store, Address: peerAddr, Version: version, TLS: peerTLS, Logger: logger,
 		})
 		peers, err := net.Listen("tcp", cfg.PeerListenAddr)
 		if err != nil {
@@ -290,7 +291,7 @@ func main() {
 		ready = directory.Fresh
 		logger.Info("running beside other replicas",
 			slog.String("peer_addr", cfg.PeerListenAddr),
-			slog.String("advertised", cfg.PeerAdvertiseAddr))
+			slog.String("advertised", peerAddr))
 	}
 
 	// The second-factor break-glass runs once the trail can record it, so the

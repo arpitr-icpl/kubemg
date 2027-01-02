@@ -394,7 +394,8 @@ Several background jobs must run on exactly one replica: the alarm watcher, the
 GitOps drift watcher, the Helm index sync, the browser shell reaper, the password
 notices, the vulnerability-report summariser, the KEV/EPSS sync. Each takes a conditional-upsert lease
 in the database rather than a Postgres advisory lock, so the holder survives a
-connection blip. **A store error while taking the lease means do not run**, not
+connection blip. The one advisory lock is `db.LockBoot`, which serialises the
+database work of a boot and is gone when the boot is. **A store error while taking the lease means do not run**, not
 run anyway.
 
 ## Vulnerability findings

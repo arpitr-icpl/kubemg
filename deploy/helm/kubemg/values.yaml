@@ -87,8 +87,9 @@ database:
   existingSecret: ""
   existingSecretPasswordKey: DB_PASSWORD
   # -- The connections the server keeps to PostgreSQL. `maxOpenConns` caps what
-  # it holds open, so keep it under the server's `max_connections` (100 by
-  # default) with room for anything else that connects. `connMaxLifetime`
+  # one replica holds open, so keep replicas (and the extra one during a rolling
+  # update) times this under the server's `max_connections` (100 by default) with
+  # room for anything else that connects. `connMaxLifetime`
   # retires a connection after that long; `0` keeps it.
   pool:
     maxOpenConns: 25
@@ -136,7 +137,9 @@ secrets:
   # written in plaintext.
   sessionRecordingKey: ""
   # -- Signs sessions and generated kubeconfigs. Unset, the server mints one
-  # and keeps it in the database, which is the right default.
+  # and keeps it in the database, which is the right default. With
+  # `highAvailability` it must be at least 32 characters, because the key
+  # replicas know each other by is derived from it.
   jwtSecret: ""
   # -- The first administrator's password. Unset, one is generated and
   # printed once to the pod's log.
@@ -154,6 +157,26 @@ recordings:
     storageClass: ""
     accessModes:
       - ReadWriteOnce
+
+# Several replicas, so that a restart, an upgrade or a lost node does not cut
+# every cluster off. Each agent still holds one connection, to whichever replica
+# it reached; the replicas find each other through the database and pass calls on
+# to the one that holds it. Agents need no change.
+#
+# Read "Several replicas" in docs/install/kubernetes.md before turning it on.
+highAvailability:
+  # -- Off, the chart runs one pod and replaces it with Recreate.
+  enabled: false
+  replicas: 2
+  # -- Where replicas reach each other, by pod address. It speaks mutual TLS with
+  # a key only this install's replicas hold, and no Service carries it.
+  peerPort: 8445
+  networkPolicy:
+    # -- Admits only this install's own pods to the peer port. A policy that
+    # selects a pod closes every port it does not name, so this one names the
+    # server's other ports as open to all; if `extraEnv` opens one more, write
+    # your own policy instead. It needs a network plugin that enforces policies.
+    enabled: false
 
 agent:
   # -- The agent image rendered into install packages. Empty is the agent

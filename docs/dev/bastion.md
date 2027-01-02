@@ -9,6 +9,8 @@ door.
 |---|---|
 | `server.go` | The tunnel endpoint the agent connects to |
 | `registry.go` | Which clusters currently have a live tunnel |
+| `directory.go` | Which replica holds which cluster, and handing over on stop |
+| `relay.go`, `peer.go` | Answering another replica's calls, and who counts as one |
 | `proxy.go` | Resolving a request to a tunnel, authorising it, forwarding it |
 | `stream.go` | Multiplexing long-lived streams over one connection |
 | `exec.go` | Exec and attach, and the recording tee |
@@ -98,6 +100,32 @@ server's memory. Past it, or on a stream that is not valid gzip, the call fails
 502 and the audit row carries why. Streams (`Watch`, exec, logs) and the kubectl
 passthrough are untouched: the passthrough hands the client whatever encoding it
 asked for.
+
+## Several replicas
+
+With `KUBEMG_PEER_LISTEN_ADDR` set the registry has a `Directory` behind it.
+Without it there is none and nothing below runs.
+
+- **The truth is `agent_tunnels`**, one row per cluster: which tunnel, on which
+  replica. A replica claims the row in the transaction that checks the agent's
+  token, and **the newest connection wins by the database's clock**, across
+  replicas as within one. Replicas poll it every 2s; a caller who finds a reading
+  wrong has it read again.
+- **A call goes through `Registry.Find`**, which returns a `Link`: the local
+  tunnel, or a peer link to the replica holding it. A link is the tunnel protocol
+  over mutual TLS, so `proxy.go`, `shell.go`, the guardrails and the recorder do
+  not know which they have. Everything is decided and audited where the call came
+  in.
+- **Only a call that was not sent is tried again.** `notSentError` and the frames'
+  `not_sent` say so explicitly; anything else may have reached the cluster and is
+  reported. For up to 10s a caller waits for an agent that left less than 15s ago.
+- **Never buffer what a peer sends.** The relay reads its link only as fast as
+  the agent's tunnel takes the frames, and answers go back in parts.
+- **Stopping** (`Directory.Leave`): not ready, `KUBEMG_STOP_SETTLE`, new agents
+  refused, every tunnel finishes its calls and closes cleanly, which makes the
+  agent redial at once.
+- **A dead replica** is one silent for 30s that also does not answer a ping. The
+  others then mark its clusters disconnected.
 
 ## Proxying a request
 

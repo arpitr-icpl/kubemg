@@ -32,7 +32,9 @@ development convenience.
 
 Each replica holds up to `DB_MAX_OPEN_CONNS`, so the replicas together, plus
 anything else that connects, have to stay under the server's `max_connections`
-(100 on a stock PostgreSQL). Behind PgBouncer or a managed proxy, size it
+(100 on a stock PostgreSQL). A rolling update runs one replica more than usual,
+and [several replicas](kubernetes.md#several-replicas) need at least two
+connections each. Behind PgBouncer or a managed proxy, size it
 against the proxy's pool instead. The lifetime is what moves connections over
 to a new primary after a failover, so keep it on where the database can fail
 over. The Helm chart sets these from `database.pool.*`.
@@ -168,6 +170,9 @@ Replacing `KUBEMG_SECRET_KEY` takes one restart with both keys set:
 3. Set `KUBEMG_SECRET_KEY` to the **new** key and
    `KUBEMG_SECRET_KEY_PREVIOUS` to the **old** one (Helm:
    `secrets.secretKey` and `secrets.secretKeyPrevious`), and restart.
+   With several replicas, stop all of them first: one still on the old key
+   cannot read what the new ones write. The chart does that on its own when
+   `secrets.secretKeyPrevious` is set.
 4. The boot opens every stored credential under either key and re-seals
    the ones the old key opened under the new one. The log says how many
    (`rotated stored credentials to the new KUBEMG_SECRET_KEY`, `rotated=N`).

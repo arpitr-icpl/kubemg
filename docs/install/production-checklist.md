@@ -29,9 +29,10 @@ why and links to the detail.
       stolen administrator password is the whole console. See
       [Two-factor authentication](../access/mfa.md).
 
-- [ ] **Exactly one kubemg replica** (on Kubernetes, `replicas: 1` with
-      `strategy: Recreate`). A second replica answers `503` for clusters whose
-      agent connected to the other. See
+- [ ] **One kubemg replica, or several that know of each other.** On Kubernetes
+      that is the chart's default, or its `highAvailability.enabled`. A replica
+      count raised any other way answers `503` for clusters whose agent
+      connected elsewhere. See
       [Choosing a deployment](index.md#sizing-and-high-availability).
 
 - [ ] **`JWT_SECRET` set explicitly**, if you want a known signing key.

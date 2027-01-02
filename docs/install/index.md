@@ -42,31 +42,24 @@ ever dials **out** to the management plane's public address.
 
 ## Sizing and high availability
 
-**Run exactly one kubemg replica.** An agent's tunnel is held in the memory of
-the replica its connection reached. With two replicas, every request that
-lands on the other one (Explore, terminal, browser shell, `kubectl` through an
-issued kubeconfig) answers `503 no agent tunnel is attached to this cluster`,
-and the fleet page shows the agent as not attached. It looks like the cluster
-is down. Session affinity does not help, because the tunnel's replica is
-decided by where the agent connected, not where the user did.
+**One kubemg replica is the default, and enough for most installs.** An agent
+holds one connection, to the replica it reached. Two replicas that do not know of
+each other each serve only their own agents, and answer `503 no agent tunnel is
+attached to this cluster` for the rest, so never simply raise the count.
 
-Availability comes from restarting quickly. After a restart every agent
-reconnects on its own, usually within seconds. One that kept failing while
-kubemg was down waits up to 90 seconds between attempts. On
-Kubernetes use `strategy: Recreate`, see [Kubernetes](kubernetes.md#replicas).
+With one replica, availability comes from restarting quickly. After a restart
+every agent reconnects on its own, usually within seconds. One that kept failing
+while kubemg was down waits up to 90 seconds between attempts. On Kubernetes use
+`strategy: Recreate`, see [Kubernetes](kubernetes.md#replicas).
 
-??? info "What already works with more than one replica"
-    The rest of the management plane is close to stateless: reads and writes go
-    through PostgreSQL and a session is a signed JWT.
+**Several replicas** can find each other instead. Each records the agents it
+holds in the database, and passes a call for any other cluster on to the replica
+that holds it. An upgrade then moves the agents over before the old replica
+stops, and a lost node costs its own agents the time they take to reconnect.
+Agents need no change. It is off by default; on Kubernetes the chart sets it up,
+see [Several replicas](kubernetes.md#several-replicas).
 
-    - **`JWT_SECRET`** is optional. Left unset, each replica mints a key on
-      first boot and stores it with a conflict-safe upsert, so replicas booting
-      together converge on one key. Set it only if you want a known key whose
-      rotation you control, see
-      [Environment reference](environment.md#auth-jwt-bootstrap).
-    - **Exactly one replica polls for cluster-event alarms.** Replicas compete
-      for a database lease (one row with an expiry); the winner polls, and a
-      killed replica's lease simply expires. No configuration needed.
+The database stays a single point: with it down, no replica can authorise a call.
 
 The recordings directory is the only local state; put it on a persistent
 volume. The pinned certificate is not local state: every boot writes it back

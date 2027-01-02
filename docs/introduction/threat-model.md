@@ -94,6 +94,10 @@ Session recordings are files on disk, encrypted under
 A **write** to the database is a different incident: grants and system roles
 are rows, so whoever can write to it can grant themselves anything.
 
+**With several replicas**, the replicas trust whoever proves the key derived from
+the signing key. Holding the signing key already means being any administrator, so
+this adds no reach, but the peer port is then a second place to use it.
+
 ## A leaked install URL
 
 **Reaches.** Usually nothing. The URL carries a single-use download ticket, not

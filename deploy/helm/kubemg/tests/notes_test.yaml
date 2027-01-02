@@ -11,6 +11,15 @@ tests:
     asserts:
       - matchRegexRaw:
           pattern: nothing\s+outside this cluster can reach KubeMG
+  - it: says how many pods run, and what a rollout still ends
+    set:
+      highAvailability.enabled: true
+      recordings.enabled: false
+    asserts:
+      - matchRegexRaw:
+          pattern: 2 REPLICAS
+      - notMatchRegexRaw:
+          pattern: ONE REPLICA
   - it: says a minted certificate is kept in the database
     asserts:
       - matchRegexRaw:

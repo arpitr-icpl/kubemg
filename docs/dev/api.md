@@ -476,6 +476,7 @@ cluster it was issued for through every one of them.
 
 | Method & path | Auth | Notes |
 | --- | --- | --- |
+| `GET /ready` | - | `{"status":"ok"}`, or `503` `{"status":"not ready"}`: whether a load balancer should send callers here. Always ready on a server that runs alone. Beside other replicas, not ready from the moment it is told to stop, and while it has not read the tunnel directory for 30 seconds. |
 | `GET /health` | - | `{"status":"ok"}`. Process liveness only - nothing about TLS, the database or the tunnel. |
 | `GET /metrics` | - | Prometheus scrape endpoint. Served on a **separate internal listener** (`KUBEMG_METRICS_ADDR`), never on this router. Discloses version, route inventory, and process details - not for the public port. See [Prometheus metrics](../install/metrics.md). |
 | `GET /agent/v1/tunnel` | Agent registration token | The tunnel's WebSocket upgrade. Outside the JWT middleware entirely - an agent authenticates on its own registration token as a bearer token on the upgrade. |

@@ -1,0 +1,19 @@
+# Several replicas on an external PostgreSQL, with recordings on shared storage.
+publicURL: https://kubemg.example.com
+database:
+  host: postgres.example.internal
+  existingSecret: kubemg-db
+secrets:
+  existingSecret: kubemg-keys
+service:
+  type: LoadBalancer
+highAvailability:
+  enabled: true
+  replicas: 3
+  networkPolicy:
+    enabled: true
+recordings:
+  persistence:
+    accessModes:
+      - ReadWriteMany
+    storageClass: shared

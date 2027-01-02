@@ -29,6 +29,9 @@ to the default.
 | Variable | Default | What it is |
 |---|---|---|
 | `KUBEMG_LISTEN_ADDR` | `:8080` (dev) / `:8443` (production image) | Listen address. Must be loopback if `KUBEMG_TLS_ENABLED=false` unless `KUBEMG_ALLOW_INSECURE=true` - see [TLS](tls.md). |
+| `KUBEMG_PEER_LISTEN_ADDR` | - | Turns on running beside other replicas: the listener they reach each other on, such as `:8445`. Mutual TLS with a key derived from the signing key, which must be at least 32 characters. **Reachable from the other replicas only**; never expose it or put it behind a Service. Unset, the server runs alone. Helm: `highAvailability.enabled`. See [Several replicas](kubernetes.md#several-replicas). |
+| `KUBEMG_PEER_ADVERTISE_ADDR` | - | Where the other replicas reach this one: its own address, not a shared one, as `host:port` or a host alone for the listener's port. Required with `KUBEMG_PEER_LISTEN_ADDR`. Helm sets the pod's IP. |
+| `KUBEMG_STOP_SETTLE` | `5s` | Beside other replicas, how long a stopping one keeps serving after `/ready` starts to fail, so that load balancers stop choosing it before it hands its agents over. Raise it, and the pod's grace period with it, for a load balancer that notices slowly. |
 | `KUBEMG_MEMORY_LIMIT_BYTES` | - | The container's memory limit in bytes. The server sets the Go runtime's soft limit to 80% of it, so it reclaims memory harder as it nears the limit instead of being OOM-killed. The Helm chart fills it from `resources.limits.memory`; unset, the runtime is left alone. An explicit `GOMEMLIMIT` wins. |
 
 ## Database
@@ -147,7 +150,7 @@ For the Docker Compose deployment at `deploy/compose/` (see
 ```dotenv
 # --- credentials --------------------------------------------------------
 DB_PASSWORD=CHANGE_ME                         # openssl rand -base64 24
-JWT_SECRET=CHANGE_ME                          # openssl rand -base64 48 - required if >1 replica
+JWT_SECRET=CHANGE_ME                          # openssl rand -base64 48 - the same for every replica
 KUBEMG_SECRET_KEY=CHANGE_ME                   # openssl rand -base64 32 - back up separately from the database
 KUBEMG_ADMIN_USERNAME=admin
 KUBEMG_ADMIN_PASSWORD=                        # leave empty: generated + logged once on first boot

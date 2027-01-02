@@ -27,7 +27,7 @@ kubectl set image deployment/kubemg kubemg=ghcr.io/kubemg/kubemg:<new-version> -
 
 Schema migrations run automatically at boot. There is no separate migration step. See [Database](database.md) if a DBA wants to review the reference DDL first.
 
-The old server stops in order: it finishes the requests it is answering, ends open sessions and log streams, then writes out the audit records it still holds. That takes a few seconds, and at most 21 when the database or a forwarder does not answer. `docker stop` kills after 10 by default, so set `stop_grace_period: 30s` if you want it to wait that long.
+The old server stops in order: it finishes the requests it is answering, ends open sessions and log streams, then writes out the audit records it still holds. That takes a few seconds, and at most 21 when the database or a forwarder does not answer. Beside other replicas it first hands its agents over, which takes about ten seconds more. `docker stop` kills after 10 by default, so set `stop_grace_period: 30s` if you want it to wait that long.
 
 **Keep the certificate across the upgrade.** Every installed agent has the certificate pinned, and a fresh one is refused by all of them. A minted pair is also kept in the database ([TLS](tls.md#the-minted-certificate-is-kept-in-the-database-too)); an install upgraded from a version that kept it only on disk copies it in on the first boot, so keep the volume for that boot.
 
@@ -75,7 +75,7 @@ A release that asks something beyond pulling the image is listed here.
 - **0.11.1**, from 0.11.0: nothing beyond the pull, no re-apply. It adds the pod [Debug action](../clusters/terminals-and-logs.md#debugging-a-pod-with-no-shell), whose container runs `busybox:1.36` by default. An air-gapped install should mirror an image with a shell and point `debug_image` at it.
 - **0.12.0**, from 0.11.x: no schema step, but:
     - **Re-apply every agent's install package.** An older agent silently drops `kubectl exec -i` stdin past 4 KiB and truncates `kubectl cp` into a pod. The protocol is unchanged, so old agents stay attached until you do.
-    - **Run exactly one replica.** An agent's tunnel lives in the memory of the replica it reached; a second replica answers `503` for the other's clusters. Scale to one and use `strategy: Recreate`.
+    - **Run exactly one replica.** An agent's tunnel lives in the memory of the replica it reached; a second replica answers `503` for the other's clusters. Scale to one and use `strategy: Recreate`. (Several replicas that find each other came later: [Several replicas](kubernetes.md#several-replicas).)
     - **Keep the TLS volume for the first boot** ([TLS](tls.md#the-minted-certificate-is-kept-in-the-database-too)).
 
     It also adds the [Helm chart](kubernetes.md) and an image pull secret for an authenticated mirror ([Air-gapped installs](air-gapped.md)); the secret reaches an agent through the same re-apply.

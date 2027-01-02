@@ -1,0 +1,158 @@
+suite: several replicas
+templates:
+  - deployment.yaml
+  - high-availability.yaml
+  - service.yaml
+release:
+  name: kubemg
+  namespace: kubemg
+values:
+  - values/base.yaml
+set:
+  highAvailability.enabled: true
+  recordings.persistence.accessModes: [ReadWriteMany]
+tests:
+  - it: adds nothing while it is off
+    set:
+      highAvailability.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: high-availability.yaml
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /health
+        template: deployment.yaml
+      - notExists:
+          path: spec.template.spec.affinity
+        template: deployment.yaml
+
+  - it: brings a new pod up before an old one leaves
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - equal:
+          path: spec.strategy
+          value:
+            type: RollingUpdate
+            rollingUpdate:
+              maxUnavailable: 0
+              maxSurge: 1
+      - equal:
+          path: spec.template.spec.terminationGracePeriodSeconds
+          value: 60
+      - equal:
+          path: spec.template.spec.containers[0].readinessProbe.httpGet.path
+          value: /ready
+      - equal:
+          path: spec.template.spec.containers[0].livenessProbe.httpGet.path
+          value: /health
+
+  - it: tells each pod where the others reach it
+    template: deployment.yaml
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KUBEMG_PEER_LISTEN_ADDR
+            value: ":8445"
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: KUBEMG_PEER_ADVERTISE_ADDR
+            valueFrom:
+              fieldRef:
+                fieldPath: status.podIP
+
+  - it: never puts the peer port on a Service
+    template: service.yaml
+    asserts:
+      - lengthEqual:
+          path: spec.ports
+          count: 1
+
+  - it: stops every replica first while the encryption key is being changed
+    template: deployment.yaml
+    set:
+      secrets.secretKey: new
+      secrets.secretKeyPrevious: old
+    asserts:
+      - equal:
+          path: spec.strategy
+          value:
+            type: Recreate
+
+  - it: spreads the pods unless told otherwise
+    template: deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.spec.affinity.podAntiAffinity.preferredDuringSchedulingIgnoredDuringExecution[0].podAffinityTerm.topologyKey
+          value: kubernetes.io/hostname
+
+  - it: lets a drain take one pod at a time
+    template: high-availability.yaml
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: spec.maxUnavailable
+          value: 1
+
+  - it: closes the peer port to everyone else, and no other port
+    template: high-availability.yaml
+    documentIndex: 1
+    set:
+      highAvailability.networkPolicy.enabled: true
+      metrics.enabled: true
+      agent.endpoint.enabled: true
+    asserts:
+      - equal:
+          path: spec.ingress[0]
+          value:
+            ports:
+              - port: https
+              - port: metrics
+              - port: agent
+      - equal:
+          path: spec.ingress[1].ports
+          value:
+            - port: peer
+      - equal:
+          path: spec.ingress[1].from[0].podSelector.matchLabels["app.kubernetes.io/component"]
+          value: server
+
+  - it: refuses recordings only one pod can read
+    template: deployment.yaml
+    set:
+      recordings.persistence.accessModes: [ReadWriteOnce]
+    asserts:
+      - failedTemplate:
+          errorPattern: needs session recordings on a volume every replica mounts
+
+  - it: runs without recordings
+    template: deployment.yaml
+    set:
+      recordings.enabled: false
+      recordings.persistence.accessModes: [ReadWriteOnce]
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+
+  - it: refuses a signing key short enough to guess
+    template: deployment.yaml
+    set:
+      secrets.jwtSecret: short
+    asserts:
+      - failedTemplate:
+          errorPattern: at least 32 characters
+
+  - it: refuses one replica
+    template: deployment.yaml
+    set:
+      highAvailability.replicas: 1
+    asserts:
+      - failedTemplate:
+          errorPattern: must be at least 2

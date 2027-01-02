@@ -48,6 +48,15 @@ it are every agent's identity.
 What is encrypted, and what losing the key costs, is on the
 [Database](../install/database.md#credentials-encrypted-at-rest) page.
 
+### Between replicas
+
+[Several replicas](../install/kubernetes.md#several-replicas) pass calls to each
+other on a port of their own. A call is authorised, checked against the
+guardrails and audited by the replica it came to; the one that holds the agent's
+tunnel sends it on as it is. So the port accepts only a caller that proves, in a
+mutual TLS 1.3 handshake, the key both derive from the install's signing key. No
+certificate authority is trusted, and nothing else is served there.
+
 ## The agent's registration token
 
 Whoever holds the registration token can be that cluster's agent: receive the

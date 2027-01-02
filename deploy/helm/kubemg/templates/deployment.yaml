@@ -1,6 +1,7 @@
 {{- include "kubemg.validate" . -}}
 {{- $passthrough := include "kubemg.passthrough" . -}}
 {{- $port := include "kubemg.portName" . -}}
+{{- $ha := .Values.highAvailability -}}
 {{- $secretKeys := list "JWT_SECRET" "KUBEMG_SECRET_KEY" "KUBEMG_SECRET_KEY_PREVIOUS" "KUBEMG_SESSION_RECORDING_KEY" "KUBEMG_ADMIN_PASSWORD" -}}
 {{- $secretValues := dict "JWT_SECRET" .Values.secrets.jwtSecret "KUBEMG_SECRET_KEY" .Values.secrets.secretKey "KUBEMG_SECRET_KEY_PREVIOUS" .Values.secrets.secretKeyPrevious "KUBEMG_SESSION_RECORDING_KEY" .Values.secrets.sessionRecordingKey "KUBEMG_ADMIN_PASSWORD" .Values.secrets.adminPassword -}}
 apiVersion: apps/v1
@@ -12,7 +13,25 @@ metadata:
     {{- include "kubemg.labels" . | nindent 4 }}
     app.kubernetes.io/component: server
 spec:
-  # One, and not a value. Each agent's tunnel lives in the memory of the pod its
+  {{- if $ha.enabled }}
+  replicas: {{ int $ha.replicas }}
+  {{- if .Values.secrets.secretKeyPrevious }}
+  # The key that encrypts stored credentials is being changed. A replica still
+  # running on the old one could not read what the new ones write, so for this
+  # upgrade all of them stop first.
+  strategy:
+    type: Recreate
+  {{- else }}
+  # A new pod is ready before an old one leaves, and a leaving one hands its
+  # agents to the others.
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  {{- end }}
+  {{- else }}
+  # One, unless highAvailability is on. Each agent's tunnel lives in the memory of the pod its
   # connection reached, so a second pod behind the same Service answers 503 for
   # every cluster whose agent chose the other one.
   replicas: 1
@@ -22,6 +41,7 @@ spec:
   # short outage; agents reconnect on their own within a minute.
   strategy:
     type: Recreate
+  {{- end }}
   selector:
     matchLabels:
       {{- include "kubemg.serverSelectorLabels" . | nindent 6 }}
@@ -45,6 +65,11 @@ spec:
     spec:
       serviceAccountName: {{ include "kubemg.serviceAccountName" . }}
       automountServiceAccountToken: false
+      {{- if $ha.enabled }}
+      # Room for a replica to leave in order: agents handed over, requests
+      # finished, the audit trail written out.
+      terminationGracePeriodSeconds: 60
+      {{- end }}
       {{- with .Values.imagePullSecrets }}
       imagePullSecrets:
         {{- toYaml . | nindent 8 }}
@@ -112,6 +137,10 @@ spec:
             - name: agent
               containerPort: {{ .Values.agent.endpoint.port }}
             {{- end }}
+            {{- if $ha.enabled }}
+            - name: peer
+              containerPort: {{ $ha.peerPort }}
+            {{- end }}
           env:
             - name: KUBEMG_PUBLIC_URL
               value: {{ .Values.publicURL | quote }}
@@ -131,6 +160,14 @@ spec:
             {{- if .Values.agent.endpoint.enabled }}
             - name: KUBEMG_AGENT_LISTEN_ADDR
               value: {{ printf ":%v" .Values.agent.endpoint.port | quote }}
+            {{- end }}
+            {{- if $ha.enabled }}
+            - name: KUBEMG_PEER_LISTEN_ADDR
+              value: {{ printf ":%v" $ha.peerPort | quote }}
+            - name: KUBEMG_PEER_ADVERTISE_ADDR
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
             {{- end }}
             {{- if $passthrough }}
             - name: KUBEMG_TLS_ENABLED
@@ -266,10 +303,20 @@ spec:
             failureThreshold: 60
           readinessProbe:
             httpGet:
+              {{- if $ha.enabled }}
+              # Fails as soon as the pod is told to stop, and while it cannot
+              # tell which replica holds which cluster.
+              path: /ready
+              port: {{ $port }}
+              scheme: {{ upper $port }}
+            periodSeconds: 2
+            failureThreshold: 2
+              {{- else }}
               path: /health
               port: {{ $port }}
               scheme: {{ upper $port }}
             periodSeconds: 10
+              {{- end }}
           livenessProbe:
             httpGet:
               path: /health
@@ -318,9 +365,20 @@ spec:
       nodeSelector:
         {{- toYaml . | nindent 8 }}
       {{- end }}
-      {{- with .Values.affinity }}
+      {{- if .Values.affinity }}
       affinity:
-        {{- toYaml . | nindent 8 }}
+        {{- toYaml .Values.affinity | nindent 8 }}
+      {{- else if $ha.enabled }}
+      # Apart where there is room; `affinity` replaces this.
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    {{- include "kubemg.serverSelectorLabels" . | nindent 20 }}
       {{- end }}
       {{- with .Values.tolerations }}
       tolerations:
