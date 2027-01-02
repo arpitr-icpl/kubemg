@@ -114,4 +114,17 @@ describe('HelmDriftPanel', () => {
     expect(screen.getByText(/An autoscaler sets this/)).toBeTruthy()
     expect(screen.queryByRole('region')).toBeNull()
   })
+
+  it('says so when the next upgrade stops on an expected difference', async () => {
+    answer = report('in_sync', [
+      object('web', {
+        fields: [{
+          path: 'spec.replicas', change: 'changed', declared: '2', live: '5', upgrade: 'conflicts',
+          expected: 'An autoscaler sets this.',
+        }],
+      }),
+    ])
+    draw()
+    expect((await screen.findByText(/An autoscaler sets this/)).textContent).toMatch(/conflict/)
+  })
 })

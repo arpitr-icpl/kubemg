@@ -75,9 +75,12 @@ func fieldOf(t reflect.Type, name string) field {
  * difference nobody is told about. So the result keeps exactly the original's
  * fields, less the empty ones the type leaves out.
  *
+ * Those empty ones still matter on the chart's side, because an upgrade writes
+ * them: keepUnstored leaves each in place, marked.
+ *
  * An object its type cannot hold is compared as it was written.
  */
-func canonical(object map[string]any, t reflect.Type) map[string]any {
+func canonical(object map[string]any, t reflect.Type, keepUnstored bool) map[string]any {
 	document, err := kjson.Marshal(object)
 	if err != nil {
 		return object
@@ -93,10 +96,13 @@ func canonical(object map[string]any, t reflect.Type) map[string]any {
 	if err != nil {
 		return object
 	}
-	return reconcile(object, stored).(map[string]any)
+	return reconcile(object, stored, keepUnstored).(map[string]any)
 }
 
-func reconcile(original, stored any) any {
+// unstored is an empty value a chart spells out and the cluster does not keep.
+type unstored struct{ value any }
+
+func reconcile(original, stored any, keepUnstored bool) any {
 	switch from := original.(type) {
 	case map[string]any:
 		to, ok := stored.(map[string]any)
@@ -106,9 +112,15 @@ func reconcile(original, stored any) any {
 		out := make(map[string]any, len(from))
 		for key, value := range from {
 			if kept, there := to[key]; there {
-				out[key] = reconcile(value, kept)
-			} else if !isZero(value) {
+				out[key] = reconcile(value, kept, keepUnstored)
+				continue
+			}
+			_, isMap := value.(map[string]any)
+			switch {
+			case !isZero(value):
 				out[key] = value
+			case keepUnstored && value != nil && !isMap:
+				out[key] = unstored{value}
 			}
 		}
 		return out
@@ -119,7 +131,7 @@ func reconcile(original, stored any) any {
 		}
 		out := make([]any, len(from))
 		for i := range from {
-			out[i] = reconcile(from[i], to[i])
+			out[i] = reconcile(from[i], to[i], keepUnstored)
 		}
 		return out
 	}
@@ -130,7 +142,7 @@ func reconcile(original, stored any) any {
 // out, or return null for it.
 func isEmpty(value any) bool {
 	switch v := value.(type) {
-	case nil:
+	case nil, unstored:
 		return true
 	case map[string]any:
 		for _, nested := range v {
