@@ -1,14 +1,17 @@
 package bastion
 
-import "sync"
+import (
+	"context"
+	"sync"
+)
 
 // openSessions counts the interactive sessions (exec, attach, port-forward, the
 // browser shell) this process is carrying, per person and cluster.
 //
 // Nothing can end one person's open sessions, and a change to their access does
 // not reach a session already open. So turning read-only mode on says how many
-// there are. It counts what this process carries; a watch or a followed log is
-// left out, because it can only read.
+// there are. A watch or a followed log is left out, because it can only read.
+// Beside other replicas the count is summed over all of them.
 type openSessions struct {
 	mu     sync.Mutex
 	counts map[sessionOwner]int
@@ -40,12 +43,23 @@ func (p *Proxy) BeginSession(userID, clusterID uint) (end func()) {
 	return p.sessions.begin(userID, clusterID)
 }
 
-// OpenSessions is how many sessions a person has open, by cluster id.
-func (p *Proxy) OpenSessions(userID uint) map[uint]int {
-	p.sessions.mu.Lock()
-	defer p.sessions.mu.Unlock()
+// OpenSessions is how many sessions a person has open, by cluster id, on every
+// replica. complete is false when one of them could not be asked, and the count
+// is then a lower bound.
+func (p *Proxy) OpenSessions(ctx context.Context, userID uint) (open map[uint]int, complete bool) {
+	open, complete = p.sessions.of(userID), true
+	if p.registry != nil && p.registry.directory != nil {
+		complete = p.registry.directory.addOpenSessions(ctx, userID, open)
+	}
+	return open, complete
+}
+
+// of is how many sessions a person has open through this process.
+func (o *openSessions) of(userID uint) map[uint]int {
+	o.mu.Lock()
+	defer o.mu.Unlock()
 	out := map[uint]int{}
-	for owner, count := range p.sessions.counts {
+	for owner, count := range o.counts {
 		if owner.userID == userID {
 			out[owner.clusterID] = count
 		}

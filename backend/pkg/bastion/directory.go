@@ -83,6 +83,10 @@ type Directory struct {
 
 	dials singleflight.Group
 
+	// sessions are the ones open through this replica's own proxy, for the others
+	// to ask about. Nil until the proxy exists.
+	sessions atomic.Pointer[openSessions]
+
 	// leaving is set once this replica has been told to stop: it is not ready, and
 	// callers are going elsewhere. closing follows, when they have had time to:
 	// agents are turned away and the tunnels are closed. gone stops the loop.

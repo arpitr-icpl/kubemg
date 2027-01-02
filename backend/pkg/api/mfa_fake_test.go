@@ -262,3 +262,20 @@ func (f *fakeStore) TakeMFACeremony(_ context.Context, hash string) (*db.MFAChal
 	delete(t.challenges, hash)
 	return &challenge, nil
 }
+
+func (f *fakeStore) PutSSOFlow(_ context.Context, flow *db.SSOFlow, _, _ int) error {
+	if f.ssoFlowRows == nil {
+		f.ssoFlowRows = map[string]db.SSOFlow{}
+	}
+	f.ssoFlowRows[flow.StateHash] = *flow
+	return nil
+}
+
+func (f *fakeStore) TakeSSOFlow(_ context.Context, hash string) (*db.SSOFlow, error) {
+	flow, ok := f.ssoFlowRows[hash]
+	delete(f.ssoFlowRows, hash)
+	if !ok || !flow.ExpiresAt.After(time.Now()) {
+		return nil, nil
+	}
+	return &flow, nil
+}

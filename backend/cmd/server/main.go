@@ -403,9 +403,10 @@ func main() {
 			AgentListenAddr:   cfg.AgentListenAddr,
 			MFAResetArmed:     strings.TrimSpace(cfg.MFAResetUsername) != "",
 		},
-		Background: auditCtx,
-		Ready:      ready,
-		Logger:     logger,
+		Background:   auditCtx,
+		Ready:        ready,
+		ManyReplicas: directory != nil,
+		Logger:       logger,
 	})
 
 	// The console is served from the same origin as the API it calls, which is

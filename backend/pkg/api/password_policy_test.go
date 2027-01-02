@@ -207,6 +207,28 @@ func TestAnExpiredPasswordHoldsTheSession(t *testing.T) {
 	}
 }
 
+// A password changed through another replica is known here by the next refresh.
+// Until then the account itself has the last word.
+func TestAPasswordChangedOnAnotherReplicaIsNotHeldHere(t *testing.T) {
+	env := newTestEnv(t)
+	admin := env.store.addUser("root", "admin-password", db.RoleAdmin)
+	user := env.store.addUser("devops", "old-password", db.RoleUser)
+	user.PasswordChangedAt = daysAgo(40)
+	token := env.tokenFor(t, user)
+	setPasswordPolicy(t, env, admin, 30)
+	if rec := env.do(t, http.MethodGet, "/api/v1/clusters", token, nil); rec.Code != http.StatusForbidden {
+		t.Fatalf("before the change: %d", rec.Code)
+	}
+
+	user.PasswordChangedAt = daysAgo(0) // written by the other replica
+	if body := decode[userResponse](t, env.do(t, http.MethodGet, "/api/v1/auth/me", token, nil)); body.PasswordChangeRequired {
+		t.Fatal("/auth/me still asks for a change")
+	}
+	if rec := env.do(t, http.MethodGet, "/api/v1/clusters", token, nil); rec.Code != http.StatusOK {
+		t.Fatalf("held after the change: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
 // A due password still signs in — it was the right one — and says so.
 func TestSigningInWithAnExpiredPassword(t *testing.T) {
 	env := newTestEnv(t)

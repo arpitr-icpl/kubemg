@@ -33,6 +33,7 @@ func TestMain(m *testing.M) {
 // fakeStore is an in-memory Store used to exercise the HTTP layer without a
 // live PostgreSQL instance.
 type fakeStore struct {
+	ssoFlowRows  map[string]db.SSOFlow
 	users        map[uint]*db.User
 	clusters     map[uint]*db.Cluster
 	access       map[uint]map[uint]db.UserClusterAccess // userID -> clusterID -> grant
@@ -71,15 +72,15 @@ type fakeStore struct {
 	// consoles holds the external console links, keyed the same way.
 	consoles map[uint]map[string]db.ClusterConsole
 	// costRates holds each cluster's unit prices; costRatesErr fails every read.
-	costRates    map[uint]db.ClusterCostRates
-	vulnScanning map[uint]db.ClusterVulnScanning
+	costRates     map[uint]db.ClusterCostRates
+	vulnScanning  map[uint]db.ClusterVulnScanning
 	vulnSummaries map[uint][]db.VulnWorkloadSummary
 	// vulnIntel holds the KEV/EPSS state; nil maps read as never configured.
 	vulnIntel       map[string]db.VulnIntelSource
 	vulnKEV         map[string]db.VulnKEVEntry
 	vulnEPSS        map[string]db.VulnEPSSEntry
 	vulnAcceptances []db.VulnAcceptance
-	costRatesErr error
+	costRatesErr    error
 	// teamGroupsErr makes the groups granted a cluster unreadable, for the
 	// fail-closed render and confirmation.
 	teamGroupsErr error
@@ -150,28 +151,28 @@ type fakeStore struct {
 
 func newFakeStore() *fakeStore {
 	return &fakeStore{
-		users:        map[uint]*db.User{},
-		clusters:     map[uint]*db.Cluster{},
-		access:       map[uint]map[uint]db.UserClusterAccess{},
-		groups:       map[uint]*db.Group{},
-		members:      map[uint]map[uint]bool{},
-		memberSource: map[uint]map[uint]string{},
-		groupAccess:  map[uint]map[uint]db.GroupClusterAccess{},
-		settings:     map[string]string{},
-		sources:      map[uint]map[string]db.ObservabilitySource{},
-		helmRepos:    map[string]*db.HelmRepository{},
-		helmCharts:   map[uint][]db.HelmChart{},
-		appTemplates: map[string]*db.AppTemplate{},
-		consoles:     map[uint]map[string]db.ClusterConsole{},
-		costRates:    map[uint]db.ClusterCostRates{},
-		vulnScanning: map[uint]db.ClusterVulnScanning{},
+		users:         map[uint]*db.User{},
+		clusters:      map[uint]*db.Cluster{},
+		access:        map[uint]map[uint]db.UserClusterAccess{},
+		groups:        map[uint]*db.Group{},
+		members:       map[uint]map[uint]bool{},
+		memberSource:  map[uint]map[uint]string{},
+		groupAccess:   map[uint]map[uint]db.GroupClusterAccess{},
+		settings:      map[string]string{},
+		sources:       map[uint]map[string]db.ObservabilitySource{},
+		helmRepos:     map[string]*db.HelmRepository{},
+		helmCharts:    map[uint][]db.HelmChart{},
+		appTemplates:  map[string]*db.AppTemplate{},
+		consoles:      map[uint]map[string]db.ClusterConsole{},
+		costRates:     map[uint]db.ClusterCostRates{},
+		vulnScanning:  map[uint]db.ClusterVulnScanning{},
 		vulnSummaries: map[uint][]db.VulnWorkloadSummary{},
-		hiddenCRDs:   map[uint][]string{},
-		providers:    map[uint]*db.SSOProviderConfig{},
-		mappings:     map[uint]*db.SSOGroupMapping{},
-		syncResults:  map[string]*db.SSOSyncResult{},
-		leases:       map[string]string{},
-		nextID:       1,
+		hiddenCRDs:    map[uint][]string{},
+		providers:     map[uint]*db.SSOProviderConfig{},
+		mappings:      map[uint]*db.SSOGroupMapping{},
+		syncResults:   map[string]*db.SSOSyncResult{},
+		leases:        map[string]string{},
+		nextID:        1,
 	}
 }
 

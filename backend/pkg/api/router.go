@@ -80,6 +80,10 @@ type Store interface {
 	// TakeMFAChallenge, TakeMFACeremony), so the same code, signature or
 	// challenge cannot be spent twice across replicas.
 	MFAState(ctx context.Context, userID uint) (db.MFAState, error)
+	// Federated sign-ins in progress, where several replicas share them — see
+	// sharedFlows. Taking one removes it.
+	PutSSOFlow(ctx context.Context, flow *db.SSOFlow, perSource, total int) error
+	TakeSSOFlow(ctx context.Context, stateHash string) (*db.SSOFlow, error)
 	// SetReadOnly never narrows a mode that is on; EndReadOnly does, and only
 	// the browser's route reaches it. See read_only.go.
 	SetReadOnly(ctx context.Context, userID uint, next db.ReadOnlyState, now time.Time) (*db.User, error)
@@ -392,6 +396,9 @@ type Options struct {
 	BastionCA string
 	// Ready reports whether this replica should be sent callers. Nil is always.
 	Ready func() bool
+	// ManyReplicas says that this server is one of several, so what one request
+	// starts and the next one finishes is kept in the database.
+	ManyReplicas bool
 	// RecordingDir is where terminal session recordings live. It is the directory
 	// a stored path is confined to before anything reads it, so the replay routes
 	// answer "recording is not enabled" while it is empty rather than trusting
@@ -590,7 +597,7 @@ type server struct {
 	// keeps the callback from being an open redirect for session tokens.
 	allowedOrigins []string
 	// ssoFlows holds sign-ins that have left for an IdP and not yet come back.
-	ssoFlows *flowStore
+	ssoFlows ssoFlowStore
 	// signIns slows down password guessing on every route that checks one; see
 	// auth.LoginThrottle and signInRefused.
 	signIns *auth.LoginThrottle
@@ -700,6 +707,9 @@ func NewRouter(opts Options) *gin.Engine {
 		passwords:            &passwordGate{},
 		mail:                 opts.MailSender,
 		jobs:                 opts.Background,
+	}
+	if opts.ManyReplicas {
+		s.ssoFlows = sharedFlows{opts.Store}
 	}
 	if s.mail == nil {
 		s.mail = mailer.Send

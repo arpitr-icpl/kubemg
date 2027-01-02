@@ -3,8 +3,12 @@ package api
 import (
 	"container/list"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -88,15 +92,19 @@ type ssoFlow struct {
 	samlRequestID string
 }
 
-// flowStore holds in-flight sign-ins.
+// ssoFlowStore holds in-flight sign-ins. A state is good for exactly one take.
+type ssoFlowStore interface {
+	put(ctx context.Context, state string, flow ssoFlow) error
+	take(ctx context.Context, state string) (ssoFlow, bool, error)
+}
+
+// flowStore is the store of a server that runs alone.
 //
-// It is in memory on purpose and it is the one piece of state in KubeMG that
-// does not survive a restart: a flow is worthless ninety seconds after it is
-// created, and persisting PKCE verifiers to buy that would be storing a secret
-// to solve a problem the user fixes by clicking sign-in again. The consequence
-// is worth stating plainly: two KubeMG replicas behind a round-robin load
-// balancer need session affinity for the callback, or half of federated
-// sign-ins land on the replica that never saw the request start.
+// It is in memory on purpose: a flow is worthless minutes after it is created,
+// and persisting PKCE verifiers to survive a restart would be storing a secret to
+// solve a problem the user fixes by clicking sign-in again. Several replicas do
+// have to share them, because the provider may send the browser back to another
+// one than it left: see sharedFlows.
 type flowStore struct {
 	mu    sync.Mutex
 	flows map[string]*flowEntry
@@ -119,7 +127,7 @@ func newFlowStore() *flowStore {
 
 // put stores a flow, first dropping expired ones and then, past either bound,
 // the oldest waiting flow from the same source or from everyone.
-func (f *flowStore) put(state string, flow ssoFlow) {
+func (f *flowStore) put(_ context.Context, state string, flow ssoFlow) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -151,6 +159,7 @@ func (f *flowStore) put(state string, flow ssoFlow) {
 		global: f.order.PushBack(state),
 		local:  local.PushBack(state),
 	}
+	return nil
 }
 
 // forget removes a flow from the map and both orders. The caller holds the lock.
@@ -171,19 +180,70 @@ func (f *flowStore) forget(state string) {
 
 // take returns a flow and removes it, so a state is good for exactly one
 // callback — a replayed callback finds nothing.
-func (f *flowStore) take(state string) (ssoFlow, bool) {
+func (f *flowStore) take(_ context.Context, state string) (ssoFlow, bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
 	entry, ok := f.flows[state]
 	if !ok {
-		return ssoFlow{}, false
+		return ssoFlow{}, false, nil
 	}
 	f.forget(state)
 	if time.Now().After(entry.flow.expiresAt) {
-		return ssoFlow{}, false
+		return ssoFlow{}, false, nil
 	}
-	return entry.flow, true
+	return entry.flow, true, nil
+}
+
+// sharedFlows keeps in-flight sign-ins in the database, for a server that is one
+// of several. The state travels with the browser and is stored hashed; the rest
+// is sealed.
+type sharedFlows struct{ store Store }
+
+// storedFlow is a flow's sealed payload. What is outside it, the address and the
+// expiry, is what the table is bounded by.
+type storedFlow struct {
+	ProviderID    uint   `json:"provider"`
+	Nonce         string `json:"nonce,omitempty"`
+	Verifier      string `json:"verifier,omitempty"`
+	Redirect      string `json:"redirect"`
+	Binding       string `json:"binding,omitempty"`
+	SAMLRequestID string `json:"saml_request,omitempty"`
+}
+
+func flowStateHash(state string) string {
+	sum := sha256.Sum256([]byte(state))
+	return hex.EncodeToString(sum[:])
+}
+
+func (f sharedFlows) put(ctx context.Context, state string, flow ssoFlow) error {
+	payload, err := json.Marshal(storedFlow{
+		ProviderID: flow.providerID, Nonce: flow.nonce, Verifier: flow.verifier,
+		Redirect: flow.redirect, Binding: flow.binding, SAMLRequestID: flow.samlRequestID,
+	})
+	if err != nil {
+		return err
+	}
+	return f.store.PutSSOFlow(ctx, &db.SSOFlow{
+		StateHash: flowStateHash(state), Source: flowSourceKey(flow.source),
+		Payload: string(payload), ExpiresAt: flow.expiresAt,
+	}, maxSSOFlowsPerSource, maxSSOFlows)
+}
+
+func (f sharedFlows) take(ctx context.Context, state string) (ssoFlow, bool, error) {
+	row, err := f.store.TakeSSOFlow(ctx, flowStateHash(state))
+	if err != nil || row == nil {
+		return ssoFlow{}, false, err
+	}
+	var stored storedFlow
+	if err := json.Unmarshal([]byte(row.Payload), &stored); err != nil {
+		return ssoFlow{}, false, err
+	}
+	return ssoFlow{
+		providerID: stored.ProviderID, nonce: stored.Nonce, verifier: stored.Verifier,
+		redirect: stored.Redirect, binding: stored.Binding, samlRequestID: stored.SAMLRequestID,
+		source: row.Source, expiresAt: row.ExpiresAt,
+	}, true, nil
 }
 
 // flowSourceKey is the address a flow is counted against. An IPv6 caller
@@ -367,7 +427,11 @@ func (s *server) startSSOLogin(c *gin.Context) {
 		return
 	}
 
-	s.ssoFlows.put(state, flow)
+	if err := s.ssoFlows.put(c.Request.Context(), state, flow); err != nil {
+		s.log().Error("could not store a sign-in", slog.String("error", err.Error()))
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "could not start the sign-in"})
+		return
+	}
 	c.Redirect(http.StatusFound, target)
 }
 
@@ -384,7 +448,10 @@ func (s *server) ssoCallback(c *gin.Context) {
 	if state == "" {
 		state = strings.TrimSpace(c.PostForm("RelayState"))
 	}
-	flow, found := s.ssoFlows.take(state)
+	flow, found, lookupErr := s.ssoFlows.take(c.Request.Context(), state)
+	if lookupErr != nil {
+		s.log().Error("could not read a sign-in", slog.String("error", lookupErr.Error()))
+	}
 	if !found || flow.providerID != provider.ID {
 		// Deliberately vague and deliberately not fatal-looking: the ordinary
 		// cause is a bookmarked callback or a browser left open over lunch.

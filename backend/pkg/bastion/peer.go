@@ -10,8 +10,10 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"net"
 	"net/http"
@@ -43,8 +45,9 @@ const (
 	peerProtocol       = "1"
 	peerProtocolHeader = "Kubemg-Peer-Protocol"
 
-	peerPingPath   = "/peer/v1/ping"
-	peerTunnelPath = "/peer/v1/tunnels/"
+	peerPingPath     = "/peer/v1/ping"
+	peerTunnelPath   = "/peer/v1/tunnels/"
+	peerSessionsPath = "/peer/v1/sessions/"
 
 	// peerDialTimeout is short because a replica that is gone often answers
 	// nothing at all, and a caller is waiting.
@@ -130,6 +133,7 @@ func (d *Directory) PeerHandler() http.Handler {
 		w.WriteHeader(http.StatusNoContent)
 	})
 	mux.HandleFunc("GET "+peerTunnelPath+"{cluster}/{tunnel}", d.acceptLink)
+	mux.HandleFunc("GET "+peerSessionsPath+"{user}", d.answerOpenSessions)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get(peerProtocolHeader) != peerProtocol {
 			http.Error(w, "this replica speaks peer protocol "+peerProtocol, http.StatusUpgradeRequired)
@@ -199,16 +203,81 @@ func (d *Directory) openLink(address string, clusterID uint, tunnelID string) (*
 	return link, nil
 }
 
+// answerOpenSessions tells a peer how many sessions a person has open here.
+func (d *Directory) answerOpenSessions(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseUint(r.PathValue("user"), 10, 64)
+	sessions := d.sessions.Load()
+	if err != nil || sessions == nil {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(sessions.of(uint(id)))
+}
+
+// addOpenSessions adds what the other replicas carry for a person to open, and
+// reports whether all of them answered.
+func (d *Directory) addOpenSessions(ctx context.Context, userID uint, open map[uint]int) bool {
+	lookup, cancel := context.WithTimeout(ctx, directoryTimeout)
+	defer cancel()
+	others, err := d.store.OtherReplicas(lookup, d.self.ID)
+	if err != nil {
+		return false
+	}
+	answers := make(chan map[uint]int, len(others))
+	for _, other := range others {
+		go func() {
+			theirs, err := d.askOpenSessions(ctx, other.Address, userID)
+			if err != nil {
+				d.logger.Warn("could not ask a replica for its open sessions", "error", err.Error())
+				theirs = nil
+			}
+			answers <- theirs
+		}()
+	}
+	complete := true
+	for range others {
+		theirs := <-answers
+		complete = complete && theirs != nil
+		for clusterID, count := range theirs {
+			open[clusterID] += count
+		}
+	}
+	return complete
+}
+
+func (d *Directory) askOpenSessions(ctx context.Context, address string, userID uint) (map[uint]int, error) {
+	ctx, cancel := context.WithTimeout(ctx, peerDialTimeout)
+	defer cancel()
+	resp, err := d.askPeer(ctx, address, peerSessionsPath+strconv.FormatUint(uint64(userID), 10))
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("the replica at %s answered %s", address, resp.Status)
+	}
+	out := map[uint]int{}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (d *Directory) askPeer(ctx context.Context, address, path string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+address+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set(peerProtocolHeader, peerProtocol)
+	return d.client.Do(req)
+}
+
 // pingPeer reports whether a replica still answers on its peer listener.
 func (d *Directory) pingPeer(ctx context.Context, address string) bool {
 	ctx, cancel := context.WithTimeout(ctx, peerDialTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://"+address+peerPingPath, nil)
-	if err != nil {
-		return false
-	}
-	req.Header.Set(peerProtocolHeader, peerProtocol)
-	resp, err := d.client.Do(req)
+	resp, err := d.askPeer(ctx, address, peerPingPath)
 	if err != nil {
 		return false
 	}

@@ -20,6 +20,8 @@ export interface ReadOnlyAnswer {
   read_only: ReadOnlyMode | null
   /** Sessions on the covered clusters that were open already, and stay open. */
   open_sessions: number
+  /** One KubeMG replica could not be asked, so there may be more. */
+  open_sessions_incomplete?: boolean
 }
 
 export interface User {

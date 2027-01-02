@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"sync/atomic"
 	"time"
@@ -92,6 +93,20 @@ type passwordGate struct {
 
 func (g *passwordGate) store(due map[uint]time.Time) { g.due.Store(&due) }
 
+// correct replaces one account's date. A snapshot published meanwhile wins.
+func (g *passwordGate) correct(id uint, due time.Time, has bool) {
+	old := g.due.Load()
+	if old == nil {
+		return
+	}
+	next := maps.Clone(*old)
+	delete(next, id)
+	if has {
+		next[id] = due
+	}
+	g.due.CompareAndSwap(old, &next)
+}
+
 // dueAt reports when id's password falls due, if anything makes it.
 func (g *passwordGate) dueAt(id uint) (time.Time, bool) {
 	if g == nil {
@@ -146,15 +161,34 @@ func (s *server) startPasswordGateRefresher(ctx context.Context) {
 }
 
 // passwordExpired reports whether id's password is due now.
-func (s *server) passwordExpired(id uint, now time.Time) bool {
+//
+// The snapshot may be a refresh behind a password changed through another
+// replica, and holding somebody who has just changed it would send them round in
+// circles. So a yes is checked against the account before it is given; a check
+// that fails leaves the snapshot's answer.
+func (s *server) passwordExpired(ctx context.Context, id uint, now time.Time) bool {
 	due, ok := s.passwords.dueAt(id)
-	return ok && !now.Before(due)
+	if !ok || now.Before(due) {
+		return false
+	}
+	user, err := s.store.UserByID(ctx, id)
+	if err != nil {
+		return true
+	}
+	due, ok = passwordDue(db.PasswordAccount{
+		CreatedAt: user.CreatedAt, PasswordChangedAt: user.PasswordChangedAt, PasswordExpiredAt: user.PasswordExpiredAt,
+	}, s.settings(ctx).PasswordMaxAgeDays)
+	if ok && !now.Before(due) {
+		return true
+	}
+	s.passwords.correct(id, due, ok)
+	return false
 }
 
 // gatePasswordAge is the auth.SessionGate: a session whose password is due
 // reaches only passwordGateExempt.
 func (s *server) gatePasswordAge(c *gin.Context, claims *auth.Claims) bool {
-	if !s.passwordExpired(claims.UserID, time.Now()) {
+	if !s.passwordExpired(c.Request.Context(), claims.UserID, time.Now()) {
 		return true
 	}
 	if passwordGateExempt[c.Request.Method+" "+c.FullPath()] {

@@ -61,6 +61,9 @@ type readOnlyResponse struct {
 	// OpenSessions is how many sessions on the covered clusters were open
 	// already. They stay open: nothing can end one person's.
 	OpenSessions int `json:"open_sessions"`
+	// OpenSessionsIncomplete says that another replica could not be asked, so
+	// there may be more.
+	OpenSessionsIncomplete bool `json:"open_sessions_incomplete,omitempty"`
 }
 
 type readOnlyRequest struct {
@@ -186,7 +189,9 @@ func (s *server) answerReadOnly(c *gin.Context, user *db.User) {
 	out := readOnlyResponse{ReadOnly: readOnlyViewOf(user, now)}
 	if out.ReadOnly != nil && s.proxy != nil {
 		mode := user.ReadOnly()
-		for clusterID, count := range s.proxy.OpenSessions(user.ID) {
+		open, complete := s.proxy.OpenSessions(c.Request.Context(), user.ID)
+		out.OpenSessionsIncomplete = !complete
+		for clusterID, count := range open {
 			cluster, err := s.store.ClusterByID(c.Request.Context(), clusterID)
 			// A cluster that cannot be read is counted: too many is the error
 			// that costs the reader nothing.

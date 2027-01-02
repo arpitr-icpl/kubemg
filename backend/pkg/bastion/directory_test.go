@@ -628,3 +628,19 @@ func TestThePeerListenerAnswersReplicasOnly(t *testing.T) {
 		t.Fatal("a guessable signing key was accepted")
 	}
 }
+
+func TestOpenSessionsAreCountedOnEveryReplica(t *testing.T) {
+	_, a, b, ada := twoReplicas(t)
+	defer a.proxy.BeginSession(ada.ID, 1)()
+	defer b.proxy.BeginSession(ada.ID, 1)()
+	defer b.proxy.BeginSession(ada.ID+1, 1)()
+
+	if open, complete := a.proxy.OpenSessions(t.Context(), ada.ID); !complete || open[1] != 2 {
+		t.Fatalf("open = %v, complete = %v; want two on cluster 1", open, complete)
+	}
+	b.peers.CloseClientConnections()
+	b.peers.Listener.Close()
+	if open, complete := a.proxy.OpenSessions(t.Context(), ada.ID); complete || open[1] != 1 {
+		t.Fatalf("with a replica out of reach: open = %v, complete = %v", open, complete)
+	}
+}

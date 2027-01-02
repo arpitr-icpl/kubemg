@@ -221,6 +221,8 @@ func (s *server) newSession(c *gin.Context, user *db.User, mfa bool) (loginRespo
 	}
 	s.recordLogin(c, user.ID)
 	out := toUserResponse(user)
+	// Asked for its correction of a snapshot that is behind; see passwordExpired.
+	s.passwordExpired(c.Request.Context(), user.ID, time.Now())
 	s.annotatePassword(&out)
 	return loginResponse{Token: token, ExpiresAt: expiresAt, User: out}, true
 }

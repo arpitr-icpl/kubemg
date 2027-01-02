@@ -21,6 +21,16 @@ import { DocsLink } from './DocsLink'
 import { CurrentProofField } from './MfaSheets'
 import { Button, Notice, Segmented, Sheet } from './primitives'
 
+/** What to say about sessions that were open already, which nothing ends. */
+function openSessionsNote(open: number, incomplete: boolean): string | undefined {
+  if (incomplete) {
+    return open > 0
+      ? `At least ${open} open ${open === 1 ? 'session stays' : 'sessions stay'} open. Not every replica could be asked.`
+      : 'Sessions already open stay open. Not every replica could be asked for them.'
+  }
+  return open > 0 ? `${open} open ${open === 1 ? 'session stays' : 'sessions stay'} open.` : undefined
+}
+
 /**
  * Read-only mode: turned on and made longer with nothing but a click, ended here
  * and nowhere else, with the second factor where the account has one.
@@ -68,9 +78,9 @@ function StartForm({
       const open = answer.open_sessions
       onChange(answer.read_only)
       report({
-        tone: open > 0 ? 'warn' : 'ok',
+        tone: open > 0 || answer.open_sessions_incomplete ? 'warn' : 'ok',
         title: answer.read_only ? readOnlyLabel(answer.read_only) : 'Read-only',
-        body: open > 0 ? `${open} open ${open === 1 ? 'session stays' : 'sessions stay'} open.` : undefined,
+        body: openSessionsNote(open, answer.open_sessions_incomplete ?? false),
       })
       onClose()
     } catch (err) {

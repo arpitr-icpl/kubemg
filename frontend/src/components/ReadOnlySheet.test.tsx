@@ -67,6 +67,15 @@ it('sends what was chosen, and says which sessions stay open', async () => {
   expect(report).toHaveBeenCalledWith(expect.objectContaining({ tone: 'warn', body: '2 open sessions stay open.' }))
 })
 
+it('does not pass a partial count off as the whole', async () => {
+  client.setReadOnlyMode.mockResolvedValue({ read_only: on, open_sessions: 0, open_sessions_incomplete: true })
+  await draw(null)
+  await press('Turn on')
+  expect(report).toHaveBeenCalledWith(
+    expect.objectContaining({ tone: 'warn', body: expect.stringContaining('Not every replica could be asked') }),
+  )
+})
+
 it('stays open on a refusal', async () => {
   client.setReadOnlyMode.mockRejectedValue(new Error('no'))
   await draw(null)

@@ -224,6 +224,9 @@ func NewProxy(opts ProxyOptions) *Proxy {
 		clientUpgrader: newClientUpgrader(buildOriginAllowlist(opts.AllowedOrigins, opts.PublicURL)),
 	}
 	proxy.agentNS.store(opts.AgentNamespaces)
+	if registry.directory != nil {
+		registry.directory.sessions.Store(&proxy.sessions)
+	}
 	return proxy
 }
 

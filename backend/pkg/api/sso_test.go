@@ -279,21 +279,44 @@ func TestCallbackWithUnknownStateRedirectsToConsole(t *testing.T) {
 
 func TestFlowStateIsSingleUse(t *testing.T) {
 	flows := newFlowStore()
-	flows.put("state", ssoFlow{providerID: 7, expiresAt: time.Now().Add(time.Minute)})
+	_ = flows.put(t.Context(), "state", ssoFlow{providerID: 7, expiresAt: time.Now().Add(time.Minute)})
 
-	if _, ok := flows.take("state"); !ok {
+	if _, ok, _ := flows.take(t.Context(), "state"); !ok {
 		t.Fatal("the first callback should find its flow")
 	}
-	if _, ok := flows.take("state"); ok {
+	if _, ok, _ := flows.take(t.Context(), "state"); ok {
 		t.Fatal("a replayed callback must not find the flow again")
+	}
+}
+
+// Beside other replicas the provider may send the browser back to any of them, so
+// what the callback needs has to come out of the store whole, and once.
+func TestASharedSignInFinishesOnAnotherReplica(t *testing.T) {
+	store := newFakeStore()
+	here, there := sharedFlows{store}, sharedFlows{store}
+	flow := ssoFlow{
+		providerID: 7, nonce: "n", verifier: "v", redirect: "https://kubemg.example",
+		binding: "b", samlRequestID: "r", source: "192.0.2.1", expiresAt: time.Now().Add(time.Minute),
+	}
+	if err := here.put(t.Context(), "state", flow); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := store.ssoFlowRows["state"]; ok {
+		t.Fatal("the state itself was stored")
+	}
+	if got, ok, err := there.take(t.Context(), "state"); err != nil || !ok || got != flow {
+		t.Fatalf("taken = %+v, %v, %v", got, ok, err)
+	}
+	if _, ok, _ := here.take(t.Context(), "state"); ok {
+		t.Fatal("a replayed callback found the flow again")
 	}
 }
 
 func TestFlowStateExpires(t *testing.T) {
 	flows := newFlowStore()
-	flows.put("state", ssoFlow{providerID: 7, expiresAt: time.Now().Add(-time.Second)})
+	_ = flows.put(t.Context(), "state", ssoFlow{providerID: 7, expiresAt: time.Now().Add(-time.Second)})
 
-	if _, ok := flows.take("state"); ok {
+	if _, ok, _ := flows.take(t.Context(), "state"); ok {
 		t.Fatal("an expired flow must not be usable")
 	}
 }
@@ -589,28 +612,28 @@ func TestSSOFlowsAreBoundedByDroppingTheOldest(t *testing.T) {
 	flows := newFlowStore()
 	live := time.Now().Add(time.Minute)
 	for i := range maxSSOFlowsPerSource {
-		flows.put(fmt.Sprintf("s%d", i), ssoFlow{source: "203.0.113.7", expiresAt: live})
+		_ = flows.put(t.Context(), fmt.Sprintf("s%d", i), ssoFlow{source: "203.0.113.7", expiresAt: live})
 	}
-	flows.put("elsewhere", ssoFlow{source: "198.51.100.1", expiresAt: live})
-	flows.put("newest", ssoFlow{source: "203.0.113.7", expiresAt: live})
+	_ = flows.put(t.Context(), "elsewhere", ssoFlow{source: "198.51.100.1", expiresAt: live})
+	_ = flows.put(t.Context(), "newest", ssoFlow{source: "203.0.113.7", expiresAt: live})
 
-	if _, ok := flows.take("newest"); !ok {
+	if _, ok, _ := flows.take(t.Context(), "newest"); !ok {
 		t.Fatal("a new flow past the per-address bound must be kept")
 	}
-	if _, ok := flows.take("s0"); ok {
+	if _, ok, _ := flows.take(t.Context(), "s0"); ok {
 		t.Fatal("the address's oldest flow should have made room")
 	}
-	if _, ok := flows.take("s1"); !ok {
+	if _, ok, _ := flows.take(t.Context(), "s1"); !ok {
 		t.Fatal("only the oldest flow goes")
 	}
-	if _, ok := flows.take("elsewhere"); !ok {
+	if _, ok, _ := flows.take(t.Context(), "elsewhere"); !ok {
 		t.Fatal("another address's flow is not touched by the first one's bound")
 	}
 
 	// An IPv6 caller is counted by its /64.
 	v6 := newFlowStore()
 	for i := range maxSSOFlowsPerSource + 5 {
-		v6.put(fmt.Sprintf("v%d", i), ssoFlow{source: fmt.Sprintf("2001:db8:1:2::%x", i+1), expiresAt: live})
+		_ = v6.put(t.Context(), fmt.Sprintf("v%d", i), ssoFlow{source: fmt.Sprintf("2001:db8:1:2::%x", i+1), expiresAt: live})
 	}
 	if len(v6.flows) != maxSSOFlowsPerSource || len(v6.bySource) != 1 {
 		t.Fatalf("one /64: %d flows across %d sources, want %d across 1", len(v6.flows), len(v6.bySource), maxSSOFlowsPerSource)
@@ -619,9 +642,9 @@ func TestSSOFlowsAreBoundedByDroppingTheOldest(t *testing.T) {
 	// Expired flows are swept from the front at the next insert.
 	expired := newFlowStore()
 	for i := range 5 {
-		expired.put(fmt.Sprintf("e%d", i), ssoFlow{source: "203.0.113.9", expiresAt: time.Now().Add(-time.Second)})
+		_ = expired.put(t.Context(), fmt.Sprintf("e%d", i), ssoFlow{source: "203.0.113.9", expiresAt: time.Now().Add(-time.Second)})
 	}
-	expired.put("fresh", ssoFlow{source: "203.0.113.9", expiresAt: live})
+	_ = expired.put(t.Context(), "fresh", ssoFlow{source: "203.0.113.9", expiresAt: live})
 	if len(expired.flows) != 1 || expired.order.Len() != 1 || expired.bySource["203.0.113.9"].Len() != 1 {
 		t.Fatalf("after the sweep: %d flows, %d in order", len(expired.flows), expired.order.Len())
 	}
