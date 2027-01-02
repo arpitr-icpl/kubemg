@@ -403,6 +403,23 @@ webhooks: [{name: a.example.com, clientConfig: {caBundle: QUJD, service: {name: 
 			want: []string{"changed webhooks[a.example.com].clientConfig.caBundle overwrites expected"},
 		},
 		{
+			name:     "what the API server completes in a list Helm wrote",
+			declared: `{apiVersion: v1, kind: LimitRange, metadata: {name: l}, spec: {limits: [{type: Container, default: {cpu: 1}}]}}`,
+			live: `{apiVersion: v1, kind: LimitRange, metadata: {name: l},
+ spec: {limits: [{type: Container, default: {cpu: "1"}, defaultRequest: {cpu: "1"}}]}}`,
+			managers: []map[string]any{owned("helm", installed, `{"f:spec":{"f:limits":{}}}`)},
+		},
+		{
+			name:     "a Service made again by hand",
+			declared: `{apiVersion: v1, kind: Service, metadata: {name: s}, spec: {ports: [{port: 80}, {port: 81}]}}`,
+			live: `{apiVersion: v1, kind: Service, metadata: {name: s},
+ spec: {type: ClusterIP, ports: [{port: 80, targetPort: 80, protocol: TCP}, {port: 81, targetPort: 9, protocol: TCP}]}}`,
+			managers: []map[string]any{owned("kubectl-create", later, `{"f:spec":{"f:type":{},"f:ports":{
+"k:{\"port\":80,\"protocol\":\"TCP\"}":{"f:port":{},"f:targetPort":{},"f:protocol":{}},
+"k:{\"port\":81,\"protocol\":\"TCP\"}":{"f:port":{},"f:targetPort":{},"f:protocol":{}}}}}`)},
+			want: []string{"extra spec.ports[81].targetPort leaves"},
+		},
+		{
 			name: "an aggregated role's rules",
 			declared: `
 {apiVersion: rbac.authorization.k8s.io/v1, kind: ClusterRole, metadata: {name: r},
