@@ -15,6 +15,7 @@ package helmdrift
 var defaults = map[string]any{
 	// Pods.
 	"dnsPolicy":                     "ClusterFirst",
+	"enableServiceLinks":            true,
 	"imagePullPolicy":               "IfNotPresent",
 	"restartPolicy":                 "Always",
 	"schedulerName":                 "default-scheduler",
@@ -33,7 +34,9 @@ var defaults = map[string]any{
 	"completions":                int64(1),
 	"concurrencyPolicy":          "Allow",
 	"failedJobsHistoryLimit":     int64(1),
+	"manualSelector":             false,
 	"minReplicas":                int64(1),
+	"preemptionPolicy":           "PreemptLowerPriority",
 	"parallelism":                int64(1),
 	"partition":                  int64(0),
 	"podManagementPolicy":        "OrderedReady",
@@ -46,18 +49,19 @@ var defaults = map[string]any{
 	"whenDeleted":                "Retain",
 	"whenScaled":                 "Retain",
 	// Networking, storage, access and admission.
-	"apiGroup":              "rbac.authorization.k8s.io",
-	"externalTrafficPolicy": "Cluster",
-	"failurePolicy":         "Fail",
-	"internalTrafficPolicy": "Cluster",
-	"matchPolicy":           "Equivalent",
-	"protocol":              "TCP",
-	"reclaimPolicy":         "Delete",
-	"reinvocationPolicy":    "Never",
-	"scope":                 "*",
-	"sessionAffinity":       "None",
-	"volumeBindingMode":     "Immediate",
-	"volumeMode":            "Filesystem",
+	"apiGroup":                      "rbac.authorization.k8s.io",
+	"allocateLoadBalancerNodePorts": true,
+	"persistentVolumeReclaimPolicy": "Retain",
+	"externalTrafficPolicy":         "Cluster",
+	"failurePolicy":                 "Fail",
+	"internalTrafficPolicy":         "Cluster",
+	"matchPolicy":                   "Equivalent",
+	"protocol":                      "TCP",
+	"reclaimPolicy":                 "Delete",
+	"reinvocationPolicy":            "Never",
+	"sessionAffinity":               "None",
+	"volumeBindingMode":             "Immediate",
+	"volumeMode":                    "Filesystem",
 }
 
 func (c *comparison) isDefault(at path, live any) bool {
@@ -73,8 +77,20 @@ func (c *comparison) isDefault(at path, live any) bool {
 		parent = at[len(at)-2].key
 	}
 	switch key {
+	case "policyTypes":
+		types, _ := live.([]any)
+		return len(types) == 1 && types[0] == "Ingress"
+	case "path":
+		return parent == "httpGet" && live == "/"
+	case "scope":
+		if parent == "parameters" {
+			return live == "Cluster"
+		}
+		return live == "*"
 	case "type":
 		switch parent {
+		case "hostPath":
+			return live == ""
 		case "strategy", "updateStrategy":
 			return live == "RollingUpdate"
 		case "spec":
