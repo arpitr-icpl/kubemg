@@ -53,6 +53,13 @@ func main() {
 	if err := config.ParseAgentURL(cfg.AgentURL); err != nil {
 		log.Fatalf("refusing to start: %v", err)
 	}
+	if err := config.ParsePeerAddrs(cfg.PeerListenAddr, cfg.PeerAdvertiseAddr); err != nil {
+		log.Fatalf("refusing to start: %v", err)
+	}
+	if cfg.PeerListenAddr != "" && cfg.DB.MaxOpenConns == 1 {
+		log.Fatal("refusing to start: several replicas need DB_MAX_OPEN_CONNS of at least 2, " +
+			"one connection to hold the boot lock and one to work under it")
+	}
 	tunnelLimit, err := bastion.ParseTunnelResponseLimit(cfg.TunnelMaxResponseBytes)
 	if err != nil {
 		log.Fatalf("refusing to start: %v", err)
@@ -75,6 +82,17 @@ func main() {
 				"refusing to start: KUBEMG_AGENT_LISTEN_ADDR (%s) and %s (%s) bind the same port "+
 					"on an overlapping interface. Give the agent listener a port of its own, e.g. :8444",
 				cfg.AgentListenAddr, name, addr,
+			)
+		}
+	}
+	for name, addr := range map[string]string{
+		"KUBEMG_LISTEN_ADDR": cfg.ListenAddr, "KUBEMG_METRICS_ADDR": cfg.MetricsAddr, "KUBEMG_AGENT_LISTEN_ADDR": cfg.AgentListenAddr,
+	} {
+		if sameListener(addr, cfg.PeerListenAddr) {
+			log.Fatalf(
+				"refusing to start: KUBEMG_PEER_LISTEN_ADDR (%s) and %s (%s) bind the same port "+
+					"on an overlapping interface. Give the peer listener a port of its own, e.g. :8445",
+				cfg.PeerListenAddr, name, addr,
 			)
 		}
 	}
@@ -257,6 +275,29 @@ func main() {
 	gateway.UseAuditor(auditor)
 	go gateway.RunCredentialSweep(auditCtx)
 
+	// Beside other replicas, this one has to be reachable by them and to know
+	// which of them holds which cluster's agent.
+	var ready func() bool
+	if cfg.PeerListenAddr != "" {
+		peerTLS, err := bastion.PeerTLS(signingKey)
+		if err != nil {
+			log.Fatalf("refusing to start: %v", err)
+		}
+		directory := gateway.UseDirectory(bastion.DirectoryOptions{
+			Store: store, Address: cfg.PeerAdvertiseAddr, Version: version, TLS: peerTLS, Logger: logger,
+		})
+		peers, err := net.Listen("tcp", cfg.PeerListenAddr)
+		if err != nil {
+			log.Fatalf("peer listener: %v", err)
+		}
+		go servePeers(peers, directory.PeerHandler(), peerTLS, logger)
+		go directory.Run(auditCtx)
+		ready = directory.Fresh
+		logger.Info("running beside other replicas",
+			slog.String("peer_addr", cfg.PeerListenAddr),
+			slog.String("advertised", cfg.PeerAdvertiseAddr))
+	}
+
 	// The second-factor break-glass runs once the trail can record it, so the
 	// reset is never an act with no record.
 	api.ResetMFAAtBoot(boot, store, auditor, cfg.MFAResetUsername, logger)
@@ -368,6 +409,7 @@ func main() {
 			MFAResetArmed:     strings.TrimSpace(cfg.MFAResetUsername) != "",
 		},
 		Background: auditCtx,
+		Ready:      ready,
 		Logger:     logger,
 	})
 
@@ -503,6 +545,20 @@ func serveAgentListener(cfg config.Config, router http.Handler, material tlsMate
 	logger.Info("serving the agent endpoint over http", slog.String("addr", cfg.AgentListenAddr))
 	if err := server.ListenAndServe(); err != nil {
 		log.Fatalf("agent listener exited: %v", err)
+	}
+}
+
+// servePeers runs the listener the other replicas reach this one on. It has TLS
+// of its own, whatever the main listener does: see bastion.PeerTLS.
+func servePeers(listener net.Listener, handler http.Handler, tlsConfig *tls.Config, logger *slog.Logger) {
+	server := newHTTPServer(listener.Addr().String(), handler)
+	server.TLSConfig = tlsConfig.Clone()
+	server.ErrorLog = slog.NewLogLogger(logger.Handler(), slog.LevelWarn)
+	// A peer link is a WebSocket, which HTTP/2 does not carry here.
+	server.Protocols = new(http.Protocols)
+	server.Protocols.SetHTTP1(true)
+	if err := server.ServeTLS(bastion.PeerListener(listener), "", ""); err != nil {
+		log.Fatalf("peer listener exited: %v", err)
 	}
 }
 

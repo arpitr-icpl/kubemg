@@ -390,6 +390,8 @@ type Options struct {
 	// a certificate the public CAs do not vouch for — a self-signed one — and
 	// leave it empty otherwise.
 	BastionCA string
+	// Ready reports whether this replica should be sent callers. Nil is always.
+	Ready func() bool
 	// RecordingDir is where terminal session recordings live. It is the directory
 	// a stored path is confined to before anything reads it, so the replay routes
 	// answer "recording is not enabled" while it is empty rather than trusting
@@ -637,6 +639,7 @@ func NewRouter(opts Options) *gin.Engine {
 	}
 
 	router.GET("/health", healthHandler)
+	router.GET("/ready", readyHandler(opts.Ready))
 
 	if opts.Store == nil || opts.JWT == nil {
 		return router
@@ -1727,6 +1730,19 @@ func corsConfig(origins []string) cors.Config {
 	}
 	cfg.AllowOrigins = origins
 	return cfg
+}
+
+// readyHandler answers whether this replica should be sent callers, which is not
+// whether it is alive: one that is stopping, or that has lost sight of the
+// others, is better left out of the load balancer than restarted.
+func readyHandler(ready func() bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		if ready != nil && !ready() {
+			c.JSON(http.StatusServiceUnavailable, gin.H{"status": "not ready"})
+			return
+		}
+		c.JSON(http.StatusOK, gin.H{"status": "ok"})
+	}
 }
 
 func healthHandler(c *gin.Context) {

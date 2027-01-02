@@ -348,6 +348,15 @@ func (a *fakeAgent) serve(respond func(Request) Response) {
 			a.mu.Unlock()
 
 			resp := respond(*msg.Request)
+			// What would not fit one frame goes in parts, as the real one does it.
+			for len(resp.Body) > 4<<20 {
+				if err := a.send(Message{
+					Type: MessageResponsePart, ID: msg.ID, ResponsePart: &ResponsePart{Data: resp.Body[:4<<20]},
+				}); err != nil {
+					return
+				}
+				resp.Body = resp.Body[4<<20:]
+			}
 			if err := a.send(Message{
 				Type: MessageResponse, ID: msg.ID, Response: &resp,
 			}); err != nil {

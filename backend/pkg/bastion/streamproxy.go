@@ -97,7 +97,7 @@ const spdyUnsupported = "exec and attach over this gateway need the WebSocket tr
 // it refuses before that point is the caller's real answer. Both methods are
 // asked, because GET is what the WebSocket transport is authorized as and POST
 // is what this one is.
-func (p *Proxy) refuseSPDYSession(c *gin.Context, tunnel *Tunnel, event *Event, header map[string][]string) {
+func (p *Proxy) refuseSPDYSession(c *gin.Context, tunnel Link, event *Event, header map[string][]string) {
 	ctx, cancel := context.WithTimeout(c.Request.Context(), proxyTimeout)
 	defer cancel()
 
@@ -170,7 +170,7 @@ const streamIdleTimeout = 4 * time.Hour
 // serveBodyStream replays a long-lived response body — a watch, or a followed
 // log — to the client as it arrives. The response is flushed per chunk, which
 // is the whole point: a buffered watch is indistinguishable from a hung one.
-func (p *Proxy) serveBodyStream(c *gin.Context, tunnel *Tunnel, event *Event, header map[string][]string) {
+func (p *Proxy) serveBodyStream(c *gin.Context, tunnel Link, event *Event, header map[string][]string) {
 	stream, head, err := tunnel.OpenStream(c.Request.Context(), &StreamOpen{
 		Method: c.Request.Method,
 		Path:   event.Path,
@@ -264,7 +264,7 @@ func (p *Proxy) serveBodyStream(c *gin.Context, tunnel *Tunnel, event *Event, he
 // activity, when supplied, is called for every frame the operator sends. It is
 // how the browser shell keeps an idle clock without this package having to know
 // what a shell's lifetime is; every other caller passes nil.
-func (p *Proxy) serveUpgradeStream(c *gin.Context, tunnel *Tunnel, event *Event,
+func (p *Proxy) serveUpgradeStream(c *gin.Context, tunnel Link, event *Event,
 	header map[string][]string, offered []string, parsed APIPath, activity func(),
 ) {
 	// The client's half of the handshake is checked before the cluster's half

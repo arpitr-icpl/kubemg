@@ -37,7 +37,7 @@ var embedded embed.FS
 // index.html would hand an HTML page to a client that asked for JSON, and the
 // resulting "unexpected token <" is a considerably worse error message than the
 // 404 it replaced.
-var reserved = []string{"/api/", "/agent/", "/install/", "/health"}
+var reserved = []string{"/api/", "/agent/", "/install/", "/health", "/ready"}
 
 // Assets returns the embedded console and reports whether one is present.
 func Assets() (fs.FS, bool) {

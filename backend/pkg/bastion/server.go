@@ -91,6 +91,9 @@ type Server struct {
 	// auditor receives the records the tunnel listener writes about itself —
 	// today a displacement. Nil records nothing, which is what most tests want.
 	auditor Auditor
+	// directory shares the tunnels held here with the other replicas. Nil where
+	// there are none. See UseDirectory.
+	directory *Directory
 }
 
 // limitOrDefault is the one-response ceiling a new tunnel is given.
@@ -211,7 +214,19 @@ func (s *Server) serveTunnel(
 	tunnel.SourceAddr = source.Addr
 	tunnel.credential = credential
 
-	if displaced := s.registry.Add(tunnel); displaced != nil {
+	connectedAt := time.Now().UTC()
+	state := db.AgentState{
+		Connected:         true,
+		AgentVersion:      hello.AgentVersion,
+		KubernetesVersion: hello.KubernetesVersion,
+		At:                connectedAt,
+	}
+
+	if s.directory != nil {
+		if !s.attach(tunnel, state) {
+			return
+		}
+	} else if displaced := s.registry.Add(tunnel); displaced != nil {
 		// Newest wins: a rolling agent deployment briefly has two pods dialling
 		// in, and the new one must take over. No health write here — the cluster
 		// stays connected. But it is recorded, every time: a second party holding
@@ -231,13 +246,9 @@ func (s *Server) serveTunnel(
 		s.recordDisplacement(cluster, displaced, tunnel, source)
 	}
 
-	connectedAt := time.Now().UTC()
-	s.recordState(cluster, db.AgentState{
-		Connected:         true,
-		AgentVersion:      hello.AgentVersion,
-		KubernetesVersion: hello.KubernetesVersion,
-		At:                connectedAt,
-	})
+	if s.directory == nil {
+		s.recordState(cluster, state)
+	}
 	s.recordConnect(cluster, tunnel, source, connectedAt)
 	s.logger.Info("agent tunnel established",
 		slog.String("cluster", cluster.Name),
@@ -284,6 +295,44 @@ func (s *Server) serveTunnel(
 	s.dropTunnel(tunnel, cluster, err)
 }
 
+// attach registers a tunnel here and in the directory the replicas share, which
+// also marks the cluster reachable and records a displacement, whichever replica
+// held the connection that lost. It reports false when the tunnel was closed
+// instead: a newer one holds the cluster, or its token was just rotated.
+//
+// A directory that cannot be written does not turn the agent away. The cluster
+// is served from this replica, and the claim is made again until it lands.
+func (s *Server) attach(tunnel *Tunnel, state db.AgentState) bool {
+	// ConnectedAt is wall time; the age of a claim must not move with the clock.
+	began := time.Now()
+	tunnel.claim = db.TunnelClaim{
+		Tunnel: db.AgentTunnel{
+			ClusterID: tunnel.ClusterID, TunnelID: tunnel.id, ReplicaID: s.directory.self.ID,
+			AgentVersion: clip(tunnel.AgentVersion), SourceAddr: clip(tunnel.SourceAddr),
+		},
+		Credential: tunnel.credential,
+		Age:        func() time.Duration { return time.Since(began) },
+		State:      &state,
+	}
+	if displaced := s.registry.Add(tunnel); displaced != nil {
+		displaced.Close()
+	}
+	s.directory.reclaim(context.Background(), tunnel)
+	if tunnel.isClosed() {
+		s.registry.Remove(tunnel)
+		return false
+	}
+	return true
+}
+
+// clip fits what an agent says about itself into the directory's columns.
+func clip(value string) string {
+	if len(value) > 64 {
+		value = value[:64]
+	}
+	return strings.ToValidUTF8(value, "")
+}
+
 // dropTunnel deregisters a tunnel and marks the cluster unreachable, but only
 // if this tunnel is still the live one — a displaced agent must not report its
 // replacement as down.
@@ -301,11 +350,16 @@ func (s *Server) dropTunnel(tunnel *Tunnel, cluster *db.Cluster, cause error) {
 	}
 
 	disconnectedAt := time.Now().UTC()
-	s.recordState(cluster, db.AgentState{
+	state := db.AgentState{
 		Connected:     false,
 		StatusMessage: message,
 		At:            disconnectedAt,
-	})
+	}
+	if s.directory == nil {
+		s.recordState(cluster, state)
+	} else if !s.directory.release(tunnel, state) {
+		return
+	}
 	s.recordDisconnect(cluster, tunnel, cause, disconnectedAt)
 	s.logger.Info("agent tunnel closed",
 		slog.String("cluster", cluster.Name),

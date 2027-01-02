@@ -380,8 +380,8 @@ func (p *Proxy) Handle(c *gin.Context) {
 		return
 	}
 
-	tunnel, ok := p.registry.Get(cluster.ID)
-	if !ok {
+	tunnel, err := p.registry.Find(c.Request.Context(), cluster.ID)
+	if err != nil {
 		p.fail(c, &event, http.StatusServiceUnavailable, ErrNoTunnel.Error())
 		return
 	}
@@ -598,8 +598,8 @@ func (p *Proxy) CallWithHeader(
 		return nil, callErr
 	}
 
-	tunnel, ok := p.registry.Get(cluster.ID)
-	if !ok {
+	tunnel, err := p.registry.Find(ctx, cluster.ID)
+	if err != nil {
 		record(http.StatusServiceUnavailable, ErrNoTunnel)
 		return nil, &CallError{Status: http.StatusServiceUnavailable, Message: ErrNoTunnel.Error()}
 	}
@@ -791,8 +791,8 @@ func (p *Proxy) Watch(
 		return nil, callErr
 	}
 
-	tunnel, ok := p.registry.Get(cluster.ID)
-	if !ok {
+	tunnel, err := p.registry.Find(ctx, cluster.ID)
+	if err != nil {
 		record(http.StatusServiceUnavailable, ErrNoTunnel)
 		return nil, &CallError{Status: http.StatusServiceUnavailable, Message: ErrNoTunnel.Error()}
 	}

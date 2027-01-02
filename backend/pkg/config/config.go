@@ -109,6 +109,15 @@ type Config struct {
 	// expose for AgentURL, so the main listener can stay internal. Empty, the
 	// default, opens none. `KUBEMG_AGENT_LISTEN_ADDR`.
 	AgentListenAddr string
+	// PeerListenAddr turns on running beside other replicas: the listener they
+	// reach each other's agent tunnels on. It must never be exposed outside
+	// them. Empty, the default, is a server that runs alone.
+	// `KUBEMG_PEER_LISTEN_ADDR`.
+	PeerListenAddr string
+	// PeerAdvertiseAddr is the host:port the other replicas reach that listener
+	// on, which is this pod's own address and not a Service's.
+	// `KUBEMG_PEER_ADVERTISE_ADDR`.
+	PeerAdvertiseAddr string
 	// AgentImage is the container image installed into target clusters.
 	AgentImage string
 	// AgentNamespace is where the agent is installed on target clusters.
@@ -292,6 +301,8 @@ func Load() Config {
 		PublicURL:            strings.TrimRight(env("KUBEMG_PUBLIC_URL", "http://localhost:8080"), "/"),
 		AgentURL:             strings.TrimRight(env("KUBEMG_AGENT_URL", ""), "/"),
 		AgentListenAddr:      env("KUBEMG_AGENT_LISTEN_ADDR", ""),
+		PeerListenAddr:       env("KUBEMG_PEER_LISTEN_ADDR", ""),
+		PeerAdvertiseAddr:    env("KUBEMG_PEER_ADVERTISE_ADDR", ""),
 		AgentImage:           env("KUBEMG_AGENT_IMAGE", agentpkg.DefaultImage),
 		AgentNamespace:       env("KUBEMG_AGENT_NAMESPACE", agentpkg.DefaultNamespace),
 		AgentImagePullSecret: env("KUBEMG_AGENT_IMAGE_PULL_SECRET", ""),
@@ -388,6 +399,26 @@ func ParseAgentURL(raw string) error {
 }
 
 // envList reads a comma-separated environment variable.
+// ParsePeerAddrs checks the two peer settings together: a replica the others
+// cannot reach would take agents they then cannot serve.
+func ParsePeerAddrs(listen, advertise string) error {
+	if listen == "" {
+		if advertise != "" {
+			return fmt.Errorf("KUBEMG_PEER_ADVERTISE_ADDR is set without KUBEMG_PEER_LISTEN_ADDR")
+		}
+		return nil
+	}
+	host, port, err := net.SplitHostPort(advertise)
+	if err != nil || host == "" || port == "" || port == "0" {
+		return fmt.Errorf("KUBEMG_PEER_LISTEN_ADDR needs KUBEMG_PEER_ADVERTISE_ADDR, the host:port the other "+
+			"replicas reach this one on, such as the pod's own address; got %q", advertise)
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
+		return fmt.Errorf("KUBEMG_PEER_ADVERTISE_ADDR %q names every interface, not an address to dial", advertise)
+	}
+	return nil
+}
+
 func envList(key string, fallback []string) []string {
 	raw := os.Getenv(key)
 	if strings.TrimSpace(raw) == "" {

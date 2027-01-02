@@ -109,8 +109,8 @@ func (p *Proxy) ServeShell(c *gin.Context, spec ShellSpec) {
 		return
 	}
 
-	tunnel, ok := p.registry.Get(spec.Cluster.ID)
-	if !ok {
+	tunnel, err := p.registry.Find(c.Request.Context(), spec.Cluster.ID)
+	if err != nil {
 		p.fail(c, &event, http.StatusServiceUnavailable, ErrNoTunnel.Error())
 		return
 	}
@@ -188,8 +188,8 @@ func (p *Proxy) ExecOnce(ctx context.Context, spec ExecSpec) (*ExecResult, error
 		return nil, callErr
 	}
 
-	tunnel, ok := p.registry.Get(spec.Cluster.ID)
-	if !ok {
+	tunnel, err := p.registry.Find(ctx, spec.Cluster.ID)
+	if err != nil {
 		event.Status = http.StatusServiceUnavailable
 		event.Error = ErrNoTunnel.Error()
 		event.Duration = time.Since(started)

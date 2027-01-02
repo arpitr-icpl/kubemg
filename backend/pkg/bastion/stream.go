@@ -204,7 +204,7 @@ func (s *Stream) deliver(chunk StreamData) {
 func (t *Tunnel) OpenStream(ctx context.Context, open *StreamOpen) (*Stream, *StreamStart, error) {
 	select {
 	case <-t.closed:
-		return nil, nil, ErrTunnelClosed
+		return nil, nil, notSentError{ErrTunnelClosed}
 	default:
 	}
 
@@ -225,6 +225,10 @@ func (t *Tunnel) OpenStream(ctx context.Context, open *StreamOpen) (*Stream, *St
 
 	select {
 	case head := <-stream.start:
+		if t.peer && head.NotSent {
+			t.dropStream(id)
+			return nil, nil, notSentError{ErrTunnelClosed}
+		}
 		if head.Error != "" {
 			stream.Close(nil)
 			// When the agent carries a non-101 status the cluster replied with

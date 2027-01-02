@@ -11,7 +11,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
+
+	"github.com/kubemg/kubemg/backend/pkg/db"
 )
 
 // Tunnel lifetimes. The agent pings well inside the read deadline, so a tunnel
@@ -129,6 +132,24 @@ var ErrNoTunnel = errors.New("no agent tunnel is attached to this cluster")
 // flight.
 var ErrTunnelClosed = errors.New("agent tunnel closed before the request completed")
 
+// notSentError wraps the reason a call was never handed to an agent. It is what
+// makes asking another tunnel safe for any method: the cluster has not seen it.
+type notSentError struct{ error }
+
+func (e notSentError) Unwrap() error { return e.error }
+
+func notSent(err error) bool {
+	var unsent notSentError
+	return errors.As(err, &unsent)
+}
+
+// Link is what a call to a cluster goes down: the agent's own tunnel, or the
+// way to the replica that holds it.
+type Link interface {
+	Do(ctx context.Context, req *Request) (*Response, error)
+	OpenStream(ctx context.Context, open *StreamOpen) (*Stream, *StreamStart, error)
+}
+
 // Tunnel is one live agent connection. Requests are multiplexed over it by
 // correlation ID, so a single socket serves every concurrent kubectl session
 // against that cluster.
@@ -148,6 +169,20 @@ type Tunnel struct {
 	// kept so the tunnel can be cut off when that token stops resolving to its
 	// cluster — a rotation on another replica, or the cluster being deleted.
 	credential string
+
+	// id names this connection in the tunnel directory, where one is used.
+	id string
+	// claim is what the directory is told about it, kept so it can be told again.
+	claim db.TunnelClaim
+	// relay, when set, receives every frame instead of the handling in serve: this
+	// is the end of a peer link that replays calls on an agent's tunnel. peer is
+	// set on the other end, where the calls come from. See relay.go.
+	relay func(Message)
+	peer  bool
+	// heartbeat and readTimeout are heartbeatInterval and readTimeout, except on
+	// a peer link, which notices a lost replica sooner.
+	heartbeat   time.Duration
+	readTimeout time.Duration
 
 	conn *websocket.Conn
 	// out and bulk carry frames to the one goroutine that writes them. gorilla
@@ -203,6 +238,9 @@ func newTunnelLimited(conn *websocket.Conn, clusterID uint, clusterName string, 
 		AgentVersion:      hello.AgentVersion,
 		KubernetesVersion: hello.KubernetesVersion,
 		ConnectedAt:       time.Now().UTC(),
+		id:                uuid.NewString(),
+		heartbeat:         heartbeatInterval,
+		readTimeout:       readTimeout,
 		conn:              conn,
 		out:               make(chan []byte, outboundQueue),
 		bulk:              make(chan []byte, outboundQueue),
@@ -223,7 +261,7 @@ func newTunnelLimited(conn *websocket.Conn, clusterID uint, clusterName string, 
 func (t *Tunnel) Do(ctx context.Context, req *Request) (*Response, error) {
 	select {
 	case <-t.closed:
-		return nil, ErrTunnelClosed
+		return nil, notSentError{ErrTunnelClosed}
 	default:
 	}
 
@@ -245,6 +283,9 @@ func (t *Tunnel) Do(ctx context.Context, req *Request) (*Response, error) {
 
 	select {
 	case resp := <-call.replies:
+		if t.peer && resp.NotSent {
+			return nil, notSentError{ErrTunnelClosed}
+		}
 		return resp, nil
 	case <-t.closed:
 		return nil, ErrTunnelClosed
@@ -263,7 +304,8 @@ func (t *Tunnel) send(msg Message) error {
 	}
 
 	lane := t.out
-	if msg.Type == MessageRequest {
+	switch msg.Type {
+	case MessageRequest, MessageResponse, MessageResponsePart:
 		lane = t.bulk
 	}
 	if err := t.enqueueOn(lane, payload); err != nil {
@@ -373,11 +415,11 @@ func (t *Tunnel) serve() error {
 	defer t.closeWith(nil)
 
 	t.conn.SetReadLimit(maxFrame)
-	if err := t.conn.SetReadDeadline(time.Now().Add(readTimeout)); err != nil {
+	if err := t.conn.SetReadDeadline(time.Now().Add(t.readTimeout)); err != nil {
 		return err
 	}
 	t.conn.SetPongHandler(func(string) error {
-		return t.conn.SetReadDeadline(time.Now().Add(readTimeout))
+		return t.conn.SetReadDeadline(time.Now().Add(t.readTimeout))
 	})
 
 	go t.keepalive()
@@ -403,7 +445,9 @@ func (t *Tunnel) serve() error {
 				t.closeWith(err)
 				return err
 			}
-			if stream, ok := t.lookupStream(id); ok {
+			if t.relay != nil {
+				t.relay(Message{Type: MessageStreamData, ID: id, StreamData: &chunk})
+			} else if stream, ok := t.lookupStream(id); ok {
 				stream.deliver(chunk)
 			}
 			continue
@@ -416,6 +460,10 @@ func (t *Tunnel) serve() error {
 			err = fmt.Errorf("malformed frame from agent: %w", err)
 			t.closeWith(err)
 			return err
+		}
+		if t.relay != nil {
+			t.relay(msg)
+			continue
 		}
 		switch msg.Type {
 		case MessageResponsePart:
@@ -557,7 +605,7 @@ func (t *Tunnel) forget(id string) {
 // session on the cluster with it. Now a failing ping means the socket really is
 // gone.
 func (t *Tunnel) keepalive() {
-	ticker := time.NewTicker(heartbeatInterval)
+	ticker := time.NewTicker(t.heartbeat)
 	defer ticker.Stop()
 
 	for {
@@ -594,6 +642,9 @@ func (t *Tunnel) Close() { t.closeWith(nil) }
 type Registry struct {
 	mu      sync.RWMutex
 	tunnels map[uint]*Tunnel
+	// directory knows the tunnels other replicas hold. Nil, a single replica, is
+	// the default: what is here is all there is.
+	directory *Directory
 }
 
 // NewRegistry builds an empty connection pool.
@@ -639,7 +690,7 @@ func (r *Registry) Snapshot() []*Tunnel {
 	return out
 }
 
-// Get returns the tunnel for a cluster.
+// Get returns the tunnel this process holds for a cluster.
 func (r *Registry) Get(clusterID uint) (*Tunnel, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
@@ -648,10 +699,25 @@ func (r *Registry) Get(clusterID uint) (*Tunnel, bool) {
 	return tunnel, ok
 }
 
-// Connected reports whether a cluster has an agent attached right now.
+// Find returns the way to a cluster, whichever replica its agent is attached to.
+func (r *Registry) Find(ctx context.Context, clusterID uint) (Link, error) {
+	if r.directory != nil {
+		return r.directory.find(ctx, clusterID)
+	}
+	tunnel, ok := r.Get(clusterID)
+	if !ok {
+		return nil, ErrNoTunnel
+	}
+	return tunnel, nil
+}
+
+// Connected reports whether a cluster has an agent attached right now, to this
+// replica or another.
 func (r *Registry) Connected(clusterID uint) bool {
-	_, ok := r.Get(clusterID)
-	return ok
+	if _, ok := r.Get(clusterID); ok {
+		return true
+	}
+	return r.directory != nil && r.directory.attached(clusterID)
 }
 
 // Len is the number of live tunnels.

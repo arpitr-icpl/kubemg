@@ -124,6 +124,8 @@ type StreamStart struct {
 	Header      map[string][]string `json:"header,omitempty"`
 	Subprotocol string              `json:"subprotocol,omitempty"`
 	Error       string              `json:"error,omitempty"`
+	// NotSent is Response.NotSent, for a stream.
+	NotSent bool `json:"not_sent,omitempty"`
 }
 
 // StreamData is one chunk of a stream.
@@ -192,6 +194,9 @@ type Response struct {
 	Header map[string][]string `json:"header,omitempty"`
 	Body   []byte              `json:"body,omitempty"`
 	Error  string              `json:"error,omitempty"`
+	// NotSent is only ever said by one replica to another, and only believed
+	// there: the call did not reach the agent, so it may be made again.
+	NotSent bool `json:"not_sent,omitempty"`
 }
 
 // ResponsePart is a slice of a response body, sent ahead of the Response that
