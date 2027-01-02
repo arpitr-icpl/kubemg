@@ -135,7 +135,8 @@ func TestNothingAnswersDifferentlyBecauseAnotherApplicationIsThere(t *testing.T)
 						served++
 					}
 					clean(t, got)
-					if strings.Contains(strings.ReplaceAll(got, "payload", ""), "pay") && gotStatus == http.StatusOK {
+					// A sealed token is random base64, and now and then spells "pay".
+					if strings.Contains(strings.ReplaceAll(unsealed(got), "payload", ""), "pay") && gotStatus == http.StatusOK {
 						t.Fatalf("%s: %s as %q names pay: %s", level, ask, accept, got)
 					}
 				}
