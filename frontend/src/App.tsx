@@ -6,7 +6,7 @@ import { Login } from './pages/Login'
 import { PasswordExpired } from './pages/PasswordExpired'
 import { adminPages, pages, rarePages } from './pages/registry'
 import type { ClusterPage } from './lib/navigation'
-import { DEFAULT_RESOURCE } from './lib/navigation'
+import { DEFAULT_RESOURCE, FLEET_DRIFT_HOME } from './lib/navigation'
 import type { LazyPage } from './lib/lazyPage'
 import { forgetReturnTo, rememberReturnTo, returnTo } from './lib/returnTo'
 import { AuthProvider } from './state/AuthProvider'
@@ -32,6 +32,7 @@ const {
   ClusterSummary,
   EventsTimeline,
   Explore,
+  FleetDrift,
   GitOps,
   IssuedCredentials,
   NamespaceDetail,
@@ -319,6 +320,14 @@ export default function App() {
                 discovered CRD's key (`crd:group/version/plural`) carries
                 slashes of its own that one segment cannot hold. */}
 
+            <Route
+              path={FLEET_DRIFT_HOME}
+              element={
+                <RequireAuth>
+                  <FleetDrift />
+                </RequireAuth>
+              }
+            />
             {/* Registered before /clusters/:id so "new" is never read as an id. */}
             <Route
               path="/clusters/new"

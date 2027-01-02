@@ -208,6 +208,17 @@ and every call it makes is in the [audit trail](../audit/trail.md#calls-an-assis
     written into a sentence, or under a name that does not say what it is, is
     not recognised.
 
+### `helm_drift_check_hours`
+
+| | |
+|---|---|
+| Meaning | How often every agent-mode cluster is compared with its Helm releases in the background, in hours. It fills the fleet's Helm drift page. See [Helm drift](../clusters/helm.md#across-the-fleet). |
+| Default | Off; no environment variable |
+| Range | 1 to 168 hours |
+| Unusable stored value | Read as off |
+| Clear with | `0` |
+| Takes effect | Within 5 minutes. Turning it off stops new checks; what was stored stays, and is shown as unknown |
+
 ### `password_max_age_days`
 
 | | |

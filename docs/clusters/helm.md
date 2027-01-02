@@ -92,6 +92,18 @@ Values the API server fills in by default are not differences. Some real differe
 - When the newest revision failed, the cluster is compared with the last one that succeeded, and the tab says so.
 - Hooks and CRDs from `crds/` are not compared. Only the first 500 objects of a release are.
 
+### Across the fleet
+
+**Helm drift**, beside the fleet overview, lists the releases that differ on every cluster. It shows what a background check last found. Opening a release there checks that one again, live, as you.
+
+The check is **off until an administrator sets how often it runs**, in **Administration, Settings, Helm** ([`helm_drift_check_hours`](../reference/settings.md#helm_drift_check_hours)).
+
+- **What it costs.** One read per object a release installed, per check, each a row in the audit trail as `kubemg:helm-drift-reader`. A cluster with 500 such objects checked every 6 hours is about 2000 rows a day. One replica checks one cluster at a time, four reads at a time, and stops at 5000 objects on a cluster.
+- **What it needs.** Agent mode. It uses the same identity setup as the other background readers, only reads, and needs no change to the agent's manifests.
+- **Who sees it.** kubemg administrators, and people whose grant on the cluster is `cluster-admin` with no namespace scope. Everyone else is told so for that cluster.
+- **What is stored.** Per release: the result, counts, and the names of the objects that differ. No field and no value.
+- **A cluster that could not be read is unknown**, with the reason. Its last result is shown as the last one, not as the current one. It is tried again after 15 minutes.
+
 !!! note "Argo CD and Flux"
     A release Argo CD renders leaves no Helm record, so it is not listed here. Drift from Git is on the [GitOps page](gitops.md).
 

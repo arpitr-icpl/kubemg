@@ -197,7 +197,7 @@ import type {
 } from './types'
 import type { ResizeForm } from '../lib/podResize'
 import { completeCapacity } from './capacity'
-import { completeHelmDrift, type HelmDrift } from './helmDrift'
+import { completeFleetDrift, completeHelmDrift, type FleetDrift, type HelmDrift } from './helmDrift'
 import { completeWaste, type ClusterWaste, type CostRates, type WasteSpan } from './waste'
 import {
   completeGitopsDiff,
@@ -1763,6 +1763,12 @@ export async function fetchHelmDrift(
     params: { namespace },
   })
   return completeHelmDrift(data)
+}
+
+/** fetchFleetDrift reads what the background check last found. It asks no cluster. */
+export async function fetchFleetDrift(): Promise<FleetDrift> {
+  const { data } = await http.get<FleetDrift>('/helm/drift')
+  return completeFleetDrift(data)
 }
 
 /**

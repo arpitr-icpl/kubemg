@@ -2572,6 +2572,9 @@ export interface RuntimeSettings {
       default — the limit is never off. */
   proxy_rate_limit_per_second: number
   proxy_rate_limit_burst: number
+  /** How often, in hours, clusters are compared with their Helm releases in the
+      background. 0 is off - the default, and the override's "unset". */
+  helm_drift_check_hours: number
 }
 
 export interface SettingsResponse {

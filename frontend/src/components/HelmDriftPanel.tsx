@@ -26,7 +26,13 @@ const LEAD_TONE: Record<DriftStatus, 'ok' | 'info' | 'warn'> = {
   unknown: 'warn',
 }
 
-export function HelmDriftPanel({ cluster, release }: { cluster: Cluster; release: HelmRelease }) {
+export function HelmDriftPanel({
+  cluster,
+  release,
+}: {
+  cluster: Pick<Cluster, 'id'>
+  release: Pick<HelmRelease, 'name' | 'namespace' | 'revision'>
+}) {
   const state = useCachedQuery(
     queryKey('helm-drift', cluster.id, release.namespace, release.name, release.revision),
     () => fetchHelmDrift(cluster.id, release.name, release.namespace),

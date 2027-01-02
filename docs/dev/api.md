@@ -255,6 +255,7 @@ repositories](../clusters/helm.md#chart-repositories).
 
 | Method & path | Auth | Notes |
 | --- | --- | --- |
+| `GET /helm/drift` | Session | What the background check last found: `{check_hours, clusters[{id, name, current, reason?, checked_at?}], releases[{cluster_id, namespace, name, chart_name, chart_version, revision, compared_revision, status, last_status?, reason?, objects, unknown, changed_fields, missing_fields, extra_fields, drifted[]}]}`. Reads the store, never a cluster. Releases only for the findings audience (administrator, or unscoped `cluster-admin`); any other cluster is listed with `current: false` and why. On a cluster that is not `current` every release is `unknown`, with what was found before in `last_status`. |
 | `GET /helm/repositories` | Session | Open to any signed-in user; `has_credential` only, never the credential itself. |
 | `GET /helm/repositories/:name/charts` | Session | Query `q?, limit?`. Reads the stored catalogue, not a live fetch. |
 | `PUT /helm/repositories/:name` | Admin | Fetches the index synchronously and reports the result, but stores the row even on failure (`status:"error"`). `oci://` and `file://` are each refused with their own message. Omitting `credential` keeps the stored one; `""` clears it. |

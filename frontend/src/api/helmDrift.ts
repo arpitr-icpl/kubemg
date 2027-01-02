@@ -69,6 +69,51 @@ export interface HelmDrift {
   checked_at: string
 }
 
+/** One release as the background check last found it: counts and object names. */
+export interface FleetDriftRelease {
+  cluster_id: number
+  namespace: string
+  name: string
+  chart_name: string
+  chart_version: string
+  revision: number
+  compared_revision: number
+  status: DriftStatus
+  /** What the last finished check found, when it is no longer current. */
+  last_status?: DriftStatus
+  reason?: string
+  objects: number
+  unknown: number
+  changed_fields: number
+  missing_fields: number
+  extra_fields: number
+  drifted: string[]
+}
+
+export interface FleetDriftCluster {
+  id: number
+  name: string
+  /** False when nothing may be said about the cluster now; `reason` says why. */
+  current: boolean
+  reason?: string
+  checked_at?: string
+}
+
+export interface FleetDrift {
+  /** 0 when the background check is off. */
+  check_hours: number
+  clusters: FleetDriftCluster[]
+  releases: FleetDriftRelease[]
+}
+
+export function completeFleetDrift(answer: FleetDrift): FleetDrift {
+  return {
+    check_hours: answer.check_hours ?? 0,
+    clusters: answer.clusters ?? [],
+    releases: (answer.releases ?? []).map((release) => ({ ...release, drifted: release.drifted ?? [] })),
+  }
+}
+
 /** The server leaves an empty list out; the panel always gets one. */
 export function completeHelmDrift(answer: HelmDrift): HelmDrift {
   return {

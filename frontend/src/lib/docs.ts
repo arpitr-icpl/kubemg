@@ -43,6 +43,7 @@ export const DOCS = {
     capacity: 'clusters/capacity.md',
     events: 'clusters/events.md',
     gitops: 'clusters/gitops.md',
+    helmDrift: 'clusters/helm.md#drift',
     security: 'clusters/security-posture.md',
     waste: 'clusters/waste.md',
     accessRequests: 'access/jit.md',

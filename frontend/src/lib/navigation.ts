@@ -124,6 +124,9 @@ export function namespaceQuery(namespace: string): string {
   return `${NAMESPACE_PARAM}=${encodeURIComponent(namespace)}`
 }
 
+/** Helm releases that differ from their cluster, across the fleet. */
+export const FLEET_DRIFT_HOME = '/fleet/helm-drift'
+
 export function resourceHref(clusterId: number, key: string, search = ''): string {
   const qs = search.replace(/^\?/, '')
   return `/clusters/${clusterId}/${key}${qs ? `?${qs}` : ''}`

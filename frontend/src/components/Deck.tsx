@@ -7,6 +7,7 @@ import {
   ChevronsUpDown,
   CircleUserRound,
   Eye,
+  FileDiff,
   FileKey,
   Gauge,
   KeyRound,
@@ -44,6 +45,7 @@ import { useTheme } from '../lib/theme'
 import {
   ACCESS_HOME,
   CREDENTIALS_HOME,
+  FLEET_DRIFT_HOME,
   PROFILE_HOME,
   clusterHref,
   clusterIdFromPath,
@@ -369,6 +371,7 @@ export function Deck({ children }: { children: ReactNode }) {
   const pages = useMemo<CommandTarget[]>(() => {
     const targets: CommandTarget[] = [
       { id: 'page-fleet', label: 'All clusters', hint: 'Fleet', to: '/' },
+      { id: 'page-fleet-drift', label: 'Helm drift', hint: 'Fleet', to: FLEET_DRIFT_HOME },
       { id: 'page-profile', label: 'My profile', hint: 'You', to: PROFILE_HOME },
       { id: 'page-access', label: 'My access', hint: 'You', to: ACCESS_HOME },
       { id: 'page-credentials', label: 'My credentials', hint: 'You', to: CREDENTIALS_HOME },
@@ -925,6 +928,12 @@ function FleetNav({ clusters, pathname }: { clusters: Cluster[]; pathname: strin
           <NavLink to="/" end className={RAIL_LINK}>
             <Gauge aria-hidden="true" className="size-4 shrink-0" />
             <span className="min-w-0 truncate">Fleet overview</span>
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to={FLEET_DRIFT_HOME} className={RAIL_LINK}>
+            <FileDiff aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 truncate">Helm drift</span>
           </NavLink>
         </li>
       </ul>

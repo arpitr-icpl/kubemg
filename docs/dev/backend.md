@@ -392,7 +392,7 @@ down the tunnel, not a request to kubemg: one console page is up to fifty.
 
 Several background jobs must run on exactly one replica: the alarm watcher, the
 GitOps drift watcher, the Helm index sync, the browser shell reaper, the password
-notices, the vulnerability-report summariser, the KEV/EPSS sync. Each takes a conditional-upsert lease
+notices, the vulnerability-report summariser, the Helm drift check, the KEV/EPSS sync. Each takes a conditional-upsert lease
 in the database rather than a Postgres advisory lock, so the holder survives a
 connection blip. **A store error while taking the lease means do not run**, not
 run anyway.
@@ -412,6 +412,14 @@ objects and turns every failed read into `unknown`.
   release's own only up to when the release Secret was written.
 - A `404` means missing only when the API server itself says `NotFound`.
 - Where the evidence runs out the difference is reported.
+
+`helm_drift_fleet.go` runs the same check over every agent-mode cluster behind
+`db.LeaseHelmDrift`, as `kubemg:helm-drift-reader`, every
+`helm_drift_check_hours` (off by default). Release Secrets are walked ten at a
+time and dropped once compared. `helm_drift_releases` is replaced whole per
+cluster in one transaction and holds counts and object names only; a failed pass
+writes only `helm_drift_clusters.message`, and every release there then reads as
+unknown.
 
 ## Vulnerability findings
 
