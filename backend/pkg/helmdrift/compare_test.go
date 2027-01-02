@@ -550,6 +550,45 @@ spec:
 	}
 }
 
+// A tool that deletes an object and makes it again owns every default in it.
+func TestCompareKnowsTheDefaultsOfAnObjectMadeAgain(t *testing.T) {
+	declared := `
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web}
+spec: {template: {spec: {containers: [{name: web, image: a, livenessProbe: {httpGet: {port: 1}}}]}}}`
+	live := `
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: web}
+spec:
+  replicas: 1
+  strategy: {type: RollingUpdate, rollingUpdate: {maxSurge: 25%, maxUnavailable: 25%}}
+  template:
+    spec:
+      dnsPolicy: ClusterFirst
+      terminationGracePeriodSeconds: 90
+      containers:
+      - {name: web, image: a, terminationMessagePolicy: File,
+         livenessProbe: {timeoutSeconds: 1, periodSeconds: 5, httpGet: {port: 1, scheme: HTTP}}}`
+	fields := `{"f:spec":{"f:replicas":{},"f:strategy":{"f:type":{},"f:rollingUpdate":{"f:maxSurge":{},"f:maxUnavailable":{}}},
+"f:template":{"f:spec":{"f:dnsPolicy":{},"f:terminationGracePeriodSeconds":{},"f:containers":{"k:{\"name\":\"web\"}":{
+"f:image":{},"f:terminationMessagePolicy":{},"f:livenessProbe":{"f:timeoutSeconds":{},"f:periodSeconds":{},
+"f:httpGet":{"f:port":{},"f:scheme":{}}}}}}}}}`
+	document := managed(t, asJSON(t, live), owned("kubectl-create", later, fields))
+	result, err := Compare(asJSON(t, declared), document, settled)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		"extra spec.template.spec.containers[web].livenessProbe.periodSeconds leaves",
+		"extra spec.template.spec.terminationGracePeriodSeconds leaves",
+	}
+	if got := told(result); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q", got)
+	}
+}
+
 // What is said about an upgrade has to be what the engine does: the merge
 // KubeMG upgrades with is run on the same documents, and every field that was
 // to be overwritten or restored has to be gone afterwards, and nothing else.
