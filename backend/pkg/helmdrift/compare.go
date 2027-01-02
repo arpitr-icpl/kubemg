@@ -438,10 +438,10 @@ func (c *comparison) extras(at path, live any, f field, owners cursor, atomic bo
 	}
 
 	// A single field nobody declared. It is the API server's default unless a
-	// tool people edit with wrote it - and inside a list that is owned whole,
-	// that tool owns the defaults of every entry too.
+	// tool people edit with wrote it - and a tool that created the object, or
+	// wrote a list that is owned whole, owns the defaults in there too.
 	owner := owners.last()
-	if owner == nil || (atomic && (isListDefault(at, live) || isHelm(owner.name))) {
+	if owner == nil || (atomic && isHelm(owner.name)) || c.isDefault(at, live) {
 		return
 	}
 	switch c.writer(owner) {
@@ -510,26 +510,6 @@ func (c *comparison) ownBookkeeping(at path, live any) bool {
 		if strings.HasPrefix(key, prefix) {
 			return true
 		}
-	}
-	return false
-}
-
-// isListDefault knows the few defaults the API server writes into the entries
-// of a list that is owned whole. Ownership cannot tell them from an edit.
-func isListDefault(at path, live any) bool {
-	switch at.last().key {
-	case "protocol":
-		return live == "TCP"
-	case "apiGroup":
-		return live == "rbac.authorization.k8s.io"
-	case "scope":
-		return live == "*"
-	case "expirationSeconds":
-		return sameScalar(live, int64(3600))
-	}
-	// A claim template is stored as a whole claim.
-	if at.last().key == "apiVersion" || at.last().key == "kind" || at.last().key == "volumeMode" || at.last().key == "phase" {
-		return len(at) > 1 && at[1].key == "volumeClaimTemplates"
 	}
 	return false
 }
