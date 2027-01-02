@@ -150,8 +150,10 @@ const GatewayManager = "Go-http-client"
 // WritesReleases reports whether a manager is one that records Helm releases.
 func WritesReleases(name string) bool { return isHelm(name) || name == GatewayManager }
 
+// isHelm knows Helm by both its names: an object it writes is signed "helm",
+// after the program, and its release record "Helm", after the user agent.
 func isHelm(name string) bool {
-	return name == "helm" || name == "helm-controller" || strings.HasPrefix(name, "terraform-provider-helm")
+	return name == "helm" || name == "Helm" || name == "helm-controller" || strings.HasPrefix(name, "terraform-provider-helm")
 }
 
 // peopleTools are the tools somebody makes a change by hand with.
