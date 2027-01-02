@@ -694,8 +694,9 @@ func (s *server) ruleFrom(c *gin.Context, req alarmRuleRequest) (*db.AlarmRule, 
 // selection in Settings governs, plus KubeMG's own recording-access verbs — which
 // are exactly the ones an alarm on "who watched a production shell" would name —
 // the agent's credential events, which are what an alarm on "somebody else
-// is now this cluster's agent" names, and the second-factor events an alarm on
-// "somebody's MFA was reset" names.
+// is now this cluster's agent" names, the second-factor events an alarm on
+// "somebody's MFA was reset" names, and the changes to clusters and grants an
+// alarm on "who gave out access" names.
 var auditVerbVocabulary = append(
 	append([]string{}, auditpolicy.Verbs...),
 	"replay", "recording-get", "recording-delete",
@@ -706,6 +707,8 @@ var auditVerbVocabulary = append(
 	verbReadOnlyOn, verbReadOnlyOff,
 	verbPasswordExpire,
 	verbRiskAccept, verbRiskWithdraw,
+	verbClusterCreate, verbClusterUpdate, verbClusterDelete,
+	verbPermissionAssign, verbPermissionRevoke,
 )
 
 // joinList renders a submitted list into the stored comma-separated form,

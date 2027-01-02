@@ -104,6 +104,8 @@ type fakeStore struct {
 	leaseErr   error
 	leaseCalls int
 	createErr  error
+	// changeErr fails every other write to a cluster or a grant.
+	changeErr error
 	// pruned records the cutoff of every retention pass, so a test can assert
 	// on the window the pruner chose rather than only on what survived.
 	pruned   []time.Time
@@ -499,6 +501,9 @@ func (f *fakeStore) UpdateClusterHealth(_ context.Context, id uint, health db.Cl
 }
 
 func (f *fakeStore) UpdateClusterLabels(_ context.Context, id uint, labels db.ClusterLabels) error {
+	if f.changeErr != nil {
+		return f.changeErr
+	}
 	cluster, ok := f.clusters[id]
 	if !ok {
 		return db.ErrNotFound
@@ -509,16 +514,20 @@ func (f *fakeStore) UpdateClusterLabels(_ context.Context, id uint, labels db.Cl
 	return nil
 }
 
-func (f *fakeStore) DeleteCluster(_ context.Context, id uint) error {
-	if _, ok := f.clusters[id]; !ok {
-		return db.ErrNotFound
+func (f *fakeStore) DeleteCluster(_ context.Context, id uint) (string, error) {
+	if f.changeErr != nil {
+		return "", f.changeErr
+	}
+	cluster, ok := f.clusters[id]
+	if !ok {
+		return "", db.ErrNotFound
 	}
 	delete(f.clusters, id)
 	for _, grants := range f.access {
 		delete(grants, id)
 	}
 	delete(f.costRates, id)
-	return nil
+	return cluster.Name, nil
 }
 
 func (f *fakeStore) ListUsers(_ context.Context) ([]db.User, error) {
@@ -744,6 +753,9 @@ func (f *fakeStore) ListGroupAccess(_ context.Context) ([]db.GroupClusterAccess,
 }
 
 func (f *fakeStore) AssignUserAccess(_ context.Context, grant *db.UserClusterAccess) error {
+	if f.changeErr != nil {
+		return f.changeErr
+	}
 	if f.access[grant.UserID] == nil {
 		f.access[grant.UserID] = map[uint]db.UserClusterAccess{}
 	}
@@ -754,6 +766,9 @@ func (f *fakeStore) AssignUserAccess(_ context.Context, grant *db.UserClusterAcc
 }
 
 func (f *fakeStore) AssignGroupAccess(_ context.Context, grant *db.GroupClusterAccess) error {
+	if f.changeErr != nil {
+		return f.changeErr
+	}
 	if f.groupAccess[grant.GroupID] == nil {
 		f.groupAccess[grant.GroupID] = map[uint]db.GroupClusterAccess{}
 	}
@@ -763,17 +778,25 @@ func (f *fakeStore) AssignGroupAccess(_ context.Context, grant *db.GroupClusterA
 	return nil
 }
 
-func (f *fakeStore) RevokeUserAccess(_ context.Context, userID, clusterID uint) error {
-	if _, ok := f.access[userID][clusterID]; !ok {
-		return db.ErrNotFound
+func (f *fakeStore) RevokeUserAccess(_ context.Context, userID, clusterID uint) ([]db.UserClusterAccess, error) {
+	if f.changeErr != nil {
+		return nil, f.changeErr
+	}
+	grant, ok := f.access[userID][clusterID]
+	if !ok {
+		return nil, db.ErrNotFound
 	}
 	delete(f.access[userID], clusterID)
-	return nil
+	return []db.UserClusterAccess{grant}, nil
 }
 
-func (f *fakeStore) RevokeGroupAccess(_ context.Context, groupID, clusterID uint) error {
-	if _, ok := f.groupAccess[groupID][clusterID]; !ok {
-		return db.ErrNotFound
+func (f *fakeStore) RevokeGroupAccess(_ context.Context, groupID, clusterID uint) (*db.GroupClusterAccess, error) {
+	if f.changeErr != nil {
+		return nil, f.changeErr
+	}
+	grant, ok := f.groupAccess[groupID][clusterID]
+	if !ok {
+		return nil, db.ErrNotFound
 	}
 	delete(f.groupAccess[groupID], clusterID)
 	if group, ok := f.groups[groupID]; ok {
@@ -781,7 +804,7 @@ func (f *fakeStore) RevokeGroupAccess(_ context.Context, groupID, clusterID uint
 			cluster.AgentTeamGroups = db.WithoutTeamGroup(cluster.AgentTeamGroups, group.K8sName)
 		}
 	}
-	return nil
+	return &grant, nil
 }
 
 func (f *fakeStore) AppendAuditEvents(_ context.Context, events []db.AuditEvent) error {

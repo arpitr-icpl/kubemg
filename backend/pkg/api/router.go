@@ -61,7 +61,7 @@ type Store interface {
 	ForgetAgentTeamGroup(ctx context.Context, clusterID uint, name string) (bool, error)
 	ForgetAgentReadOnlyGroup(ctx context.Context, clusterID uint) (bool, error)
 	CreateCluster(ctx context.Context, cluster *db.Cluster) error
-	DeleteCluster(ctx context.Context, id uint) error
+	DeleteCluster(ctx context.Context, id uint) (string, error)
 	UpdateClusterHealth(ctx context.Context, id uint, health db.ClusterHealth) error
 	UpdateClusterLabels(ctx context.Context, id uint, labels db.ClusterLabels) error
 
@@ -119,8 +119,8 @@ type Store interface {
 	ListGroupAccess(ctx context.Context) ([]db.GroupClusterAccess, error)
 	AssignUserAccess(ctx context.Context, grant *db.UserClusterAccess) error
 	AssignGroupAccess(ctx context.Context, grant *db.GroupClusterAccess) error
-	RevokeUserAccess(ctx context.Context, userID, clusterID uint) error
-	RevokeGroupAccess(ctx context.Context, groupID, clusterID uint) error
+	RevokeUserAccess(ctx context.Context, userID, clusterID uint) ([]db.UserClusterAccess, error)
+	RevokeGroupAccess(ctx context.Context, groupID, clusterID uint) (*db.GroupClusterAccess, error)
 
 	// Alarm channels and rules. The dispatcher reads them too, through its own
 	// narrower interface — see observability.AlarmStore.
@@ -915,6 +915,12 @@ func NewRouter(opts Options) *gin.Engine {
 
 		v1.GET("/investigate", requireAuth, s.investigateOffer)
 
+		// KubeMG's own refusals on every route that reaches a cluster or its
+		// data, or that changes which clusters there are and who may use them,
+		// are recorded by one middleware rather than at forty call sites.
+		// See audit_refusals.go for what it records and what it leaves out.
+		refusals := s.auditRefusals()
+
 		clusters := v1.Group("/clusters", requireAuth)
 		clusters.POST("/:id/investigate", s.investigate(router))
 		clusters.GET("", s.listClusters)
@@ -929,11 +935,11 @@ func NewRouter(opts Options) *gin.Engine {
 		intel.POST("/:kind/sync", s.syncVulnIntelNow)
 		intel.POST("/:kind/upload", s.uploadVulnIntel)
 		clusters.GET("/:id", s.showCluster)
-		clusters.POST("", requireAdmin, s.createCluster)
+		clusters.POST("", refusals, requireAdmin, s.createCluster)
 		// PATCH edits labels only — see patchCluster for why a connection is not
 		// editable in place.
-		clusters.PATCH("/:id", requireAdmin, s.patchCluster)
-		clusters.DELETE("/:id", requireAdmin, s.deleteCluster)
+		clusters.PATCH("/:id", refusals, requireAdmin, s.patchCluster)
+		clusters.DELETE("/:id", refusals, requireAdmin, s.deleteCluster)
 		if s.health != nil {
 			clusters.POST("/:id/check", requireAdmin, s.checkCluster)
 		}
@@ -1097,11 +1103,6 @@ func NewRouter(opts Options) *gin.Engine {
 		// window. A range query is also the most expensive read here, so it is
 		// cached on the same terms — a chart genuinely asking for a different
 		// window still misses, because the window is part of the key.
-		// KubeMG's own refusals on every route that reaches a cluster or its
-		// data are recorded by one middleware rather than at forty call sites.
-		// See audit_refusals.go for what it records and what it leaves out.
-		refusals := s.auditRefusals()
-
 		sources.GET("/metrics/query", refusals, s.cachedRead(), s.queryMetrics)
 		// The comparison table, cached on the same terms and for the same
 		// reason — it costs two queries rather than one, and a page carrying a
@@ -1534,10 +1535,12 @@ func NewRouter(opts Options) *gin.Engine {
 		groups.POST("/:id/members", s.addGroupMember)
 		groups.DELETE("/:id/members/:userId", s.removeGroupMember)
 
-		permissions := v1.Group("/permissions", requireAuth, requireAdmin)
-		permissions.GET("", s.listPermissions)
-		permissions.POST("/assign", s.assignPermission)
-		permissions.POST("/revoke", s.revokePermission)
+		permissions := v1.Group("/permissions", requireAuth)
+		permissions.GET("", requireAdmin, s.listPermissions)
+		// Ahead of the administrator check, so that somebody else trying to
+		// hand out access is in the trail.
+		permissions.POST("/assign", refusals, requireAdmin, s.assignPermission)
+		permissions.POST("/revoke", refusals, requireAdmin, s.revokePermission)
 
 		// Just-in-time elevated access: asking for a stronger role on a cluster
 		// for a bounded window, and somebody else agreeing to it.

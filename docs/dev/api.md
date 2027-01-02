@@ -162,9 +162,9 @@ All unauthenticated by necessity - nobody has a session yet.
 | Method & path | Auth | Notes |
 | --- | --- | --- |
 | `GET /clusters` | Session | Clusters the caller may access; role/namespaces narrowed per grant unless admin. |
-| `POST /clusters` | Admin | Body `{name, environment, description?, connection_mode?, api_url, ca_cert_data, service_account_token}` - direct mode requires `api_url`+token; agent mode mints a registration token instead. `409` name conflict. |
+| `POST /clusters` | Admin | Body `{name, environment, description?, connection_mode?, api_url, ca_cert_data, service_account_token}` - direct mode requires `api_url`+token; agent mode mints a registration token instead. `409` name conflict. Audited `cluster-create`. |
 | `GET /clusters/:id` | Session | `404` if not found or not granted. Includes `agent_attached` (live tunnel state). |
-| `DELETE /clusters/:id` | Admin | `204`. |
+| `DELETE /clusters/:id` | Admin | `204`. Audited `cluster-delete`. |
 | `POST /clusters/:id/check` | Admin | Re-probes health - tunnel connectivity in agent mode, a real dial in direct mode. |
 | `POST /clusters/:id/kubeconfig/generate` | Session | Body `{ttl_seconds?, namespace?, read_only?}` (`read_only` also as a query parameter). `read_only` signs `ro` into the proxy token, ends the context and file name in `-readonly` and is echoed; `409` on a direct-mode cluster. `403` on a direct-mode cluster the caller's read-only mode covers. `400` TTL outside the configured policy. `409` on an agent-mode cluster while `kubeconfig_issuance` is `cli_only`. `424` if the server has no token minter/proxy/public URL configured for the mode in play. Response carries `warning` for a shortened direct-mode TTL (the cluster's own SA token cap) or a non-HTTPS public URL. |
 | `GET /kubeconfig/policy` | Session | `{min_ttl_seconds, default_ttl_seconds, max_ttl_seconds, issuance, cli_session_max_hours, server_url, tls_fingerprints}` - server-wide, not per cluster. `cli_session_max_hours` is already clamped to the kubeconfig ceiling; `server_url` is what `kubemg login --server` takes; `tls_fingerprints` are the SHA-256s (upper-case, colon-separated) of the certificate kubemg pins into agent installs - what a first `kubemg login` shows before trusting it - and `[]` when the certificate is publicly trusted. |
@@ -396,8 +396,8 @@ curl -sk "https://localhost:8443/api/v1/clusters/3/resources/pods?namespace=paym
 | Method & path | Auth | Notes |
 | --- | --- | --- |
 | `GET /permissions` | Admin | `{user_permissions, group_permissions}`, each row carrying `source` and `expires_at` - a live JIT elevation shows up here. |
-| `POST /permissions/assign` | Admin | Body `{subject_type, subject_id, cluster_id, k8s_role, namespaces[]}`. Replaces an existing grant for that subject/cluster/source. |
-| `POST /permissions/revoke` | Admin | Body `{subject_type, subject_id, cluster_id}`. `404` no such grant. |
+| `POST /permissions/assign` | Admin | Body `{subject_type, subject_id, cluster_id, k8s_role, namespaces[]}`. Replaces an existing grant for that subject/cluster/source. Audited `permission-assign`. |
+| `POST /permissions/revoke` | Admin | Body `{subject_type, subject_id, cluster_id}`. `404` no such grant. Audited `permission-revoke`. |
 
 ## Machine-readable settings
 

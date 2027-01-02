@@ -201,7 +201,8 @@ See [Session recording](../audit/session-recording.md).
 
 The audit trail can be narrowed to fewer verbs, but three things are never
 suppressed: **any refusal or error**, **any streaming call**, and kubemg's own
-`replay`/`recording-get`/`recording-delete` actions. An empty selection means
+actions, such as `replay`/`recording-get`/`recording-delete` and every change to
+a cluster or a permission. An empty selection means
 "record every verb again", never "record nothing". See
 [Audit trail](../audit/trail.md).
 

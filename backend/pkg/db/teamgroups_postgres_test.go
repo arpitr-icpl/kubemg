@@ -157,8 +157,12 @@ func TestRevokingOrDeletingAGroupClearsItsConfirmation(t *testing.T) {
 		return got.AgentTeamGroups
 	}
 
-	if err := store.RevokeGroupAccess(ctx, a.ID, clusters[0].ID); err != nil {
+	removed, err := store.RevokeGroupAccess(ctx, a.ID, clusters[0].ID)
+	if err != nil {
 		t.Fatalf("revoke: %v", err)
+	}
+	if removed.GroupID != a.ID || removed.ClusterID != clusters[0].ID || removed.K8sRole == "" {
+		t.Fatalf("the revoke must return the grant it removed, got %+v", removed)
 	}
 	if got := confirmed(); got != "b" {
 		t.Fatalf("after the revoke the confirmed list is %q, want b", got)
@@ -399,5 +403,58 @@ func TestPostgresReadOnlyGroupConfirmation(t *testing.T) {
 		if err != nil || changed != want {
 			t.Fatalf("withdrawal %d: changed = %v (%v), want %v", i, changed, err, want)
 		}
+	}
+}
+
+// A revoke returns every grant it removed: a temporary one goes with the
+// standing one, and the audit trail has to name both.
+func TestRevokingAUserReturnsEveryGrantRemoved(t *testing.T) {
+	store, gdb := postgresStore(t)
+	ctx := context.Background()
+	user, clusters := seedTeam(t, gdb)
+	for _, grant := range []UserClusterAccess{
+		{UserID: user.ID, ClusterID: clusters[0].ID, K8sRole: K8sRoleView, Namespaces: "team-a"},
+		{UserID: user.ID, ClusterID: clusters[0].ID, K8sRole: K8sRoleClusterAdmin, Source: GrantSourceJIT},
+		{UserID: user.ID, ClusterID: clusters[1].ID, K8sRole: K8sRoleEdit},
+	} {
+		if err := store.AssignUserAccess(ctx, &grant); err != nil {
+			t.Fatalf("grant: %v", err)
+		}
+	}
+	removed, err := store.RevokeUserAccess(ctx, user.ID, clusters[0].ID)
+	if err != nil {
+		t.Fatalf("revoke: %v", err)
+	}
+	got := []string{}
+	for _, grant := range removed {
+		got = append(got, grant.Source+" "+grant.K8sRole+" "+grant.Namespaces)
+	}
+	slices.Sort(got)
+	if want := []string{"jit cluster-admin ", "local view team-a"}; !slices.Equal(got, want) {
+		t.Fatalf("the revoke returned %q, want %q", got, want)
+	}
+	if _, err := store.RevokeUserAccess(ctx, user.ID, clusters[0].ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a second revoke answered %v, want ErrNotFound", err)
+	}
+}
+
+// Deleting a cluster returns its name without reading its credentials, so one
+// whose stored token no longer decrypts can still be removed.
+func TestDeletingAClusterReturnsItsName(t *testing.T) {
+	store, gdb := postgresStore(t)
+	ctx := context.Background()
+	_, clusters := seedTeam(t, gdb)
+	if err := gdb.Exec("UPDATE clusters SET service_account_token = ? WHERE id = ?", "enc:v1:unreadable", clusters[0].ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.ClusterByID(ctx, clusters[0].ID); err == nil {
+		t.Fatal("the stored token was meant to be unreadable")
+	}
+	name, err := store.DeleteCluster(ctx, clusters[0].ID)
+	if err != nil || name != clusters[0].Name {
+		t.Fatalf("delete returned %q, %v", name, err)
+	}
+	if _, err := store.DeleteCluster(ctx, clusters[0].ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a second delete answered %v, want ErrNotFound", err)
 	}
 }

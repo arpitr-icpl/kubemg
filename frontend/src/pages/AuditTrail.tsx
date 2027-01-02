@@ -74,7 +74,8 @@ const PAGE_SIZE = 50
    touches a cluster — but they belong in this filter: they are how the trail
    answers who watched, or destroyed, a recording of somebody else's shell. The
    agent verbs are here for the same reason: they answer who is, or became,
-   a cluster's agent — and the second-factor ones answer whose sign-in was
+   a cluster's agent — the cluster and permission ones answer who removed a
+   cluster or handed out access to it, and the second-factor ones answer whose sign-in was
    weakened, and by whom. */
 const VERB_GROUPS: readonly VerbGroup[] = [
   { label: 'Reads', verbs: ['get', 'list', 'watch', 'log'] },
@@ -89,6 +90,16 @@ const VERB_GROUPS: readonly VerbGroup[] = [
       'agent-token-rotate',
       'agent-team-groups',
       'group-k8s-name',
+    ],
+  },
+  {
+    label: 'Clusters and access',
+    verbs: [
+      'cluster-create',
+      'cluster-update',
+      'cluster-delete',
+      'permission-assign',
+      'permission-revoke',
     ],
   },
   {

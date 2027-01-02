@@ -422,10 +422,14 @@ func (s *Store) UpdateClusterAgent(ctx context.Context, id uint, state AgentStat
 	return nil
 }
 
-// DeleteCluster removes a cluster registration along with its access grants.
-func (s *Store) DeleteCluster(ctx context.Context, id uint) error {
-	return s.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		res := tx.Delete(&Cluster{}, id)
+// DeleteCluster removes a cluster registration along with its access grants,
+// and returns the name it was registered under. Only the name is read back: a
+// stored credential that no longer decrypts must not keep a cluster from being
+// removed.
+func (s *Store) DeleteCluster(ctx context.Context, id uint) (string, error) {
+	var removed []Cluster
+	err := s.gdb.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		res := tx.Clauses(clause.Returning{Columns: []clause.Column{{Name: "name"}}}).Delete(&removed, id)
 		if res.Error != nil {
 			return fmt.Errorf("delete cluster: %w", res.Error)
 		}
@@ -463,4 +467,8 @@ func (s *Store) DeleteCluster(ctx context.Context, id uint) error {
 		}
 		return nil
 	})
+	if err != nil {
+		return "", err
+	}
+	return removed[0].Name, nil
 }
