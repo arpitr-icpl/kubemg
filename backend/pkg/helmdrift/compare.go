@@ -139,6 +139,8 @@ func Compare(declared, live []byte, opts Options) (Result, error) {
 	if object, err := scheme.Scheme.New(gvk); err == nil {
 		c.typed = reflect.TypeOf(object).Elem()
 		if gvk.Group == "" && gvk.Kind == "Secret" {
+			// Helm applies stringData, which no other tool owns.
+			c.plain, _ = want["stringData"].(map[string]any)
 			want = foldStringData(want)
 		}
 		want = canonical(want, c.typed)
@@ -184,6 +186,8 @@ type comparison struct {
 	managers   []*manager
 	immutable  bool
 	aggregated bool
+	// plain is a Secret's stringData as the chart declares it.
+	plain map[string]any
 	// untouched is whether the object's spec is provably as Helm created it.
 	untouched bool
 
@@ -416,7 +420,7 @@ func (c *comparison) extras(at path, live any, f field, owners cursor, atomic bo
 	// tool people edit with wrote it - and inside a list that is owned whole,
 	// that tool owns the defaults of every entry too.
 	owner := owners.last()
-	if owner == nil || (atomic && isListDefault(at, live)) {
+	if owner == nil || (atomic && (isListDefault(at, live) || isHelm(owner.name))) {
 		return
 	}
 	switch c.writer(owner) {
@@ -502,6 +506,10 @@ func isListDefault(at path, live any) bool {
 	case "expirationSeconds":
 		return sameScalar(live, int64(3600))
 	}
+	// A claim template is stored as a whole claim.
+	if at.last().key == "apiVersion" || at.last().key == "kind" || at.last().key == "volumeMode" || at.last().key == "phase" {
+		return len(at) > 1 && at[1].key == "volumeClaimTemplates"
+	}
 	return false
 }
 
@@ -550,6 +558,9 @@ func (c *comparison) expected(at path, change string, owner *manager) string {
 	}
 	if change == Changed && len(at) == 2 && at[0].key == "spec" && at[1].key == "replicas" &&
 		owner != nil && owner.subresource == "scale" && c.writer(owner) == byOther {
+		if c.opts.ServerSide {
+			return "An autoscaler sets this."
+		}
 		return "An autoscaler sets this. An upgrade resets it until the autoscaler changes it again."
 	}
 	if change == Changed && owner != nil && c.writer(owner) == byHelm {
@@ -584,10 +595,15 @@ func (c *comparison) specUntouched() bool {
 
 func (c *comparison) effect(at path, change string, owner *manager, atomic bool) string {
 	custom := c.typed == nil && c.gvk.GroupVersion().String() != "apiextensions.k8s.io/v1"
+	// Helm never conflicts with itself, and a list owned as one value conflicts
+	// over anything inside it.
+	contested := c.opts.ServerSide && owner != nil && !isHelm(owner.name) && c.plain[at.last().key] == nil
 	if change == Extra {
 		switch {
 		case !atomic:
 			return Leaves
+		case contested:
+			return Conflicts
 		case custom && !c.opts.ServerSide:
 			return Depends
 		}
@@ -596,7 +612,7 @@ func (c *comparison) effect(at path, change string, owner *manager, atomic bool)
 	switch {
 	case c.cannotChange(at):
 		return Refused
-	case c.opts.ServerSide && change == Changed && owner != nil && c.writer(owner) != byHelm:
+	case contested && change == Changed:
 		return Conflicts
 	case custom && !c.opts.ServerSide:
 		return Depends
