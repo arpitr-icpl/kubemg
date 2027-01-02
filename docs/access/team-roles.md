@@ -21,7 +21,7 @@ KubeMG's own features treat `custom` as the least privilege: Secrets are hidden 
 
 ## Steps
 
-1. **Create the group** and give it a Kubernetes name, for example `sdl` ([Users and groups](users-and-groups.md)).
+1. **Create the group** and give it a Kubernetes name, for example `shipping` ([Users and groups](users-and-groups.md)).
 2. **Grant it `custom`** on the cluster, on the [permissions page](model.md), with the namespaces it works in. Namespace scope is enforced by KubeMG as usual.
 3. **Re-apply the cluster's agent package and confirm the team** on the Agent install sheet, once per group on that cluster ([Team groups](model.md#team-groups)). Until then the team is not asserted, and the members carry `kubemg:users` alone.
 4. **Bind a Role to the team in the cluster, once.** For a shell into one named pod:
@@ -30,31 +30,31 @@ KubeMG's own features treat `custom` as the least privilege: Secrets are hidden 
     apiVersion: rbac.authorization.k8s.io/v1
     kind: Role
     metadata:
-      name: sdl-shell
+      name: shipping-shell
       namespace: payments
     rules:
       - apiGroups: [""]
         resources: ["pods"]
         verbs: ["get"]
-        resourceNames: ["sdl-api-0"]
+        resourceNames: ["shipping-api-0"]
       - apiGroups: [""]
         resources: ["pods/exec"]
         verbs: ["create"]
-        resourceNames: ["sdl-api-0"]
+        resourceNames: ["shipping-api-0"]
     ---
     apiVersion: rbac.authorization.k8s.io/v1
     kind: RoleBinding
     metadata:
-      name: sdl-shell
+      name: shipping-shell
       namespace: payments
     roleRef:
       apiGroup: rbac.authorization.k8s.io
       kind: Role
-      name: sdl-shell
+      name: shipping-shell
     subjects:
       - apiGroup: rbac.authorization.k8s.io
         kind: Group
-        name: kubemg:g:sdl
+        name: kubemg:g:shipping
     ```
 
 5. **Add people** by adding them to the group. With single sign-on, add an SSO rule that maps the identity provider's group to this **local group** (the rule's *Local group* field), so signing in puts the person in the team. Do not use the rule's own Kubernetes role for this.

@@ -1,18 +1,18 @@
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
-  name: sdl-custom
+  name: shipping-custom
 rules: []
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
 metadata:
-  name: sdl-custom
+  name: shipping-custom
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: sdl-custom
+  name: shipping-custom
 subjects:
   - apiGroup: rbac.authorization.k8s.io
     kind: Group
-    name: kubemg:g:sdl
+    name: kubemg:g:shipping

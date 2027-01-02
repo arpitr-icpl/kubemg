@@ -15,38 +15,38 @@ import restartGolden from './teamRole.golden/restart.yaml?raw'
 import blankGolden from './teamRole.golden/blank-cluster.yaml?raw'
 
 function input(template: TeamRoleTemplate, names: string[], roleName: string, namespaces = ['payments']): TeamRoleInput {
-  return { k8sName: 'sdl', roleName, namespaces, rules: templateRules(template, names) }
+  return { k8sName: 'shipping', roleName, namespaces, rules: templateRules(template, names) }
 }
 
 describe('team role YAML', () => {
   // Each template's output is a file in teamRole.golden: a change to the text an
   // operator applies shows up in review as a change to that file.
   it('shell into named workloads matches its golden file', () => {
-    expect(buildTeamRole(input('shell', ['sdl-api-0'], 'sdl-shell')).yaml).toBe(shellGolden)
+    expect(buildTeamRole(input('shell', ['shipping-api-0'], 'shipping-shell')).yaml).toBe(shellGolden)
   })
 
   it('read logs only matches its golden file', () => {
-    expect(buildTeamRole(input('logs', [], 'sdl-logs')).yaml).toBe(logsGolden)
+    expect(buildTeamRole(input('logs', [], 'shipping-logs')).yaml).toBe(logsGolden)
   })
 
   it('restart named deployments matches its golden file', () => {
-    expect(buildTeamRole(input('restart', ['sdl-api'], 'sdl-restart')).yaml).toBe(restartGolden)
+    expect(buildTeamRole(input('restart', ['shipping-api'], 'shipping-restart')).yaml).toBe(restartGolden)
   })
 
   it('a blank role with no namespace is a ClusterRole and a ClusterRoleBinding', () => {
-    expect(buildTeamRole(input('blank', [], 'sdl-custom', [])).yaml).toBe(blankGolden)
+    expect(buildTeamRole(input('blank', [], 'shipping-custom', [])).yaml).toBe(blankGolden)
   })
 
   it('binds to the team name a cluster is told, and to nothing else', () => {
-    expect(teamGroupName('sdl')).toBe('kubemg:g:sdl')
-    const result = buildTeamRole(input('logs', [], 'sdl-logs', ['a', 'b']))
+    expect(teamGroupName('shipping')).toBe('kubemg:g:shipping')
+    const result = buildTeamRole(input('logs', [], 'shipping-logs', ['a', 'b']))
     expect(result.manifests.map((m) => `${m.kind}/${m.namespace}`)).toEqual([
       'Role/a',
       'RoleBinding/a',
       'Role/b',
       'RoleBinding/b',
     ])
-    expect(result.yaml.match(/name: kubemg:g:sdl/g)).toHaveLength(2)
+    expect(result.yaml.match(/name: kubemg:g:shipping/g)).toHaveLength(2)
     expect(result.yaml).not.toMatch(/kubemg:(view|edit|cluster-admin|users)/)
   })
 })
@@ -57,7 +57,7 @@ describe('team role warnings', () => {
 
   it('says nothing about a clean role', () => {
     expect(codes(templateRules('logs'))).toEqual([])
-    expect(codes(templateRules('restart', ['sdl-api']))).toEqual([])
+    expect(codes(templateRules('restart', ['shipping-api']))).toEqual([])
   })
 
   it('warns about a wildcard in any field', () => {
@@ -83,7 +83,7 @@ describe('team role warnings', () => {
 
   it('warns about pods/exec without names, and not with them', () => {
     expect(codes(templateRules('shell'))).toContain('exec-any-pod')
-    const named = codes(templateRules('shell', ['sdl-api-0']))
+    const named = codes(templateRules('shell', ['shipping-api-0']))
     expect(named).not.toContain('exec-any-pod')
     // Naming a pod brings the other note: Deployment pods are renamed on restart.
     expect(named).toContain('random-pod-names')
@@ -104,7 +104,7 @@ describe('team role input checks', () => {
 
   it('refuses a bad role name, a bad namespace and an incomplete rule', () => {
     const result = buildTeamRole({
-      k8sName: 'sdl',
+      k8sName: 'shipping',
       roleName: 'Not Valid',
       namespaces: ['ok', 'Bad_NS'],
       rules: [{ apiGroups: [], resources: [], verbs: [], resourceNames: [] }],
@@ -115,19 +115,19 @@ describe('team role input checks', () => {
 
   it('quotes anything that is not a plain token', () => {
     const rules = [{ apiGroups: [''], resources: ['pods'], verbs: ['get'], resourceNames: ['a: b', '*'] }]
-    const result = buildTeamRole({ k8sName: 'sdl', roleName: 'r', namespaces: ['n'], rules })
+    const result = buildTeamRole({ k8sName: 'shipping', roleName: 'r', namespaces: ['n'], rules })
     expect(result.yaml).toContain('resourceNames: ["a: b", "*"]')
   })
 })
 
 describe('team binding status', () => {
-  const team = { k8sName: 'sdl', roleName: 'sdl-shell', namespaces: ['payments', 'orders'] }
+  const team = { k8sName: 'shipping', roleName: 'shipping-shell', namespaces: ['payments', 'orders'] }
   const binding = (over: Partial<BindingFact>): BindingFact => ({
-    name: 'sdl-shell',
+    name: 'shipping-shell',
     namespace: 'payments',
     role_kind: 'Role',
-    role_name: 'sdl-shell',
-    subjects: [{ kind: 'Group', name: 'kubemg:g:sdl' }],
+    role_name: 'shipping-shell',
+    subjects: [{ kind: 'Group', name: 'kubemg:g:shipping' }],
     ...over,
   })
 
@@ -149,7 +149,7 @@ describe('team binding status', () => {
   it('ignores a binding of someone else, and a binding of the same name for another team', () => {
     const status = teamBindingStatus(team, [
       binding({ subjects: [{ kind: 'Group', name: 'kubemg:g:uec' }] }),
-      binding({ subjects: [{ kind: 'User', name: 'kubemg:g:sdl' }] }),
+      binding({ subjects: [{ kind: 'User', name: 'kubemg:g:shipping' }] }),
     ])
     expect(status.map((s) => s.state)).toEqual(['not-bound', 'not-bound'])
   })
