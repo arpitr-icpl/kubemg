@@ -99,7 +99,14 @@ Pods the scheduler could not place are listed separately (a sample of 10), each 
 
 ## Fleet overview
 
-The Overview's **Fleet capacity** card makes one call per attached cluster. It is capped at 12 clusters, and the page says so past the cap.
+The Overview's **Capacity** card shows every cluster. It reads each attached cluster once when the page opens, 6 clusters at a time, so a large fleet fills in as the answers arrive. A cluster with no numbers says why:
+
+| In the row | Meaning |
+| --- | --- |
+| Reading… | It has not answered yet. |
+| No metrics-server | It answered, and serves no Metrics API. |
+| Could not be read | The read failed. Hover over it for the reason. |
+| Not connected | No agent is attached. |
 
 Nothing on this page costs money, recommends a size or changes the cluster. All reads go through the same impersonated, audited tunnel. To see *which* workloads reserve more than they use, and what to request instead, open [Cost & waste](waste.md), which can also put a price on it.
 

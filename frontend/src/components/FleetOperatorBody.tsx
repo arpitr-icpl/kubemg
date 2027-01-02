@@ -32,14 +32,15 @@
  * cluster capacity at all.
  */
 
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { AlertTriangle, ChevronRight, Plus, Timer } from 'lucide-react'
-import { fetchAudit, fetchNodeMetrics } from '../api/client'
-import type { AuditPage, Cluster, Environment, UsageSummary } from '../api/types'
+import { errorMessage, fetchAudit, fetchNodeMetrics } from '../api/client'
+import type { AuditPage, Cluster, Environment, NodeMetrics, UsageSummary } from '../api/types'
 import { LinkStatus } from './LinkStatus'
 import { FleetStrip } from './FleetStrip'
 import { Age, EnvironmentDot, Table, Td, Th } from './primitives'
+import { fanOut } from '../lib/fanOut'
 import {
   activityLine,
   activityRefused,
@@ -65,65 +66,72 @@ const BANDS: Array<{ environment: Environment; title: string }> = [
 
 /*
  * Fleet capacity is a fan-out: every cluster's usage is a separate read down a
- * separate tunnel, so this is the one place in the app where the cost scales
- * with fleet size. It is capped rather than paginated — past a dozen clusters
- * the honest answer is that this page is not the right place to ask, and the
- * cluster pages are — and only attached agent clusters are asked at all, since
- * anything else has nothing to answer with.
+ * separate tunnel. Every attached cluster is asked, a few at a time (see
+ * `lib/fanOut.ts`), and once: a cluster joining or leaving while the page is open
+ * does not send the others the same question again. Anything that is not an
+ * attached agent cluster has nothing to answer with and is not asked.
  */
-export const FLEET_METRICS_LIMIT = 12
+type CapacityReading =
+  | { state: 'read'; usage: UsageSummary }
+  /** The cluster answered that it serves no Metrics API. */
+  | { state: 'unavailable' }
+  | { state: 'failed'; reason: string }
 
 type FleetCapacityState = {
-  byCluster: Record<number, UsageSummary>
-  /** Clusters that were skipped because the fan-out is capped. */
-  skipped: number
+  /** A cluster with no entry has not answered yet. */
+  byCluster: Record<number, CapacityReading>
   reading: boolean
 }
 
-function useFleetCapacity(clusters: Cluster[]): FleetCapacityState {
-  const [byCluster, setByCluster] = useState<Record<number, UsageSummary>>({})
-  const [reading, setReading] = useState(false)
+function capacityReading(result: PromiseSettledResult<NodeMetrics>): CapacityReading {
+  if (result.status === 'rejected') {
+    return { state: 'failed', reason: errorMessage(result.reason, 'The read failed.') }
+  }
+  return result.value.available
+    ? { state: 'read', usage: result.value.summary }
+    : { state: 'unavailable' }
+}
 
-  const attached = useMemo(
-    () => clusters.filter((cluster) => cluster.agent_attached).map((cluster) => cluster.id),
-    [clusters],
-  )
-  const targets = useMemo(() => attached.slice(0, FLEET_METRICS_LIMIT), [attached])
+function useFleetCapacity(clusters: Cluster[]): FleetCapacityState {
+  const [byCluster, setByCluster] = useState<Record<number, CapacityReading>>({})
+  const answered = useRef(new Set<number>())
+
   // A joined key so re-running depends on *which* clusters are attached rather
   // than on the array identity, which changes on every fleet reload.
-  const key = targets.join(',')
+  const key = clusters
+    .filter((cluster) => cluster.agent_attached)
+    .map((cluster) => cluster.id)
+    .join(',')
 
   useEffect(() => {
-    if (key === '') {
-      setByCluster({})
-      return
-    }
+    const attached = key === '' ? [] : key.split(',').map(Number)
 
-    let live = true
-    setReading(true)
+    // A cluster that left is forgotten, so it is asked again when it returns.
+    answered.current = new Set(attached.filter((id) => answered.current.has(id)))
+    setByCluster((current) =>
+      Object.fromEntries(attached.filter((id) => id in current).map((id) => [id, current[id]])),
+    )
 
-    // Settled rather than all: one cluster without metrics-server, or one that
-    // dropped its tunnel mid-read, must not blank the whole row.
-    void Promise.allSettled(targets.map((id) => fetchNodeMetrics(id))).then((results) => {
-      if (!live) return
-
-      const next: Record<number, UsageSummary> = {}
-      results.forEach((result, index) => {
-        if (result.status !== 'fulfilled' || !result.value.available) return
-        next[targets[index]] = result.value.summary
-      })
-      setByCluster(next)
-      setReading(false)
-    })
-
-    return () => {
-      live = false
-    }
-    // targets is derived from key; depending on both would re-run on identity.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    const controller = new AbortController()
+    void fanOut(
+      attached.filter((id) => !answered.current.has(id)),
+      fetchNodeMetrics,
+      (id, result) => {
+        answered.current.add(id)
+        setByCluster((current) => ({ ...current, [id]: capacityReading(result) }))
+      },
+      controller.signal,
+    )
+    return () => controller.abort()
   }, [key])
 
-  return { byCluster, skipped: attached.length - targets.length, reading }
+  const reading = clusters.some((cluster) => cluster.agent_attached && !(cluster.id in byCluster))
+  return { byCluster, reading }
+}
+
+/** A cluster's live use, when it has been read. */
+function usageOf(reading: CapacityReading | undefined): UsageSummary | undefined {
+  return reading?.state === 'read' ? reading.usage : undefined
 }
 
 /* ------------------------------------------------------------------- slab --- */
@@ -215,9 +223,9 @@ function CapacityBar({ label, percent, title }: { label: string; percent: number
 }
 
 /**
- * Each cluster's live use against what it has, one row per cluster the
- * fan-out reached; a cluster it could not read says why in its row instead
- * of leaving a gap.
+ * Each cluster's live use against what it has, one row per cluster; one with
+ * no reading says why in its row instead of leaving a gap. A long fleet
+ * scrolls inside the card, so Recent activity stays in reach below it.
  */
 function FleetCapacity({
   clusters,
@@ -226,8 +234,6 @@ function FleetCapacity({
   clusters: Cluster[]
   capacity: FleetCapacityState
 }) {
-  const shown = clusters.slice(0, FLEET_METRICS_LIMIT)
-
   return (
     <section className="card flex min-w-0 flex-col shadow-deck">
       <header className="flex flex-wrap items-start justify-between gap-3 px-5 pt-4 pb-2">
@@ -236,9 +242,14 @@ function FleetCapacity({
         </div>
         {capacity.reading ? <span className="text-meta text-faint">Reading…</span> : null}
       </header>
-      <ul className="flex flex-col px-5 pb-3">
-        {shown.map((cluster) => {
-          const usage = capacity.byCluster[cluster.id]
+      <ul
+        aria-label="Capacity by cluster"
+        tabIndex={0}
+        className="flex max-h-[36rem] flex-col overflow-y-auto px-5 pb-3"
+      >
+        {clusters.map((cluster) => {
+          const reading = capacity.byCluster[cluster.id]
+          const usage = usageOf(reading)
           return (
             <li
               key={cluster.id}
@@ -266,37 +277,42 @@ function FleetCapacity({
                 </>
               ) : (
                 <span className="sm:col-span-2">
-                  <CapacityGap cluster={cluster} />
+                  <CapacityGap cluster={cluster} reading={reading} />
                 </span>
               )}
             </li>
           )
         })}
       </ul>
-      {capacity.skipped > 0 || clusters.length > shown.length ? (
-        <p className="border-t border-line-soft px-5 py-2.5 text-meta text-faint">
-          {Math.max(capacity.skipped, clusters.length - shown.length)} more not read
-        </p>
-      ) : null}
     </section>
   )
 }
 
 /**
- * Why a cluster has no numbers. An unreachable one says so in its own words,
- * and one that simply has no metrics-server is not a fault at all.
+ * Why a cluster has no numbers. An unreachable one says so in its own words, a
+ * read that failed is not mistaken for a missing add-on, and a cluster that
+ * simply has no metrics-server is not a fault at all.
  */
-function CapacityGap({ cluster }: { cluster: Cluster }) {
-  const failing = cluster.status === 'unhealthy'
-  return (
-    <span className={`text-meta ${failing ? 'text-danger' : 'text-faint'}`}>
-      {failing
-        ? (cluster.status_message ?? 'Unreachable')
-        : cluster.agent_attached
-          ? 'No metrics-server'
-          : 'Not connected'}
-    </span>
-  )
+function CapacityGap({
+  cluster,
+  reading,
+}: {
+  cluster: Cluster
+  reading: CapacityReading | undefined
+}) {
+  if (cluster.status === 'unhealthy') {
+    return <span className="text-meta text-danger">{cluster.status_message ?? 'Unreachable'}</span>
+  }
+  if (!cluster.agent_attached) return <span className="text-meta text-faint">Not connected</span>
+  if (!reading) return <span className="text-meta text-faint">Reading…</span>
+  if (reading.state === 'failed') {
+    return (
+      <span className="text-meta text-warn" title={reading.reason}>
+        Could not be read
+      </span>
+    )
+  }
+  return <span className="text-meta text-faint">No metrics-server</span>
 }
 
 /* -------------------------------------------------------------- side column --- */
@@ -492,7 +508,7 @@ function FleetTable({
                   <ClusterRow
                     key={cluster.id}
                     cluster={cluster}
-                    usage={capacity.byCluster[cluster.id]}
+                    usage={usageOf(capacity.byCluster[cluster.id])}
                     newestAgent={newestAgent}
                   />
                 ))}
