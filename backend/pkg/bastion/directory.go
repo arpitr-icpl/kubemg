@@ -8,9 +8,11 @@ import (
 	"net/http"
 	"strconv"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/gorilla/websocket"
 	"golang.org/x/sync/singleflight"
 
 	"github.com/kubemg/kubemg/backend/pkg/db"
@@ -80,6 +82,11 @@ type Directory struct {
 	responseLimit int
 
 	dials singleflight.Group
+
+	// leaving is set once this replica has been told to stop: it is not ready, and
+	// callers are going elsewhere. closing follows, when they have had time to:
+	// agents are turned away and the tunnels are closed. gone stops the loop.
+	leaving, closing, gone atomic.Bool
 
 	// reading is held while the tables are read, so callers who all found the
 	// directory out of date share one query.
@@ -167,12 +174,15 @@ func (d *Directory) Run(ctx context.Context) {
 func (d *Directory) Fresh() bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	return !d.readAt.IsZero() && time.Since(d.readAt) < replicaSilence
+	return !d.leaving.Load() && !d.readAt.IsZero() && time.Since(d.readAt) < replicaSilence
 }
 
 // Sync is one pass: renew this replica's row, read the directory, and bring what
 // is held here and what it says into line.
 func (d *Directory) Sync(ctx context.Context) error {
+	if d.gone.Load() {
+		return nil
+	}
 	beat, cancel := context.WithTimeout(ctx, directoryTimeout)
 	err := d.store.BeatReplica(beat, d.self)
 	cancel()
@@ -210,6 +220,95 @@ func (d *Directory) Sync(ctx context.Context) error {
 	}
 	d.dropLinks()
 	return nil
+}
+
+// Stopping. How long the calls on a tunnel may take to finish before it is
+// closed, and how long the directory may take to hear that it was.
+const (
+	leaveCalls   = 3 * time.Second
+	leaveRelease = 3 * time.Second
+)
+
+// errReplicaStopping closes a tunnel because this process is going away.
+var errReplicaStopping = errors.New("this KubeMG replica is stopping")
+
+// stoppingReason is what the agent logs. It is a clean close, which is what makes
+// an agent dial again within a second or so instead of backing off.
+const stoppingReason = "this KubeMG replica is stopping: dial again"
+
+// Leave hands this replica's clusters over to the others before it stops.
+//
+// It stops being ready at once and then changes nothing for settle, the time a
+// Service or a load balancer needs to notice: an agent told to dial again before
+// that could be sent straight back here. Then every tunnel takes no new calls,
+// finishes the ones it has, and is closed. A caller who comes for the cluster
+// meanwhile, here or on another replica, is held until its agent is back.
+//
+// Sessions and followed logs end with the tunnel. They cannot be moved.
+func (d *Directory) Leave(ctx context.Context, settle time.Duration) {
+	d.leaving.Store(true)
+	d.logger.Info("stopping: no longer ready", slog.Duration("settling_for", settle))
+	select {
+	case <-ctx.Done():
+	case <-time.After(settle):
+	}
+	d.closing.Store(true)
+
+	tunnels := d.registry.Snapshot()
+	d.logger.Info("handing agents over to the other replicas", slog.Int("agents", len(tunnels)))
+	mark, cancel := context.WithTimeout(ctx, leaveRelease)
+	if err := d.store.MarkAgentTunnelsLeaving(mark, d.self.ID); err != nil {
+		// Only the trail is the worse for it: a move may read as a takeover.
+		d.logger.Warn("could not announce the move", slog.String("error", err.Error()))
+	}
+	cancel()
+
+	var closing sync.WaitGroup
+	for _, tunnel := range tunnels {
+		closing.Add(1)
+		go func() {
+			defer closing.Done()
+			tunnel.leave(leaveCalls)
+		}()
+	}
+	closing.Wait()
+
+	// Each tunnel's own goroutine releases it. An agent that slipped in before
+	// closing was set is closed with the process, and the others notice.
+	for deadline := time.Now().Add(leaveRelease); d.server.serving.Load() > 0 && time.Now().Before(deadline); {
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
+// Gone takes this replica out of the directory, as the last thing it does there.
+func (d *Directory) Gone(ctx context.Context) {
+	d.gone.Store(true)
+	ctx, cancel := context.WithTimeout(ctx, leaveRelease)
+	defer cancel()
+	if err := d.store.ForgetReplica(ctx, d.self.ID); err != nil {
+		d.logger.Warn("could not leave the directory; the other replicas will find out",
+			slog.String("error", err.Error()))
+	}
+}
+
+// leave refuses new calls, waits for the ones under way, and closes the tunnel
+// so that the agent dials again at once.
+func (t *Tunnel) leave(wait time.Duration) {
+	t.mu.Lock()
+	t.leaving = true
+	t.mu.Unlock()
+	for deadline := time.Now().Add(wait); time.Now().Before(deadline) && !t.isClosed(); {
+		t.mu.Lock()
+		left := len(t.pending)
+		t.mu.Unlock()
+		if left == 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	_ = t.conn.WriteControl(websocket.CloseMessage,
+		websocket.FormatCloseMessage(websocket.CloseGoingAway, stoppingReason), time.Now().Add(time.Second))
+	t.closeWith(errReplicaStopping)
 }
 
 // reclaim tells the directory again about a tunnel it does not list, and closes

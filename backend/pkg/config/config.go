@@ -118,6 +118,10 @@ type Config struct {
 	// on, which is this pod's own address and not a Service's.
 	// `KUBEMG_PEER_ADVERTISE_ADDR`.
 	PeerAdvertiseAddr string
+	// StopSettle is how long a stopping replica keeps serving after it says it is
+	// not ready, so that whatever balances load stops choosing it first. Only used
+	// beside other replicas. `KUBEMG_STOP_SETTLE`.
+	StopSettle time.Duration
 	// AgentImage is the container image installed into target clusters.
 	AgentImage string
 	// AgentNamespace is where the agent is installed on target clusters.
@@ -303,6 +307,7 @@ func Load() Config {
 		AgentListenAddr:      env("KUBEMG_AGENT_LISTEN_ADDR", ""),
 		PeerListenAddr:       env("KUBEMG_PEER_LISTEN_ADDR", ""),
 		PeerAdvertiseAddr:    env("KUBEMG_PEER_ADVERTISE_ADDR", ""),
+		StopSettle:           envDuration("KUBEMG_STOP_SETTLE", 5*time.Second),
 		AgentImage:           env("KUBEMG_AGENT_IMAGE", agentpkg.DefaultImage),
 		AgentNamespace:       env("KUBEMG_AGENT_NAMESPACE", agentpkg.DefaultNamespace),
 		AgentImagePullSecret: env("KUBEMG_AGENT_IMAGE_PULL_SECRET", ""),

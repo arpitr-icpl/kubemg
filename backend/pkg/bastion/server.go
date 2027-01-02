@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -94,6 +95,9 @@ type Server struct {
 	// directory shares the tunnels held here with the other replicas. Nil where
 	// there are none. See UseDirectory.
 	directory *Directory
+	// serving counts the agent connections being handled, until each has written
+	// what it writes on its way out.
+	serving atomic.Int64
 }
 
 // limitOrDefault is the one-response ceiling a new tunnel is given.
@@ -155,6 +159,11 @@ func (s *Server) Registry() *Registry { return s.registry }
 // it until it drops. This is the only inbound-facing part of the architecture,
 // and it is still the *agent* that dialled.
 func (s *Server) HandleAgent(c *gin.Context) {
+	if s.directory != nil && s.directory.closing.Load() {
+		c.Header("Connection", "close")
+		c.JSON(http.StatusServiceUnavailable, gin.H{"error": "this replica is stopping; dial again to reach another"})
+		return
+	}
 	token := bearerToken(c.Request)
 	if token == "" {
 		c.JSON(http.StatusUnauthorized, gin.H{"error": "agent registration token is required"})
@@ -210,6 +219,9 @@ func (s *Server) HandleAgent(c *gin.Context) {
 func (s *Server) serveTunnel(
 	conn *websocket.Conn, cluster *db.Cluster, hello Hello, source RequestSource, credential string,
 ) {
+	s.serving.Add(1)
+	defer s.serving.Add(-1)
+
 	tunnel := newTunnelLimited(conn, cluster.ID, cluster.Name, hello, s.limitOrDefault())
 	tunnel.SourceAddr = source.Addr
 	tunnel.credential = credential
@@ -343,6 +355,11 @@ func (s *Server) dropTunnel(tunnel *Tunnel, cluster *db.Cluster, cause error) {
 	}
 
 	message := "the in-cluster agent disconnected"
+	if errors.Is(tunnel.closeErr, errReplicaStopping) {
+		// Said goodbye to, not lost: what the read loop saw is this side closing.
+		cause = nil
+		message = "the KubeMG replica holding the agent's tunnel stopped; the agent is reconnecting"
+	}
 	if errors.Is(tunnel.closeErr, ErrCredentialRetired) {
 		message = "the agent's registration token was rotated; re-apply the install package to reconnect"
 	} else if cause != nil && !websocket.IsCloseError(cause, websocket.CloseNormalClosure, websocket.CloseGoingAway) {

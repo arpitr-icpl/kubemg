@@ -212,6 +212,10 @@ func (t *Tunnel) OpenStream(ctx context.Context, open *StreamOpen) (*Stream, *St
 	defer cancel()
 
 	t.mu.Lock()
+	if t.leaving {
+		t.mu.Unlock()
+		return nil, nil, notSentError{ErrTunnelClosed}
+	}
 	t.nextID++
 	id := fmt.Sprintf("s%d-%d", t.ClusterID, t.nextID)
 	stream := newStream(id, t)

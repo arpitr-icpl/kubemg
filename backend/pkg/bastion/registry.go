@@ -220,6 +220,9 @@ type Tunnel struct {
 	assembled int
 	streams   map[string]*Stream
 	nextID    uint64
+	// leaving refuses new calls, unsent, while the ones under way finish. See
+	// Directory.Leave.
+	leaving bool
 
 	closeOnce sync.Once
 	closed    chan struct{}
@@ -266,6 +269,10 @@ func (t *Tunnel) Do(ctx context.Context, req *Request) (*Response, error) {
 	}
 
 	t.mu.Lock()
+	if t.leaving {
+		t.mu.Unlock()
+		return nil, notSentError{ErrTunnelClosed}
+	}
 	t.nextID++
 	id := fmt.Sprintf("%d-%d", t.ClusterID, t.nextID)
 	call := &pendingCall{replies: make(chan *Response, 1)}

@@ -40,6 +40,16 @@ func newSharedStore() *sharedStore {
 	}
 }
 
+// UserByID hands out a copy, as a database does: a request writes to what it reads.
+func (s *sharedStore) UserByID(ctx context.Context, id uint) (*db.User, error) {
+	user, err := s.tunnelStore.UserByID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	copied := *user
+	return &copied, nil
+}
+
 var errStoreDown = errors.New("the database is down")
 
 func (s *sharedStore) lock() (func(), error) {

@@ -272,12 +272,13 @@ func main() {
 	// Beside other replicas, this one has to be reachable by them and to know
 	// which of them holds which cluster's agent.
 	var ready func() bool
+	var directory *bastion.Directory
 	if cfg.PeerListenAddr != "" {
 		peerTLS, err := bastion.PeerTLS(signingKey)
 		if err != nil {
 			log.Fatalf("refusing to start: %v", err)
 		}
-		directory := gateway.UseDirectory(bastion.DirectoryOptions{
+		directory = gateway.UseDirectory(bastion.DirectoryOptions{
 			Store: store, Address: cfg.PeerAdvertiseAddr, Version: version, TLS: peerTLS, Logger: logger,
 		})
 		peers, err := net.Listen("tcp", cfg.PeerListenAddr)
@@ -422,7 +423,13 @@ func main() {
 	// seconds of audit records, more when the database or a forwarder is behind.
 	drain := func() {
 		logger.Info("stopping")
+		if directory != nil {
+			directory.Leave(context.Background(), cfg.StopSettle)
+		}
 		serving.stop(requestGrace, streamGrace, logger)
+		if directory != nil {
+			directory.Gone(context.Background())
+		}
 		if flush(stopAudit, flushGrace, logger, auditStore.Wait, forwarder.Wait, alarms.Wait) {
 			logger.Info("stopped")
 		}
