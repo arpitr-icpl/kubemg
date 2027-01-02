@@ -188,7 +188,9 @@ The sidebar is one card floating 12px in from the window: the cluster rail and
 the panel side by side. The row you are on fills with the `nav-pill` utility (a
 lime gradient with an ink label, lit by `aria-current`), and the row under the
 pointer takes a tint of it (`rail-hover`), so only one row reads as current. The
-rail's current cluster carries the `rail-arc` corner.
+rail's current cluster carries the `rail-arc` corner. The rail holds the first
+eight clusters; a **+N** chip under them counts the rest and opens the cluster
+switcher. It is solid, and the dashed plus below it registers a cluster.
 
 A page's body has one of two widths, and the address decides which
 (`lib/pageWidth.ts`), never the page. A cluster's resource lists, Workloads and
