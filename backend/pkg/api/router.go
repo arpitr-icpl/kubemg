@@ -1334,6 +1334,9 @@ func NewRouter(opts Options) *gin.Engine {
 			// validated components and read down the same impersonated tunnel.
 			resources.GET("/custom", s.listCustomResources)
 
+			// cert-manager's Certificates, from their status. Never a Secret.
+			resources.GET("/certificates", s.listCertificates)
+
 			// Alarms on an object: PrometheusRules KubeMG wrote, read and written
 			// as the caller, so the cluster's RBAC decides who may create one.
 			// Under /resources so a write invalidates this cluster's read cache.

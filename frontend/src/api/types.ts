@@ -3602,6 +3602,43 @@ export interface FiringAlert {
   can_silence: boolean
 }
 
+export type CertificateState =
+  | 'expired'
+  | 'renewal_late'
+  | 'not_ready'
+  | 'expiring'
+  | 'renews'
+  | 'fine'
+
+/** One cert-manager Certificate that is in the window or has a problem. */
+export interface CertificateLine {
+  namespace: string
+  name: string
+  state: Exclude<CertificateState, 'fine'>
+  /** Missing when nothing has been issued yet. */
+  not_after?: string
+  renewal_time?: string
+  /** The first few DNS names; `name_count` is how many there are. */
+  names: string[]
+  name_count: number
+  issuer: string
+  message?: string
+}
+
+export interface ClusterCertificates {
+  /** False when cert-manager is missing or its objects may not be read. */
+  available: boolean
+  reason?: string
+  scoped: boolean
+  days: number
+  /** Every certificate read, by state. A state with none is missing. */
+  counts: Partial<Record<CertificateState, number>>
+  total: number
+  /** The worst first, and only the first 50. */
+  items: CertificateLine[]
+  truncated?: boolean
+}
+
 export interface FiringAlertsResponse {
   alerts: FiringAlert[]
   endpoint: string

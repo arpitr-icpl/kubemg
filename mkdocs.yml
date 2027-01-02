@@ -118,6 +118,7 @@ nav:
           - Helm: clusters/helm.md
           - Events timeline: clusters/events.md
           - Node capacity: clusters/capacity.md
+          - Certificates: clusters/certificates.md
           - Cost & waste: clusters/waste.md
           - GitOps sync state: clusters/gitops.md
           - Security posture: clusters/security-posture.md

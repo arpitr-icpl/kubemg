@@ -6,7 +6,7 @@ import { Login } from './pages/Login'
 import { PasswordExpired } from './pages/PasswordExpired'
 import { adminPages, pages, rarePages } from './pages/registry'
 import type { ClusterPage } from './lib/navigation'
-import { DEFAULT_RESOURCE } from './lib/navigation'
+import { CERTIFICATES_HOME, DEFAULT_RESOURCE } from './lib/navigation'
 import type { LazyPage } from './lib/lazyPage'
 import { forgetReturnTo, rememberReturnTo, returnTo } from './lib/returnTo'
 import { AuthProvider } from './state/AuthProvider'
@@ -31,6 +31,7 @@ const {
   ClusterIntegrations,
   ClusterSummary,
   EventsTimeline,
+  Certificates,
   Explore,
   GitOps,
   IssuedCredentials,
@@ -319,6 +320,14 @@ export default function App() {
                 discovered CRD's key (`crd:group/version/plural`) carries
                 slashes of its own that one segment cannot hold. */}
 
+            <Route
+              path={CERTIFICATES_HOME}
+              element={
+                <RequireAuth>
+                  <Certificates />
+                </RequireAuth>
+              }
+            />
             {/* Registered before /clusters/:id so "new" is never read as an id. */}
             <Route
               path="/clusters/new"

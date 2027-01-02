@@ -93,6 +93,9 @@ export type ClusterSlot =
   | { kind: 'namespace'; name: string }
   | { kind: 'resource'; key: string }
 
+/** Certificates close to expiry, across every cluster the person may see. */
+export const CERTIFICATES_HOME = '/fleet/certificates'
+
 /** What every cluster opens on when it has nothing to read through. */
 export const DEFAULT_PAGE: ClusterPage = 'dashboard'
 

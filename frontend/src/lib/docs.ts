@@ -41,6 +41,7 @@ export const DOCS = {
   /** The page behind each page subtitle's Learn more. */
   pages: {
     capacity: 'clusters/capacity.md',
+    certificates: 'clusters/certificates.md',
     events: 'clusters/events.md',
     gitops: 'clusters/gitops.md',
     security: 'clusters/security-posture.md',

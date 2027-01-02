@@ -43,6 +43,7 @@ import type {
   AuditQuery,
   AuditSummary,
   Cluster,
+  ClusterCertificates,
   ClusterCapacity,
   ClusterListResponse,
   ClusterNode,
@@ -2916,6 +2917,18 @@ export async function fetchFiringAlerts(
       name: filter.name || undefined,
     },
   })
+  return data
+}
+
+/** fetchClusterCertificates reads one cluster's line on the certificates page. */
+export async function fetchClusterCertificates(
+  clusterId: number,
+  days: number,
+): Promise<ClusterCertificates> {
+  const { data } = await http.get<ClusterCertificates>(
+    `/clusters/${clusterId}/resources/certificates`,
+    { params: { all_namespaces: true, days } },
+  )
   return data
 }
 
