@@ -174,12 +174,12 @@ func (s *server) assignPermission(c *gin.Context) {
 		s.failChange(c, change, http.StatusInternalServerError, "could not load the cluster")
 		return
 	}
+	change.cluster = cluster
+
 	if req.K8sRole == db.K8sRoleCustom && !cluster.UsesAgent() {
 		s.failChange(c, change, http.StatusConflict, customNeedsAgentReason)
 		return
 	}
-
-	change.cluster = cluster
 
 	out := permissionResponse{
 		SubjectType: req.SubjectType,

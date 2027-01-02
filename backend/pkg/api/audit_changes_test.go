@@ -234,6 +234,73 @@ func TestRefusedAndFailedChangesAreRecordedOnce(t *testing.T) {
 	}
 }
 
+// Each refusal the custom role has, and the grant that works, leaves one row that
+// says what was asked for. A refusal met after the cluster was read names it.
+func TestEachCustomRoleAttemptIsRecordedOnce(t *testing.T) {
+	env, auditor := newRefusalEnv(t)
+	token := env.tokenFor(t, env.store.addUser("admin", "pw", db.RoleAdmin))
+	ada := env.store.addUser("ada", "pw", db.RoleUser)
+	team := env.store.addGroup("Payments Team")
+	nameless := env.store.addGroup("Legacy")
+	nameless.K8sName = ""
+	agent := env.store.addAgentCluster("edge", db.EnvDev, "agent-token")
+	direct := env.store.addCluster("prod-eu", db.EnvProd)
+
+	for _, tc := range []struct {
+		name        string
+		route       string
+		subjectType string
+		subjectID   uint
+		cluster     *db.Cluster
+		verb        string
+		status      int
+		object      string
+		recordedOn  string
+	}{
+		{"to a user", "assign", "user", ada.ID, agent, verbPermissionAssign, 400, "user #" + itoa(ada.ID), ""},
+		{"on a direct cluster", "assign", "group", team.ID, direct, verbPermissionAssign, 409, "group #" + itoa(team.ID), "prod-eu"},
+		{"to a group with no Kubernetes name", "assign", "group", nameless.ID, agent, verbPermissionAssign, 409, "group Legacy", "edge"},
+		{"to a group on an agent cluster", "assign", "group", team.ID, agent, verbPermissionAssign, 200, "group Payments Team", "edge"},
+		{"revoked", "revoke", "group", team.ID, agent, verbPermissionRevoke, 204, "group Payments Team", "edge"},
+		{"revoked twice", "revoke", "group", team.ID, agent, verbPermissionRevoke, 404, "group Payments Team", "edge"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			auditor.reset()
+			rec := env.do(t, http.MethodPost, "/api/v1/permissions/"+tc.route, token, map[string]any{
+				"subject_type": tc.subjectType, "subject_id": tc.subjectID, "cluster_id": tc.cluster.ID, "k8s_role": "custom",
+			})
+			if rec.Code != tc.status {
+				t.Fatalf("expected %d, got %d (%s)", tc.status, rec.Code, rec.Body.String())
+			}
+			event, details := onlyChange(t, auditor, tc.verb, tc.status)
+			if event.Name != tc.object || event.Cluster != tc.recordedOn || event.Username != "admin" {
+				t.Errorf("the record is about %q on %q by %q, want %q on %q by admin",
+					event.Name, event.Cluster, event.Username, tc.object, tc.recordedOn)
+			}
+			expectDetails(t, details, map[string]string{"cluster_id": itoa(tc.cluster.ID)})
+			// A revoke that found nothing has no role to name.
+			if tc.status != http.StatusNotFound {
+				expectDetails(t, details, map[string]string{"role": "custom", "namespaces": "*"})
+			}
+		})
+	}
+}
+
+// An application's target on a cluster does not keep the cluster from being
+// removed, and adds no row of its own.
+func TestDeletingAClusterWithApplicationTargetsIsRecordedOnce(t *testing.T) {
+	env := newAppEnv(t)
+	env.audit.reset()
+	rec := env.do(t, http.MethodDelete, "/api/v1/clusters/"+itoa(env.edge.ID), env.adminToken, nil)
+	if rec.Code != http.StatusNoContent {
+		t.Fatalf("delete: %d (%s)", rec.Code, rec.Body.String())
+	}
+	event, _ := onlyChange(t, env.audit, verbClusterDelete, http.StatusNoContent)
+	if event.Name != secretClusterName || event.Cluster != secretClusterName || event.ClusterID != env.edge.ID {
+		t.Errorf("the record must name the cluster, got %+v", event)
+	}
+}
+
 // A request with no session has nobody to put on the row.
 func TestAChangeWithNoSessionIsNotRecorded(t *testing.T) {
 	env, auditor := newRefusalEnv(t)
