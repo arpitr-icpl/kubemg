@@ -98,6 +98,8 @@ func Migrate(gdb *gorm.DB) error {
 		&SMTPConfig{},
 		&AIModelConfig{},
 		&AIUsage{},
+		&Replica{},
+		&AgentTunnel{},
 	); err != nil {
 		return fmt.Errorf("automigrate: %w", err)
 	}

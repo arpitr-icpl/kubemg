@@ -391,6 +391,10 @@ type AgentState struct {
 // move the cluster's health, which is what makes the registration wizard's
 // pending -> healthy transition happen without anyone pressing "check".
 func (s *Store) UpdateClusterAgent(ctx context.Context, id uint, state AgentState) error {
+	return updateClusterAgent(s.gdb.WithContext(ctx), id, state)
+}
+
+func updateClusterAgent(gdb *gorm.DB, id uint, state AgentState) error {
 	fields := map[string]any{
 		"last_checked_at": state.At,
 		"status_message":  state.StatusMessage,
@@ -412,7 +416,7 @@ func (s *Store) UpdateClusterAgent(ctx context.Context, id uint, state AgentStat
 		fields["agent_connected_at"] = nil
 	}
 
-	res := s.gdb.WithContext(ctx).Model(&Cluster{}).Where("id = ?", id).Updates(fields)
+	res := gdb.Model(&Cluster{}).Where("id = ?", id).Updates(fields)
 	if res.Error != nil {
 		return fmt.Errorf("update cluster agent: %w", res.Error)
 	}
@@ -454,6 +458,9 @@ func (s *Store) DeleteCluster(ctx context.Context, id uint) error {
 		}
 		if err := deleteClusterVulnScanning(tx, id); err != nil {
 			return err
+		}
+		if err := tx.Where("cluster_id = ?", id).Delete(&AgentTunnel{}).Error; err != nil {
+			return fmt.Errorf("delete agent tunnel: %w", err)
 		}
 		// Access requests go with the cluster they are about. The audit trail keeps
 		// the record of who approved what; what must not survive is a row still

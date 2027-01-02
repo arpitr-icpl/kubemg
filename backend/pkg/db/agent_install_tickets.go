@@ -82,6 +82,13 @@ func (s *Store) RotateClusterAgentToken(ctx context.Context, clusterID uint, tok
 		if err := tx.Where("cluster_id = ?", clusterID).Delete(&AgentInstallTicket{}).Error; err != nil {
 			return fmt.Errorf("withdraw agent install tickets: %w", err)
 		}
+		// The replica holding the old token's tunnel finds its row released, and
+		// closes it when claiming it again is refused.
+		if err := tx.Model(&AgentTunnel{}).
+			Where("cluster_id = ? AND released_at IS NULL", clusterID).
+			Update("released_at", gorm.Expr("clock_timestamp()")).Error; err != nil {
+			return fmt.Errorf("release the agent tunnel: %w", err)
+		}
 		return nil
 	})
 }
