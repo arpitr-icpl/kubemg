@@ -20,12 +20,12 @@ function status(code: number, error: string) {
   return err
 }
 
-function open(k8sName = 'sdl', namespaces = ['payments']) {
+function open(k8sName = 'shipping', namespaces = ['payments']) {
   return render(
     <ConfirmProvider>
     <TeamRoleSheet
       clusterId={7}
-      groupName="SDL team"
+      groupName="Shipping team"
       k8sName={k8sName}
       clusterName="prod-eu"
       initialNamespaces={namespaces}
@@ -42,14 +42,14 @@ describe('TeamRoleSheet', () => {
   it('shows the Role and the binding to the team name, and the apply line', () => {
     open()
     expect(screen.getByText(/kind: RoleBinding/)).toBeTruthy()
-    expect(screen.getAllByText(/name: kubemg:g:sdl/).length).toBeGreaterThan(0)
+    expect(screen.getAllByText(/name: kubemg:g:shipping/).length).toBeGreaterThan(0)
     expect(screen.getByText('kubectl apply -f team-role.yaml')).toBeTruthy()
   })
 
   it('warns about a shell into every pod until the pods are named', () => {
     open()
     expect(screen.getByText(/pods\/exec without resource names/)).toBeTruthy()
-    fireEvent.change(screen.getByLabelText('Resource names'), { target: { value: 'sdl-api-0' } })
+    fireEvent.change(screen.getByLabelText('Resource names'), { target: { value: 'shipping-api-0' } })
     expect(screen.queryByText(/pods\/exec without resource names/)).toBeNull()
     expect(screen.getByText(/Pod names change when a Deployment restarts them/)).toBeTruthy()
   })
@@ -61,7 +61,7 @@ describe('TeamRoleSheet', () => {
   })
 
   it('writes a ClusterRole when no namespace is chosen', () => {
-    open('sdl', [])
+    open('shipping', [])
     expect(screen.getByText(/kind: ClusterRoleBinding/)).toBeTruthy()
   })
 
@@ -74,7 +74,7 @@ describe('TeamRoleSheet', () => {
     expect(await screen.findByText(/rolebindings is forbidden/)).toBeTruthy()
     const kinds = vi.mocked(client.createResourceObject).mock.calls.map((call) => call[1])
     expect(kinds).toEqual(['roles', 'rolebindings'])
-    expect(screen.getByText(/Created Role sdl-shell/)).toBeTruthy()
+    expect(screen.getByText(/Created Role shipping-shell/)).toBeTruthy()
   })
 
   it('updates an object that already exists instead of failing', async () => {
@@ -85,7 +85,7 @@ describe('TeamRoleSheet', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply to the cluster' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Apply' }))
     await waitFor(() => expect(client.updateResourceYaml).toHaveBeenCalledTimes(2))
-    expect(await screen.findByText(/Updated RoleBinding sdl-shell/)).toBeTruthy()
+    expect(await screen.findByText(/Updated RoleBinding shipping-shell/)).toBeTruthy()
   })
 
   it('reports bound, not bound and different from what the cluster says', async () => {
@@ -96,11 +96,11 @@ describe('TeamRoleSheet', () => {
         created_at: '',
         role_kind: 'ClusterRole',
         role_name: 'edit',
-        subjects: [{ kind: 'Group', name: 'kubemg:g:sdl' }],
+        subjects: [{ kind: 'Group', name: 'kubemg:g:shipping' }],
         subject_count: 1,
       },
     ])
-    open('sdl', ['payments'])
+    open('shipping', ['payments'])
     fireEvent.click(screen.getByRole('button', { name: 'Check the cluster' }))
     expect(await screen.findByText(/Bound to a different role/)).toBeTruthy()
     expect(screen.getByText(/ClusterRole edit/)).toBeTruthy()

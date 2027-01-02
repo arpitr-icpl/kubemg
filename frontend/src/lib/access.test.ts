@@ -144,17 +144,17 @@ describe('a team group', () => {
 describe('a custom grant', () => {
   const custom = (team_groups: string[]) => ({
     k8s_role: 'custom' as const,
-    namespaces: ['sdl'],
-    scopes: [{ role: 'custom' as const, namespaces: ['sdl'], source: 'group', team_groups }],
+    namespaces: ['shipping'],
+    scopes: [{ role: 'custom' as const, namespaces: ['shipping'], source: 'group', team_groups }],
   })
 
   it('offers a write where its team is asserted, for the cluster to decide', () => {
-    expect(mayWrite(custom(['kubemg:g:sdl']), 'sdl')).toBe(true)
-    expect(mayWrite(custom(['kubemg:g:sdl']), 'other')).toBe(false)
+    expect(mayWrite(custom(['kubemg:g:shipping']), 'shipping')).toBe(true)
+    expect(mayWrite(custom(['kubemg:g:shipping']), 'other')).toBe(false)
   })
 
   it('offers nothing while the team is withheld, and is never edit', () => {
-    expect(mayWrite(custom([]), 'sdl')).toBe(false)
-    expect(holdsEdit(custom(['kubemg:g:sdl']), 'sdl')).toBe(false)
+    expect(mayWrite(custom([]), 'shipping')).toBe(false)
+    expect(holdsEdit(custom(['kubemg:g:shipping']), 'shipping')).toBe(false)
   })
 })
