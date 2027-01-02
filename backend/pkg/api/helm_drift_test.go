@@ -217,7 +217,7 @@ func TestHelmDriftOptionsComeFromTheReleaseSecret(t *testing.T) {
 	revision := stored(1, "deployed", "")
 	revision.release["apply_method"] = "ssa"
 	revision.secret["metadata"] = map[string]any{"managedFields": []any{
-		entry("helm", "2026-05-01T10:00:00Z"), entry("helm", "2026-05-01T10:02:00Z"),
+		entry("Helm", "2026-05-01T10:00:00Z"), entry("Helm", "2026-05-01T10:02:00Z"),
 		entry("kubectl-label", "2026-05-09T10:00:00Z"),
 	}}
 	opts := helmDriftOptions(revision)
