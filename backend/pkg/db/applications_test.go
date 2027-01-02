@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 )
@@ -17,7 +18,18 @@ func TestTargetCheck(t *testing.T) {
 		{ClusterID: 1, Namespace: "data", Kind: TargetHelmRelease, Value: "Shop"}:                       false,
 		{ClusterID: 1, Namespace: "data", Kind: TargetObject, Value: "Service./shop"}:                   false,
 		{ClusterID: 1, Namespace: "data", Kind: TargetObject, Value: "Service/a/b"}:                     false,
-		{ClusterID: 1, Namespace: "data", Kind: "label", Value: "app=shop"}:                             false,
+		{ClusterID: 1, Namespace: "data", Kind: "selector", Value: "app=shop"}:                          false,
+		{ClusterID: 1, Namespace: "", Kind: TargetLabel, Value: "app=shop"}:                             false,
+		{ClusterID: 1, Namespace: "data", Kind: TargetLabel, Value: "app=shop"}:                         true,
+		{ClusterID: 1, Namespace: "data", Kind: TargetLabel, Value: "app.kubernetes.io/part-of=shop"}:   true,
+		{ClusterID: 1, Namespace: "data", Kind: TargetLabel, Value: "app="}:                             false,
+		{ClusterID: 1, Namespace: "data", Kind: TargetLabel, Value: "app"}:                              false,
+		{ClusterID: 1, Namespace: "data", Kind: TargetLabel, Value: "=shop"}:                            false,
+		{ClusterID: 1, Namespace: "data", Kind: TargetLabel, Value: "app=sh*p"}:                         false,
+		{ClusterID: 1, Namespace: "data", Kind: TargetLabel, Value: "app=shop,tier=web"}:                false,
+		{ClusterID: 1, Namespace: "data", Kind: TargetLabel, Value: "app=a=b"}:                          false,
+		{ClusterID: 1, Namespace: "data", Kind: TargetLabel, Value: "a/b/c=shop"}:                       false,
+		{ClusterID: 1, Namespace: "data", Kind: TargetLabel, Value: "app=shop "}:                        false,
 	} {
 		if err := value.Check(); (err == nil) != ok {
 			t.Errorf("%+v: %v", value, err)
@@ -170,5 +182,60 @@ func TestApplicationStorePostgres(t *testing.T) {
 	must(store.DeleteApplication(ctx, shop.ID))
 	if err := store.DeleteApplication(ctx, shop.ID); !errors.Is(err, ErrNotFound) {
 		t.Errorf("deleted twice: %v", err)
+	}
+}
+
+// A label target needs what the others have in the same place, read in the same
+// call, and nothing else does.
+func TestLabelRivalsPostgres(t *testing.T) {
+	store, gdb := postgresStore(t)
+	ctx := context.Background()
+	user, clusters := seedTeam(t, gdb)
+	at := func(cluster int, namespace, kind, value string) ApplicationTarget {
+		return ApplicationTarget{ClusterID: clusters[cluster].ID, Namespace: namespace, Kind: kind, Value: value}
+	}
+	ids := map[string]uint{}
+	for name, targets := range map[string][]ApplicationTarget{
+		"shop": {at(0, "data", TargetLabel, "app=shop"), at(1, "data", TargetHelmRelease, "shop")},
+		"pay": {at(0, "data", TargetHelmRelease, "pay"), at(0, "data", TargetLabel, "team=pay"),
+			at(0, "other", TargetHelmRelease, "pay"), at(1, "data", TargetHelmRelease, "pay")},
+	} {
+		app := &Application{Name: name}
+		if err := store.CreateApplication(ctx, app); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.SetApplicationTargets(ctx, app.ID, targets); err != nil {
+			t.Fatal(err)
+		}
+		ids[name] = app.ID
+		for _, cluster := range clusters[:2] {
+			if _, err := store.SetApplicationAccess(ctx, &ApplicationAccess{ApplicationID: app.ID, ClusterID: cluster.ID,
+				UserID: &user.ID, Level: "logs"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	grants, err := store.ApplicationGrants(ctx, user.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string][]string{}
+	for _, grant := range grants {
+		if grant.Rivals == nil {
+			t.Errorf("%s on %d was not looked up", grant.Name, grant.ClusterID)
+		}
+		for _, rival := range grant.Rivals {
+			if rival.ApplicationID == grant.ApplicationID {
+				t.Errorf("%s is its own rival", grant.Name)
+			}
+			key := grant.Name + " " + rival.Namespace
+			got[key] = append(got[key], rival.Value)
+		}
+	}
+	for _, values := range got {
+		slices.Sort(values)
+	}
+	if len(got) != 2 || !slices.Equal(got["shop data"], []string{"pay", "team=pay"}) || !slices.Equal(got["pay data"], []string{"app=shop"}) {
+		t.Errorf("rivals: %v", got)
 	}
 }

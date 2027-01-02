@@ -15,9 +15,9 @@ CREATE TABLE IF NOT EXISTS applications (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_applications_name ON applications (name);
 
--- kind is "helm_release" (value is the release's name) or "object" (value is
--- Kind.group/name). The unique index leaves the application out on purpose:
--- nothing belongs to two of them.
+-- kind is "helm_release" (value is the release's name), "object" (value is
+-- Kind.group/name) or "label" (value is key=value). The unique index leaves the
+-- application out on purpose: nothing belongs to two of them.
 CREATE TABLE IF NOT EXISTS application_targets (
     id             bigserial PRIMARY KEY,
     application_id bigint       NOT NULL,

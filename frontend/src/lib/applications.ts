@@ -55,6 +55,7 @@ export function describeTarget({ kind, value }: Pick<ApplicationTargetInput, 'ki
   type: string
 } {
   if (kind === 'helm_release') return { name: value, type: 'Helm release' }
+  if (kind === 'label') return { name: value, type: 'Label' }
   const slash = value.indexOf('/')
   const address = value.slice(0, slash)
   const dot = address.indexOf('.')

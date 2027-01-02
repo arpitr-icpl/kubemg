@@ -4013,12 +4013,15 @@ export interface ApplicationRef {
   name: string
 }
 
-/** What an application is made of: a Helm release, or one object by its name. */
+/** What an application is made of: a Helm release, one object by its name, or a label. */
 export interface ApplicationTargetInput {
   cluster_id: number
   namespace: string
-  kind: 'helm_release' | 'object'
-  /** The release's name, or `Kind.group/name`, or `Kind/name` with no API group. */
+  kind: 'helm_release' | 'object' | 'label'
+  /**
+   * The release's name, or `Kind.group/name` (`Kind/name` with no API group), or
+   * `key=value`.
+   */
   value: string
 }
 
@@ -4061,6 +4064,17 @@ export interface ApplicationCandidates {
   releases: Array<{ name: string; namespace: string; application: ApplicationRef | null }>
   /** Top objects no application owns. */
   objects: Array<{ kind: string; group: string; name: string; namespace: string }>
+  /**
+   * What carries the label that was asked about. `application` is another one that
+   * already has the object, so the label does not reach it.
+   */
+  matches?: Array<{
+    kind: string
+    group: string
+    name: string
+    namespace: string
+    application: ApplicationRef | null
+  }>
   /** Something could not be read, so the lists are short. */
   incomplete: boolean
   reason: string

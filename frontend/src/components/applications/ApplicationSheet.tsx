@@ -15,6 +15,7 @@ import { useResult } from '../../state/result-context'
 import { Button, EmptyState, Field, IconButton, Notice, Sheet, TextInput } from '../primitives'
 import { CandidateFinder, IncompleteNotice } from './CandidateFinder'
 import type { Found } from './CandidateFinder'
+import { LabelPicker } from './LabelPicker'
 
 /** A target before the server has given it an id. */
 type Picked = Omit<ApplicationTarget, 'id'>
@@ -54,12 +55,14 @@ export function ApplicationSheet({
 
   const name = typed ?? (picked[0] ? describeTarget(picked[0]).name : '')
   // The ticks already show what a new application holds, unless some of it is
-  // from a place that is no longer on screen.
+  // from a place that is no longer on screen, or a label, which is no tick.
   const listed =
     application !== null ||
     picked.some(
       (target) =>
-        target.cluster_id !== found?.cluster.id || target.namespace !== found.namespace,
+        target.kind === 'label' ||
+        target.cluster_id !== found?.cluster.id ||
+        target.namespace !== found.namespace,
     )
   const keys = new Set(picked.map(targetKey))
   const before = application?.targets ?? []
@@ -79,7 +82,7 @@ export function ApplicationSheet({
     event.preventDefault()
     if (busy) return
     if (!application && picked.length === 0) {
-      setError(found ? 'Tick at least one release or object.' : 'Choose a namespace first.')
+      setError(found ? 'Tick a release or an object, or add a label.' : 'Choose a namespace first.')
       return
     }
     if (!name.trim()) {
@@ -297,6 +300,14 @@ function Choices({
       ) : null}
       <ChoiceList title={`Helm releases in ${where}`} choices={releases} keys={keys} onToggle={onToggle} />
       <ChoiceList title={`Other objects in ${where}`} choices={objects} keys={keys} onToggle={onToggle} />
+      <LabelPicker
+        key={where}
+        cluster={cluster}
+        namespace={namespace}
+        applicationId={application?.id ?? null}
+        added={(value) => keys.has(targetKey({ ...at, namespace, kind: 'label', value }))}
+        onAdd={(value) => onToggle({ ...at, namespace, kind: 'label', value })}
+      />
     </>
   )
 }

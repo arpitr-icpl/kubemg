@@ -19,9 +19,10 @@ import (
  * Which application owns an object.
  *
  * The controller owner is followed upward, checking the uid at each step, and
- * the object at the top says which Helm release made it. A label is never read:
- * anybody who can make a pod can put any label on it. Whatever cannot be
- * followed to the end is not owned, and what is not owned is refused.
+ * the object at the top says which Helm release made it. A label counts only
+ * where an administrator made it a target, and only on the object at the top: a
+ * pod's own labels say nothing when something controls the pod. Whatever cannot
+ * be followed to the end is not owned, and what is not owned is refused.
  *
  * The owners are read under kubemg's own identity, because the caller may not
  * be able to read them, and only their metadata is asked for.
@@ -46,6 +47,8 @@ type objectMeta struct {
 	Release, ReleaseNamespace         string
 	Helm                              helmClaim
 	Owner                             ownerRef
+	// Labels are kept for an object nothing controls, and left out for any other.
+	Labels map[string]string
 }
 
 // helmClaim is what an object's Helm annotations amount to.
@@ -94,6 +97,8 @@ func metaOf(kind, group string, meta metav1.ObjectMeta) objectMeta {
 	if owner := metav1.GetControllerOfNoCopy(&meta); owner != nil {
 		group, version := splitAPIVersion(owner.APIVersion)
 		out.Owner = ownerRef{Kind: owner.Kind, Group: group, Version: version, Name: owner.Name, UID: string(owner.UID)}
+	} else {
+		out.Labels = meta.Labels
 	}
 	return out
 }
@@ -406,6 +411,52 @@ func targetOwns(target db.ApplicationTarget, clusterID uint, namespace string, t
 	case db.TargetObject:
 		return top.Namespace == namespace && (top.Helm == helmNone || top.Helm == helmElsewhere) &&
 			db.ObjectTarget(top.Kind, top.Group, top.Name) == target.Value
+	case db.TargetLabel:
+		// An object of no namespace is shared by all of them, and one whose
+		// release cannot be said may be another application's.
+		key, want, ok := strings.Cut(target.Value, "=")
+		value, labelled := top.Labels[key]
+		return ok && labelled && want != "" && value == want && top.Namespace == namespace && top.Helm != helmUnclear
+	}
+	return false
+}
+
+// claim is how an application comes to own an object.
+type claim int
+
+const (
+	claimNone claim = iota
+	// claimLabel counts only when no other application has a claim of any kind.
+	claimLabel
+	// claimNamed is a release or an object by its name. No two applications can
+	// have one on the same object.
+	claimNamed
+)
+
+func claimOf(targets []db.ApplicationTarget, clusterID uint, namespace string, top objectMeta) claim {
+	best := claimNone
+	for _, target := range targets {
+		if !targetOwns(target, clusterID, namespace, top) {
+			continue
+		}
+		if target.Kind != db.TargetLabel {
+			return claimNamed
+		}
+		best = claimLabel
+	}
+	return best
+}
+
+// grantOwns reports whether access to an application reaches a top object. Two
+// applications that match it by label both lose it: to choose one would show an
+// object to people its other application never chose. What the others have must
+// have been looked up, or a label reaches nothing.
+func grantOwns(grant db.ApplicationGrant, clusterID uint, namespace string, top objectMeta) bool {
+	switch claimOf(grant.Targets, clusterID, namespace, top) {
+	case claimNamed:
+		return true
+	case claimLabel:
+		return grant.Rivals != nil && claimOf(grant.Rivals, clusterID, namespace, top) == claimNone
 	}
 	return false
 }
@@ -416,9 +467,7 @@ func owningGrant(grants []db.ApplicationGrant, clusterID uint, namespace string,
 	var best db.ApplicationGrant
 	found := false
 	for _, grant := range grants {
-		if grant.ClusterID != clusterID || !slices.ContainsFunc(grant.Targets, func(target db.ApplicationTarget) bool {
-			return targetOwns(target, clusterID, namespace, top)
-		}) {
+		if grant.ClusterID != clusterID || !grantOwns(grant, clusterID, namespace, top) {
 			continue
 		}
 		if !found || (best.Level != db.ApplicationLevelViewer && grant.Level == db.ApplicationLevelViewer) {
@@ -433,21 +482,43 @@ type TopObject struct {
 	Kind, Group, Name, Namespace string
 	Release, ReleaseNamespace    string
 	helm                         helmClaim
+	labels                       map[string]string
 }
 
 func (m objectMeta) asTop() TopObject {
 	return TopObject{Kind: m.Kind, Group: m.Group, Name: m.Name, Namespace: m.Namespace,
-		Release: m.Release, ReleaseNamespace: m.ReleaseNamespace, helm: m.Helm}
+		Release: m.Release, ReleaseNamespace: m.ReleaseNamespace, helm: m.Helm, labels: m.Labels}
 }
 
-// Owned reports whether any of these targets is what the object belongs to. It is
-// the proxy's own decision, so what is offered and saved is what then gives access.
+func (o TopObject) meta() objectMeta {
+	return objectMeta{Kind: o.Kind, Group: o.Group, Namespace: o.Namespace, Name: o.Name,
+		Release: o.Release, ReleaseNamespace: o.ReleaseNamespace, Helm: o.helm, Labels: o.labels}
+}
+
+// Owned reports whether any of these targets matches the object. It is the
+// proxy's own decision, so what is offered and saved is what then gives access.
+// Whether another application takes it away again is Application's to say.
 func (o TopObject) Owned(clusterID uint, targets []db.ApplicationTarget) bool {
-	top := objectMeta{Kind: o.Kind, Group: o.Group, Namespace: o.Namespace, Name: o.Name,
-		Release: o.Release, ReleaseNamespace: o.ReleaseNamespace, Helm: o.helm}
-	return slices.ContainsFunc(targets, func(target db.ApplicationTarget) bool {
-		return targetOwns(target, clusterID, o.Namespace, top)
-	})
+	return claimOf(targets, clusterID, o.Namespace, o.meta()) != claimNone
+}
+
+// Application is the one application an object belongs to, or nil: the one that
+// names it, or else the only one whose label it carries. It is grantOwns, asked
+// of every application at once.
+func (o TopObject) Application(clusterID uint, apps []db.Application) *db.Application {
+	var labelled []*db.Application
+	for i := range apps {
+		switch claimOf(apps[i].Targets, clusterID, o.Namespace, o.meta()) {
+		case claimNamed:
+			return &apps[i]
+		case claimLabel:
+			labelled = append(labelled, &apps[i])
+		}
+	}
+	if len(labelled) != 1 {
+		return nil
+	}
+	return labelled[0]
 }
 
 // TargetTop finds what stands at the top of the object a target names, which is

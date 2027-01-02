@@ -10,6 +10,7 @@ An application is a name and a list of items. Administrators keep it at **Admin 
 | --- | --- |
 | Helm release | Everything the release made in the namespace it is installed in, and what those objects control |
 | Single object | That object, and what it controls. For things Helm did not install, or that a release in another namespace made |
+| Label | Every object in that one namespace that carries exactly this label, and what those objects control. See [Access by label](#access-by-label) |
 
 - An item belongs to one application or to none.
 - A release wins over a single object. An object that a release in the same namespace owns cannot be added by itself. If a release takes over an object later, the object item stops giving access.
@@ -19,11 +20,31 @@ An application is a name and a list of items. Administrators keep it at **Admin 
 
 ## How kubemg decides what belongs
 
-For each object kubemg follows the owner upward: from a pod to its ReplicaSet, then to its Deployment, or to an operator's own resource. The object at the top must carry Helm's annotations `meta.helm.sh/release-name` and `meta.helm.sh/release-namespace`, or be the single object you added.
+For each object kubemg follows the owner upward: from a pod to its ReplicaSet, then to its Deployment, or to an operator's own resource. The object at the top must carry Helm's annotations `meta.helm.sh/release-name` and `meta.helm.sh/release-namespace`, be the single object you added, or carry a label you added.
 
-- **Labels are never trusted.** A pod with another application's labels does not join it.
+- **Labels count only where you add one.** Without a label item, kubemg does not look at labels at all. With one, it looks only at the object at the top. The labels of a pod that something controls say nothing.
 - **No clear answer means refused.** This covers an owner that is missing or cannot be read, and a chain of more than eight owners.
 - **Annotations are trusted.** Anyone who can edit objects in the namespace can change them, and so change what an application covers.
+
+## Access by label
+
+A label item is one `key=value` in one namespace, for example `app.kubernetes.io/part-of=shop`. Use it when an application is made of many objects that no single Helm release covers, and new ones should join by themselves.
+
+!!! danger "Whoever can edit labels decides who sees what"
+    Anyone who can create objects in the namespace, or edit their labels, can change what a label item covers. That includes CI pipelines, operators and everybody with an `edit` grant there. By adding the label to an object they show its logs to everybody who has the application. By removing it they hide the object. kubemg is not asked and the application does not change, so nothing about it appears under `application-targets` in the audit trail.
+
+    Use a Helm release or a single object where that is not acceptable. Use a label only where you trust everybody who can write in the namespace.
+
+The limits on a label item:
+
+- **Exact matches only.** Key and value are compared as written, upper and lower case included. There are no wildcards, no lists of values, no `!=`, and no label without a value.
+- **One namespace.** There is no way to write a label item for a whole cluster. An object that belongs to no namespace is never matched.
+- **The object at the top must carry it.** That is the Deployment, StatefulSet, CronJob or operator's resource, not its pods. Labels under `spec.template` do not count. A Service or an Ingress is an object at the top itself and needs the label too.
+- **A label gives way.** An object whose Helm release or name is an item of another application belongs to that application only.
+- **Two labels cancel out.** An object that matches label items of two applications belongs to neither, also for a person who has both. To settle it, add the object or its release to one of them.
+- **Unclear Helm annotations still refuse.** An object with only one of Helm's two annotations is nobody's.
+
+**Check** in the form lists what the label matches at that moment, and what another application already has. It cannot show what will carry the label tomorrow. A label that is added or removed counts within about 5 seconds, and an open log ends within 30.
 
 ## Who has access, and how much
 

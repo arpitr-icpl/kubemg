@@ -521,7 +521,7 @@ it('keeps the form and adds nothing when the application itself is refused', asy
   await find()
   await sheet.findByLabelText('shop')
   fireEvent.click(sheet.getByRole('button', { name: 'Create application' }))
-  expect(sheet.getByText('Tick at least one release or object.')).toBeTruthy()
+  expect(sheet.getByText('Tick a release or an object, or add a label.')).toBeTruthy()
   expect(sent).toEqual([])
   fireEvent.click(sheet.getByLabelText('shop'))
   fireEvent.click(sheet.getByRole('button', { name: 'Create application' }))
@@ -567,4 +567,42 @@ it('creates once however often it is pressed, and gives access once', async () =
   expect(sent.slice(3)).toEqual([
     { method: 'POST', path: '/applications/3/access', body: { cluster_id: 7, user_id: 5, level: 'logs', expires_at: undefined } },
   ])
+})
+
+it('adds a label only after showing what it matches and who can change that', async () => {
+  const sheet = await startCreating()
+  await find(
+    candidates({
+      matches: [
+        { kind: 'Deployment', group: 'apps', name: 'web', namespace: 'team', application: null },
+        { kind: 'Pod', group: '', name: 'both', namespace: 'team', application: { id: 4, name: 'Payments' } },
+      ],
+    }),
+  )
+  await sheet.findByLabelText('Label')
+  expect(sheet.queryByRole('button', { name: 'Add this label' })).toBeNull()
+  type('Label', ' app=shop ')
+  fireEvent.keyDown(sheet.getByLabelText('Label'), { key: 'Enter' })
+
+  const matches = await sheet.findByRole('list', { name: 'Objects with app=shop' })
+  expect(matches.textContent).toContain('web Deployment (apps)')
+  expect(matches.textContent).toContain('both Not included: also in Payments')
+  expect(sheet.getByText(/Anyone who can edit labels in team can change who sees what/)).toBeTruthy()
+  expect(looks().at(-1)?.[1]).toEqual({
+    params: { namespace: 'team', label: 'app=shop', application: undefined },
+  })
+  expect(sent).toEqual([])
+
+  press('Add this label')
+  expect(sheet.getByRole('region', { name: 'In this application' }).textContent).toContain('app=shop')
+  // Typing another one takes the answer about the first away.
+  type('Label', 'app=pay')
+  expect(sheet.queryByRole('list', { name: 'Objects with app=shop' })).toBeNull()
+
+  type('Name', 'shop')
+  fireEvent.click(sheet.getByRole('button', { name: 'Create application' }))
+  await waitFor(() => expect(sent).toHaveLength(2))
+  expect(sent[1].body).toEqual({
+    targets: [{ cluster_id: 7, namespace: 'team', kind: 'label', value: 'app=shop' }],
+  })
 })

@@ -711,7 +711,7 @@ const maxReleasePages = 40
 
 // applicationCandidates lists what in a namespace could be made part of an
 // application: its Helm releases, and the objects at the top that no release and
-// no application accounts for.
+// no application accounts for. Given a label, it also lists what carries it.
 func (s *server) applicationCandidates(c *gin.Context) {
 	user, ok := s.currentUser(c)
 	if !ok {
@@ -725,6 +725,13 @@ func (s *server) applicationCandidates(c *gin.Context) {
 	if !db.IsNamespaceName(namespace) {
 		c.JSON(http.StatusBadRequest, gin.H{"error": "name the namespace to look in"})
 		return
+	}
+	label := db.ApplicationTarget{ClusterID: id, Namespace: namespace, Kind: db.TargetLabel, Value: strings.TrimSpace(c.Query("label"))}
+	if label.Value != "" {
+		if err := label.Check(); err != nil {
+			c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+			return
+		}
 	}
 	ctx := c.Request.Context()
 	cluster, err := s.store.ClusterByID(ctx, id)
@@ -777,13 +784,45 @@ func (s *server) applicationCandidates(c *gin.Context) {
 		self := db.ApplicationTarget{ClusterID: id, Namespace: namespace, Kind: db.TargetObject,
 			Value: db.ObjectTarget(top.Kind, top.Group, top.Name)}
 		if self.Check() != nil || !top.Owned(id, []db.ApplicationTarget{self}) ||
-			slices.ContainsFunc(apps, func(app db.Application) bool { return top.Owned(id, app.Targets) }) {
+			top.Application(id, apps) != nil {
 			continue
 		}
 		objects = append(objects, objectCandidate{top.Kind, top.Group, top.Name, top.Namespace})
 	}
-	c.JSON(http.StatusOK, gin.H{"releases": releases, "objects": objects,
-		"incomplete": len(reasons) > 0, "reason": strings.Join(reasons, " ")})
+	answer := gin.H{"releases": releases, "objects": objects,
+		"incomplete": len(reasons) > 0, "reason": strings.Join(reasons, " ")}
+	if label.Value != "" {
+		answer["matches"] = labelMatches(tops, label, apps, c.Query("application"))
+	}
+	c.JSON(http.StatusOK, answer)
+}
+
+// labelMatch is an object that carries the label somebody is thinking of using.
+type labelMatch struct {
+	objectCandidate
+	// Application is the other application that keeps the object from being
+	// reached by this label.
+	Application *applicationRef `json:"application"`
+}
+
+// labelMatches lists what a label target would match now, and which of it another
+// application already has. self is the application being edited, if any.
+func labelMatches(tops []bastion.TopObject, label db.ApplicationTarget, apps []db.Application, self string) []labelMatch {
+	out := []labelMatch{}
+	for _, top := range tops {
+		if !top.Owned(label.ClusterID, []db.ApplicationTarget{label}) {
+			continue
+		}
+		match := labelMatch{objectCandidate: objectCandidate{top.Kind, top.Group, top.Name, top.Namespace}}
+		for _, app := range apps {
+			if strconv.FormatUint(uint64(app.ID), 10) != self && top.Owned(label.ClusterID, app.Targets) {
+				match.Application = &applicationRef{app.ID, app.Name}
+				break
+			}
+		}
+		out = append(out, match)
+	}
+	return out
 }
 
 // releaseNames reads the names of a namespace's Helm releases off the labels of

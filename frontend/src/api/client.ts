@@ -3428,13 +3428,22 @@ export async function removeApplicationAccess(id: number, grantId: number): Prom
   await http.delete(`/applications/${id}/access/${grantId}`)
 }
 
+/**
+ * What a namespace holds that an application could be made of. With a label, also
+ * what carries it; `applicationId` is the application being edited.
+ */
 export async function fetchApplicationCandidates(
   clusterId: number,
   namespace: string,
+  asked?: { label: string; applicationId: number | null },
 ): Promise<ApplicationCandidates> {
   const { data } = await http.get<ApplicationCandidates>(
     `/clusters/${clusterId}/application-candidates`,
-    { params: { namespace } },
+    {
+      params: asked
+        ? { namespace, label: asked.label, application: asked.applicationId ?? undefined }
+        : { namespace },
+    },
   )
   if (!Array.isArray(data.releases) || !Array.isArray(data.objects)) {
     throw new Error('the server answered without the list')

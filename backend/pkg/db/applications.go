@@ -12,11 +12,12 @@ import (
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
+	"k8s.io/apimachinery/pkg/util/validation"
 )
 
 /*
- * An application is a Helm release, or one object and what it owns, inside a
- * namespace it may share with others. Kubernetes RBAC cannot select by owner, so
+ * An application is a Helm release, one object and what it owns, or whatever
+ * carries a label, inside a namespace it may share with others. Kubernetes RBAC cannot select by owner, so
  * access to one is KubeMG's own decision and never the cluster's.
  *
  * That is why it is kept apart from every other grant: AccessForUser does not
@@ -32,6 +33,10 @@ const (
 	// TargetObject is one object and everything it controls, as Kind.group/name.
 	// A core kind has no group: Service/name.
 	TargetObject = "object"
+	// TargetLabel is every object in the namespace that carries one label, as
+	// key=value, and what those control. Only the object at the top is looked at.
+	// It gives way to anything else that owns the object: see AddRivals.
+	TargetLabel = "label"
 )
 
 // What access to an application allows.
@@ -121,8 +126,15 @@ func (t ApplicationTarget) Check() error {
 			(grouped && (len(group) > 253 || !targetGroup.MatchString(group))) {
 			return fmt.Errorf("%q is not an object: write it as Kind.group/name", t.Value)
 		}
+	case TargetLabel:
+		// Kubernetes' own rules for both halves. An empty value is allowed there
+		// and refused here: it would match every label somebody left unfinished.
+		key, value, ok := strings.Cut(t.Value, "=")
+		if !ok || value == "" || len(validation.IsQualifiedName(key)) > 0 || len(validation.IsValidLabelValue(value)) > 0 {
+			return fmt.Errorf("%q is not a label: write it as key=value, with no wildcard", t.Value)
+		}
 	default:
-		return fmt.Errorf("%q is not a target kind: use %s or %s", t.Kind, TargetHelmRelease, TargetObject)
+		return fmt.Errorf("%q is not a target kind: use %s, %s or %s", t.Kind, TargetHelmRelease, TargetObject, TargetLabel)
 	}
 	return nil
 }
@@ -160,6 +172,31 @@ type ApplicationGrant struct {
 	Level         string
 	ExpiresAt     *time.Time
 	Targets       []ApplicationTarget
+	// Rivals are the targets other applications have where this one has a label
+	// target. Nil is "not looked up", and a label target then reaches nothing.
+	Rivals []ApplicationTarget
+}
+
+// AddRivals gives each grant with a label target the targets other applications
+// have in the same places. A label is not a claim nobody else can make: an object
+// can carry two labels, and a release can own what a label also matches. Which of
+// them counts cannot be decided without knowing the others.
+func AddRivals(grants []ApplicationGrant, targets []ApplicationTarget) {
+	for i := range grants {
+		grant := &grants[i]
+		grant.Rivals = []ApplicationTarget{}
+		for _, target := range targets {
+			if target.ApplicationID != grant.ApplicationID && grant.labelledIn(target.ClusterID, target.Namespace) {
+				grant.Rivals = append(grant.Rivals, target)
+			}
+		}
+	}
+}
+
+func (g ApplicationGrant) labelledIn(clusterID uint, namespace string) bool {
+	return slices.ContainsFunc(g.Targets, func(target ApplicationTarget) bool {
+		return target.Kind == TargetLabel && target.ClusterID == clusterID && target.Namespace == namespace
+	})
 }
 
 // Namespaces are the namespaces the application has something in, sorted.
@@ -251,7 +288,35 @@ func (s *Store) ApplicationGrants(ctx context.Context, userID, clusterID uint) (
 	if err != nil {
 		return nil, err
 	}
-	return JoinApplicationGrants(apps, rows, now), nil
+	grants := JoinApplicationGrants(apps, rows, now)
+	rivals, err := s.labelRivals(ctx, grants)
+	if err != nil {
+		return nil, err
+	}
+	AddRivals(grants, rivals)
+	return grants, nil
+}
+
+// labelRivals loads every target in the places these grants have a label target,
+// and nothing when they have none.
+func (s *Store) labelRivals(ctx context.Context, grants []ApplicationGrant) ([]ApplicationTarget, error) {
+	clusters, namespaces := []uint{}, []string{}
+	for _, grant := range grants {
+		for _, target := range grant.Targets {
+			if target.Kind == TargetLabel {
+				clusters, namespaces = append(clusters, target.ClusterID), append(namespaces, target.Namespace)
+			}
+		}
+	}
+	targets := []ApplicationTarget{}
+	if len(clusters) == 0 {
+		return targets, nil
+	}
+	if err := s.gdb.WithContext(ctx).Where("cluster_id IN ? AND namespace IN ?", clusters, namespaces).
+		Find(&targets).Error; err != nil {
+		return nil, fmt.Errorf("list what other applications have there: %w", err)
+	}
+	return targets, nil
 }
 
 // applications loads applications with their targets, by name. A nil ids is all.

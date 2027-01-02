@@ -38,7 +38,15 @@ func (f *fakeStore) ApplicationGrants(_ context.Context, userID, clusterID uint)
 			mine = append(mine, row)
 		}
 	}
-	return db.JoinApplicationGrants(f.apps, mine, time.Now()), nil
+	grants, all := db.JoinApplicationGrants(f.apps, mine, time.Now()), []db.ApplicationTarget{}
+	for _, app := range f.apps {
+		for _, target := range app.Targets {
+			target.ApplicationID = app.ID
+			all = append(all, target)
+		}
+	}
+	db.AddRivals(grants, all)
+	return grants, nil
 }
 
 func (f *fakeApplications) Applications(context.Context) ([]db.Application, error) {

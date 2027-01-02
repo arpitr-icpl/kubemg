@@ -40,7 +40,7 @@ You need to be an administrator, and the cluster must be connected through the a
 
 1. Open **Admin → Applications** and choose **Create application**.
 2. Choose the **Cluster** and the **Namespace**. kubemg lists what it finds there.
-3. Tick the Helm releases that make up the application. You can also tick single objects under **Other objects**.
+3. Tick the Helm releases that make up the application. You can also tick single objects under **Other objects**, or add a label under **By label**. Read [Access by label](../access/applications.md#access-by-label) first: anyone who can edit labels there can change who sees what.
 4. Check the **Name**. It starts as the name of the first thing you ticked.
 5. Choose **Create application**.
 
