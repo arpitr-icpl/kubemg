@@ -223,21 +223,18 @@ func (t *Tunnel) OpenStream(ctx context.Context, open *StreamOpen) (*Stream, *St
 		return nil, nil, err
 	}
 
+	var head *StreamStart
 	select {
-	case head := <-stream.start:
-		if head.Error != "" {
-			stream.Close(nil)
-			// When the agent carries a non-101 status the cluster replied with
-			// an HTTP refusal (401/403/404 …). Return a typed sentinel so the
-			// caller can relay the original code instead of wrapping it in 502.
-			if head.Status != 0 {
-				return nil, nil, &ErrRemoteStatus{Status: head.Status, Message: head.Error}
-			}
-			return nil, nil, fmt.Errorf("agent refused the stream: %s", head.Error)
-		}
-		return stream, head, nil
+	case head = <-stream.start:
 	case <-stream.closed:
-		return nil, nil, ErrStreamClosed
+		// A short stream can start and end before this goroutine runs again, and
+		// select picks at random between two ready channels. The head is queued
+		// before the close, so look for it before saying nothing opened.
+		select {
+		case head = <-stream.start:
+		default:
+			return nil, nil, ErrStreamClosed
+		}
 	case <-t.closed:
 		t.dropStream(id)
 		return nil, nil, ErrTunnelClosed
@@ -248,6 +245,18 @@ func (t *Tunnel) OpenStream(ctx context.Context, open *StreamOpen) (*Stream, *St
 		}
 		return nil, nil, ErrStreamHandshake
 	}
+
+	if head.Error != "" {
+		stream.Close(nil)
+		// When the agent carries a non-101 status the cluster replied with
+		// an HTTP refusal (401/403/404 …). Return a typed sentinel so the
+		// caller can relay the original code instead of wrapping it in 502.
+		if head.Status != 0 {
+			return nil, nil, &ErrRemoteStatus{Status: head.Status, Message: head.Error}
+		}
+		return nil, nil, fmt.Errorf("agent refused the stream: %s", head.Error)
+	}
+	return stream, head, nil
 }
 
 // dropStream deregisters a stream without touching it, so a stream that closed

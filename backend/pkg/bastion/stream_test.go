@@ -1,6 +1,7 @@
 package bastion
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -145,6 +146,46 @@ func TestDeliverRacingCloseNeverPanics(t *testing.T) {
 		}
 		if queued := stream.queued.Load(); queued != 0 {
 			t.Fatalf("after the close, %d bytes are still counted as queued", queued)
+		}
+	}
+}
+
+// A watch that ends at once sends its head and its close together, and both can
+// be waiting by the time OpenStream looks. It opened, and the caller must be told
+// so every time. The unbuffered queue holds OpenStream until both have arrived.
+func TestAStreamThatEndsAtOnceIsStillOpened(t *testing.T) {
+	for i := 0; i < 50; i++ {
+		tunnel := deliveringTunnel()
+		tunnel.out = make(chan []byte)
+		tunnel.queueWait = 10 * time.Second
+
+		opened := make(chan error, 1)
+		go func() {
+			_, head, err := tunnel.OpenStream(context.Background(), &StreamOpen{Method: "GET", Path: "/api/v1/pods"})
+			if err == nil && head.Status != 200 {
+				err = errors.New("the head is not the one sent")
+			}
+			opened <- err
+		}()
+
+		var stream *Stream
+		for stream == nil {
+			tunnel.mu.Lock()
+			for _, one := range tunnel.streams {
+				stream = one
+			}
+			tunnel.mu.Unlock()
+			time.Sleep(time.Millisecond)
+		}
+		stream.start <- &StreamStart{Status: 200}
+		go stream.Close(nil)
+		<-stream.Done()
+		// Two frames leave: the open, and our own close.
+		<-tunnel.out
+		<-tunnel.out
+
+		if err := <-opened; err != nil {
+			t.Fatalf("attempt %d: %v", i+1, err)
 		}
 	}
 }
