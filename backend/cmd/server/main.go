@@ -95,6 +95,12 @@ func main() {
 	if err != nil {
 		log.Fatalf("database connection failed: %v", err)
 	}
+	// Replicas started together take turns at everything from here to the setup
+	// stamp, which is the last thing a boot writes.
+	unlockBoot, err := db.LockBoot(context.Background(), gdb)
+	if err != nil {
+		log.Fatalf("database migration failed: %v", err)
+	}
 	if err := db.Migrate(gdb); err != nil {
 		log.Fatalf("database migration failed: %v", err)
 	}
@@ -152,6 +158,7 @@ func main() {
 	if err := api.ResolveSetupStamp(boot, store, seeded, 0); err != nil {
 		log.Fatalf("setup state could not be recorded: %v", err)
 	}
+	unlockBoot()
 
 	clusters := k8s.NewManager()
 
