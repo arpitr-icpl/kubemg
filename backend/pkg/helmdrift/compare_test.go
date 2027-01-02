@@ -254,6 +254,14 @@ func TestCompare(t *testing.T) {
 			want: []string{"extra spec.template.spec.containers[proxy] leaves expected"},
 		},
 		{
+			// As an API server records it: what admission adds has no owner.
+			name:     "a label a webhook added, with nobody recorded for it",
+			declared: deployment, live: swap(storedDeployment, "metadata: {creationTimestamp: null, ",
+				`metadata: {annotations: {injected: "yes"}, `),
+			managers: []map[string]any{owned("helm", installed, fmt.Sprintf(containerFields, `{"f:image":{}}`))},
+			want:     []string{"extra spec.template.metadata.annotations.injected leaves expected"},
+		},
+		{
 			name:     "a sidecar somebody added",
 			declared: deployment, live: swap(storedDeployment, "      dnsPolicy", "      - {name: shell, image: sh:1}\n      dnsPolicy"),
 			managers: []map[string]any{owned("kubectl-edit", later,
@@ -351,6 +359,17 @@ webhooks: [{name: a.example.com, clientConfig: {caBundle: QUJD, service: {name: 
 {apiVersion: rbac.authorization.k8s.io/v1, kind: Role, metadata: {name: r},
  rules: [{apiGroups: [""], resources: [pods], verbs: [get]}, {apiGroups: [""], resources: [secrets], verbs: [get]}]}`,
 			want: []string{"changed rules overwrites"},
+		},
+		{
+			name: "something added to an entry is not another order",
+			declared: `
+{apiVersion: networking.k8s.io/v1, kind: NetworkPolicy, metadata: {name: n},
+ spec: {podSelector: {}, ingress: [{from: [{podSelector: {}}]}]}}`,
+			live: `
+{apiVersion: networking.k8s.io/v1, kind: NetworkPolicy, metadata: {name: n},
+ spec: {podSelector: {}, ingress: [{from: [{podSelector: {}}], ports: [{port: 22}]}]}}`,
+			managers: []map[string]any{owned("kubectl-edit", later, `{"f:spec":{"f:ingress":{}}}`)},
+			want:     []string{"extra spec.ingress[0].ports removes"},
 		},
 		{
 			name: "an autoscaler's metrics come back in another order",
