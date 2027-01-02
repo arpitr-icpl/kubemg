@@ -76,6 +76,7 @@ type Store interface {
 	UserByID(ctx context.Context, id uint) (*db.User, error)
 	ClusterByID(ctx context.Context, id uint) (*db.Cluster, error)
 	AccessForUser(ctx context.Context, userID uint) (map[uint]db.UserClusterAccess, error)
+	ApplicationGrants(ctx context.Context, userID, clusterID uint) ([]db.ApplicationGrant, error)
 
 	CreateJitRequest(ctx context.Context, request *db.JitRequest) error
 	JitRequestByID(ctx context.Context, id string) (*db.JitRequest, error)
@@ -256,6 +257,15 @@ func (e *Engine) CreateRequest(ctx context.Context, input Input) (*db.JitRequest
 	if err != nil {
 		return nil, fmt.Errorf("load cluster: %w", err)
 	}
+	// A cluster the requester cannot see gets the answer of one that does not
+	// exist. Any other answer would name it to whoever tries its number.
+	known, err := e.canSee(ctx, input.Requester, cluster.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !known {
+		return nil, fmt.Errorf("%w: that cluster does not exist", ErrInvalid)
+	}
 
 	// One open ask per cluster. Without this the queue fills with the same
 	// request from somebody who pressed the button twice, and an approver cannot
@@ -319,6 +329,26 @@ func (e *Engine) CreateRequest(ctx context.Context, input Input) (*db.JitRequest
 	})
 	e.announce(ctx, request)
 	return request, nil
+}
+
+// canSee reports whether somebody already knows of a cluster: they administer
+// kubemg, hold a grant there, or were given an application on it.
+func (e *Engine) canSee(ctx context.Context, user *db.User, clusterID uint) (bool, error) {
+	if user.IsAdmin() {
+		return true, nil
+	}
+	access, err := e.store.AccessForUser(ctx, user.ID)
+	if err != nil {
+		return false, fmt.Errorf("resolve current access: %w", err)
+	}
+	if _, held := access[clusterID]; held {
+		return true, nil
+	}
+	applications, err := bastion.UsableApplicationGrants(ctx, e.store, user, clusterID)
+	if err != nil {
+		return false, fmt.Errorf("resolve application access: %w", err)
+	}
+	return len(applications) > 0, nil
 }
 
 // alreadyCovered reports whether the requester's standing access is at least what
