@@ -310,6 +310,15 @@ func directTransport(target Target) *http.Transport {
 // datasource that gets connected and one that gets abandoned.
 func explain(target Target, status int, body []byte) string {
 	detail := strings.TrimSpace(string(body))
+	// Through the tunnel it is often the API server that answers, for a Service
+	// with nothing behind it. Its sentence is wanted, not the object around it.
+	var answer struct {
+		Kind    string `json:"kind"`
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(body, &answer) == nil && answer.Kind == "Status" && answer.Message != "" {
+		detail = answer.Message
+	}
 	if len(detail) > 200 {
 		detail = detail[:200] + "…"
 	}

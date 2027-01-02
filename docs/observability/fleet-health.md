@@ -18,7 +18,7 @@ The usual reasons for **Unknown**:
 
 - No metrics or alerts [datasource](datasources.md) is registered, or it is turned off.
 - The cluster or the datasource did not answer.
-- The metrics datasource holds no volume usage at all.
+- The metrics datasource holds no volume usage at all. Kubernetes 1.34.0 and 1.34.1 never report it, because of [a bug fixed in 1.34.2](https://github.com/kubernetes/kubernetes/pull/133905).
 - Alertmanager holds no alert at all. A Prometheus that is connected normally sends an always-firing `Watchdog` alert, so an empty Alertmanager may be one that nothing reports to. If yours has no such alert, add one.
 
     A namespace-scoped grant gets the same answer. The `Watchdog` itself is not shown.

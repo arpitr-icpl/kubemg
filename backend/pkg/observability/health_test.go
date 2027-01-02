@@ -143,3 +143,16 @@ func TestANoisyClusterNamesOnlyTheWorst(t *testing.T) {
 		t.Fatalf("critical %d warning %d items %d first %s", got.Critical, got.Warning, len(got.Items), got.Items[0].Name)
 	}
 }
+
+// The API server answers in the datasource's place when its Service has nothing
+// behind it. The reason is read by a person.
+func TestTheAPIServersAnswerIsReadAsASentence(t *testing.T) {
+	body := `{"kind":"Status","apiVersion":"v1","metadata":{},"status":"Failure","message":"no endpoints available for service \"prometheus\"","reason":"ServiceUnavailable","code":503}`
+	got := explain(Target{}, 503, []byte(body))
+	if strings.Contains(got, "{") || !strings.HasSuffix(got, `no endpoints available for service "prometheus"`) {
+		t.Errorf("got %q", got)
+	}
+	if got := explain(Target{}, 503, []byte("starting up")); !strings.HasSuffix(got, "starting up") {
+		t.Errorf("got %q", got)
+	}
+}
