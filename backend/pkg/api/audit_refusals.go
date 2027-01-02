@@ -37,7 +37,8 @@ import (
  * is missing, expired or revoked before anything here runs), a 5xx (a failure,
  * not a refusal; the proxy records the ones that touched a cluster), and the
  * routes outside these groups (KubeMG's own configuration, which has its own
- * audit verbs where it matters).
+ * audit verbs where it matters). Registering, editing and removing a cluster
+ * and changing who may use one are inside them: see audit_changes.go.
  */
 
 // maxRefusalBody bounds how much of a refusal's response body is held to read
@@ -121,6 +122,17 @@ func (s *server) refusalEvent(c *gin.Context, claims *auth.Claims, started time.
 	}
 
 	event.Path = c.Request.URL.Path
+	// A change to KubeMG itself is filed under the verb its handler records.
+	// These routes read no query, so whatever a caller put there is left out.
+	if verb, resource := changeVerb(c); verb != "" {
+		event.Verb, event.Resource = verb, resource
+		event.Path = changePath(c)
+		// An id that resolves to no cluster stays on the path.
+		if event.Cluster == "" {
+			event.ClusterID = 0
+		}
+		return event
+	}
 	if query != "" {
 		event.Path += "?" + query
 	}

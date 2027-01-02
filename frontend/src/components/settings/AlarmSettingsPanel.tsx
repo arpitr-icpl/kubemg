@@ -1058,6 +1058,11 @@ const AUDIT_VERBS = [
   'password-expire',
   'risk-accept',
   'risk-withdraw',
+  'cluster-create',
+  'cluster-update',
+  'cluster-delete',
+  'permission-assign',
+  'permission-revoke',
 ]
 
 function splitList(raw: string | undefined): string[] {

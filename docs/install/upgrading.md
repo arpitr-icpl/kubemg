@@ -142,6 +142,8 @@ A release that asks something beyond pulling the image is listed here.
     - The console moves to `react-router` 8.5.3 (CVE-2026-139995, CVE-2026-139996, CVE-2026-139998).
 
 An install that runs from a clone of the repository has one more thing to get right: see [Upgrading a git checkout](#upgrading-a-git-checkout).
+- **0.18.0**, from 0.17.x:
+    - **The audit trail records [changes to clusters and permissions](../audit/trail.md#changes-to-clusters-and-permissions)**, including refused attempts. There is no schema step and the audit selection cannot switch them off. A forwarder starts sending the five new verbs, and an alarm rule on the audit trail that names no verb can start matching them, so check both if they page somebody.
 
 ## Rollback
 
