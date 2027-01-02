@@ -182,7 +182,31 @@ func (d *helmDriftCheck) release(namespace string, revisions []helmStoredRevisio
 		})
 	}
 	report.conclude()
+	report.warnOfConflicts()
 	return report
+}
+
+// warnOfConflicts says when the next upgrade stops on differences that are not
+// drift. They are not counted, and a reader who only looks at the count would
+// learn of them from the failed upgrade.
+func (r *helmDriftReport) warnOfConflicts() {
+	var on []string
+	for _, object := range r.Objects {
+		if slices.ContainsFunc(object.Fields, func(field helmdrift.Field) bool {
+			return field.Expected != "" && field.Upgrade == helmdrift.Conflicts
+		}) {
+			on = append(on, object.ref())
+		}
+	}
+	if len(on) == 0 {
+		return
+	}
+	names := strings.Join(on[:min(len(on), 5)], ", ")
+	if len(on) > 5 {
+		names += fmt.Sprintf(" and %d more", len(on)-5)
+	}
+	r.Notices = append(r.Notices, "This release uses server-side apply, and another tool owns an expected difference in "+
+		names+". The next helm upgrade stops there with a conflict, unless it is forced.")
 }
 
 func orWord(value, fallback string) string {

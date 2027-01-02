@@ -299,6 +299,54 @@ func TestCompare(t *testing.T) {
 			want:     []string{"changed spec.template.spec.containers[web].image conflicts"},
 		},
 		{
+			name:     "server-side apply stops at an autoscaler too, which is still not drift",
+			declared: deployment, live: swap(storedDeployment, "replicas: 2", "replicas: 5"),
+			opts:     &Options{Current: true, Written: installed, ServerSide: true},
+			managers: []map[string]any{scaled(owned("kube-controller-manager", later, `{"f:spec":{"f:replicas":{}}}`))},
+			want:     []string{"changed spec.replicas conflicts expected"},
+		},
+		{
+			name:     "server-side apply does not conflict with Helm's own write, even a failed one",
+			declared: deployment, live: swap(storedDeployment, "replicas: 2", "replicas: 5"),
+			opts:     &Options{Written: installed, ServerSide: true},
+			managers: []map[string]any{owned("helm", later, `{"f:spec":{"f:replicas":{}}}`)},
+			want:     []string{"changed spec.replicas overwrites"},
+		},
+		{
+			name: "server-side apply stops at an addition in a list owned as one value",
+			declared: `
+{apiVersion: networking.k8s.io/v1, kind: NetworkPolicy, metadata: {name: n},
+ spec: {podSelector: {}, ingress: [{from: [{podSelector: {}}]}]}}`,
+			live: `
+{apiVersion: networking.k8s.io/v1, kind: NetworkPolicy, metadata: {name: n},
+ spec: {podSelector: {}, ingress: [{from: [{podSelector: {}}], ports: [{port: 22}]}]}}`,
+			opts:     &Options{Current: true, Written: installed, ServerSide: true},
+			managers: []map[string]any{owned("kubectl-edit", later, `{"f:spec":{"f:ingress":{}}}`)},
+			want:     []string{"extra spec.ingress[0].ports conflicts"},
+		},
+		{
+			// Nobody else owns stringData, so there is nothing to conflict with.
+			name:     "server-side apply puts stringData back",
+			declared: "{apiVersion: v1, kind: Secret, metadata: {name: s}, stringData: {k: a}, data: {d: YQ==}}",
+			live:     "{apiVersion: v1, kind: Secret, metadata: {name: s}, type: Opaque, data: {k: Yg==, d: Yg==}}",
+			opts:     &Options{Current: true, Written: installed, ServerSide: true},
+			managers: []map[string]any{owned("kubectl-patch", later, `{"f:data":{"f:k":{},"f:d":{}}}`)},
+			want:     []string{"changed data.d conflicts", "changed data.k overwrites"},
+		},
+		{
+			name: "a claim template is stored with more than the chart wrote, whoever wrote last",
+			declared: `
+{apiVersion: apps/v1, kind: StatefulSet, metadata: {name: s}, spec: {serviceName: s,
+ volumeClaimTemplates: [{metadata: {name: data}, spec: {accessModes: [ReadWriteOnce]}}]}}`,
+			live: `
+{apiVersion: apps/v1, kind: StatefulSet, metadata: {name: s}, spec: {serviceName: s,
+ volumeClaimTemplates: [{apiVersion: v1, kind: PersistentVolumeClaim, metadata: {name: data},
+  spec: {accessModes: [ReadWriteOnce], volumeMode: Filesystem}, status: {phase: Pending}}]}}`,
+			opts:     &Options{Written: installed},
+			managers: []map[string]any{owned("Go-http-client", later, `{"f:spec":{"f:volumeClaimTemplates":{}}}`)},
+			want:     []string{},
+		},
+		{
 			name: "null, false, zero and empty in a manifest declare nothing",
 			declared: `
 apiVersion: v1
