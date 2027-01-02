@@ -11,6 +11,7 @@ import { lazyPage } from '../lib/lazyPage'
 export const pages = {
   Overview: lazyPage(() => import('./Overview').then((m) => m.Overview)),
   ClusterSummary: lazyPage(() => import('./ClusterSummary').then((m) => m.ClusterSummary)),
+  FleetHealth: lazyPage(() => import('./FleetHealth').then((m) => m.FleetHealth)),
   Explore: lazyPage(() => import('./Explore').then((m) => m.Explore)),
   NamespaceDetail: lazyPage(() => import('./NamespaceDetail').then((m) => m.NamespaceDetail)),
   EventsTimeline: lazyPage(() => import('./EventsTimeline').then((m) => m.EventsTimeline)),

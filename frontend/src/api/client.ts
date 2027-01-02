@@ -43,6 +43,7 @@ import type {
   AuditQuery,
   AuditSummary,
   Cluster,
+  ClusterHealth,
   ClusterCapacity,
   ClusterListResponse,
   ClusterNode,
@@ -2916,6 +2917,12 @@ export async function fetchFiringAlerts(
       name: filter.name || undefined,
     },
   })
+  return data
+}
+
+/** fetchClusterHealth reads one cluster's line on the fleet health page. */
+export async function fetchClusterHealth(clusterId: number): Promise<ClusterHealth> {
+  const { data } = await http.get<ClusterHealth>(`/clusters/${clusterId}/observability/health`)
   return data
 }
 

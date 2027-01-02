@@ -9,6 +9,7 @@ import {
   Eye,
   FileKey,
   Gauge,
+  HeartPulse,
   KeyRound,
   Layers,
   LayoutTemplate,
@@ -44,6 +45,7 @@ import { useTheme } from '../lib/theme'
 import {
   ACCESS_HOME,
   CREDENTIALS_HOME,
+  FLEET_HEALTH_HOME,
   PROFILE_HOME,
   clusterHref,
   clusterIdFromPath,
@@ -369,6 +371,7 @@ export function Deck({ children }: { children: ReactNode }) {
   const pages = useMemo<CommandTarget[]>(() => {
     const targets: CommandTarget[] = [
       { id: 'page-fleet', label: 'All clusters', hint: 'Fleet', to: '/' },
+      { id: 'page-fleet-health', label: 'Fleet health', hint: 'Fleet', to: FLEET_HEALTH_HOME },
       { id: 'page-profile', label: 'My profile', hint: 'You', to: PROFILE_HOME },
       { id: 'page-access', label: 'My access', hint: 'You', to: ACCESS_HOME },
       { id: 'page-credentials', label: 'My credentials', hint: 'You', to: CREDENTIALS_HOME },
@@ -925,6 +928,12 @@ function FleetNav({ clusters, pathname }: { clusters: Cluster[]; pathname: strin
           <NavLink to="/" end className={RAIL_LINK}>
             <Gauge aria-hidden="true" className="size-4 shrink-0" />
             <span className="min-w-0 truncate">Fleet overview</span>
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to={FLEET_HEALTH_HOME} className={RAIL_LINK}>
+            <HeartPulse aria-hidden="true" className="size-4 shrink-0" />
+            <span className="min-w-0 truncate">Fleet health</span>
           </NavLink>
         </li>
       </ul>

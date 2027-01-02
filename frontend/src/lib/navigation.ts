@@ -93,6 +93,9 @@ export type ClusterSlot =
   | { kind: 'namespace'; name: string }
   | { kind: 'resource'; key: string }
 
+/** Volumes filling up and alerts firing, across every cluster the person may see. */
+export const FLEET_HEALTH_HOME = '/fleet/health'
+
 /** What every cluster opens on when it has nothing to read through. */
 export const DEFAULT_PAGE: ClusterPage = 'dashboard'
 

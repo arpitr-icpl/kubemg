@@ -55,6 +55,8 @@ Alertmanager does not know who is asking, so kubemg narrows the answer:
 - An alert with no `namespace` label is about the cluster, and only an unscoped grant sees it.
 - A silence is shown to a scoped grant only when an exact `namespace="..."` matcher pins it to one of their namespaces. A regex matcher never counts.
 
+To see every cluster's firing alerts in one place, open [Fleet health](fleet-health.md).
+
 ## Silencing
 
 **Silence** mutes one firing alert for 1 hour to 7 days and asks why. The silence matches **every label of that alert exactly**, so it can be no wider than what you were looking at. Its author is recorded as `<username> (kubemg)`.

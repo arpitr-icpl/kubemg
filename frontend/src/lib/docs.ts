@@ -42,6 +42,7 @@ export const DOCS = {
   pages: {
     capacity: 'clusters/capacity.md',
     events: 'clusters/events.md',
+    fleetHealth: 'observability/fleet-health.md',
     gitops: 'clusters/gitops.md',
     security: 'clusters/security-posture.md',
     waste: 'clusters/waste.md',

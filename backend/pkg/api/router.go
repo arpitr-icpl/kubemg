@@ -1114,6 +1114,8 @@ func NewRouter(opts Options) *gin.Engine {
 		// A silence is the one write; KubeMG decides it (an edit grant over the
 		// alert's namespace) and records it, because no cluster RBAC sees it.
 		sources.GET("/alerts", refusals, s.cachedRead(), s.listFiringAlerts)
+		// Both of the above reduced to one cluster's line on the fleet health page.
+		sources.GET("/health", refusals, s.cachedRead(), s.clusterHealth)
 		sources.GET("/silences", refusals, s.listSilences)
 		sources.POST("/silences", refusals, s.createSilence)
 		sources.DELETE("/silences/:sid", refusals, s.expireSilence)

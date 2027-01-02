@@ -3602,6 +3602,44 @@ export interface FiringAlert {
   can_silence: boolean
 }
 
+/**
+ * One half of a cluster's line on the fleet health page. `unknown` always has a
+ * reason: no datasource, a failed read, or a source with nothing to say.
+ */
+export type HealthState = 'problem' | 'clear' | 'unknown'
+
+export interface ClusterHealth {
+  /** Whether the answer covers only the caller's own namespaces. */
+  scoped: boolean
+  volumes: {
+    state: HealthState
+    reason?: string
+    /** Volumes past 85% used, and how many of those are past 97%. */
+    over: number
+    critical: number
+    /** Claims with a usage reading, out of the bound ones when that is known. */
+    reporting: number
+    bound: number | null
+    items: Array<{
+      namespace: string
+      name: string
+      used_percent: number
+      of: 'space' | 'inodes'
+      critical: boolean
+    }>
+  }
+  alerts: {
+    state: HealthState
+    reason?: string
+    critical: number
+    warning: number
+    info: number
+    /** Silenced or inhibited. */
+    muted: number
+    items: Array<{ name: string; namespace?: string; severity?: string; starts_at: string }>
+  }
+}
+
 export interface FiringAlertsResponse {
   alerts: FiringAlert[]
   endpoint: string
