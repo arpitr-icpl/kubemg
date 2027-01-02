@@ -86,6 +86,8 @@ Each difference says what an upgrade with the same chart and values does:
 
 Values the API server fills in by default are not differences. Some real differences are harmless and are listed apart, not counted: a replica count an autoscaler set, a change an admission webhook made while Helm wrote the object, a certificate bundle a controller fills in, the mark a rollout restart leaves.
 
+An upgrade by server-side apply stops on those too, when another tool owns the field. The tab names the objects where it will.
+
 - **You see what your role sees.** Objects are read as you. One your role cannot read, or outside your namespaces, is unknown.
 - **Secret values are never shown.** Neither are ConfigMap values, environment values, commands, arguments, annotations, or text in a custom resource. The field's name is.
 - **The tool is named, not the person.** "Last written by" is what the API server recorded, such as `kubectl-edit`.
