@@ -784,7 +784,8 @@ type applicationStream struct {
 }
 
 // stillAllowed asks again whether an open log may go on: the credential, the
-// account, and access to the application that owns the pod.
+// account, access to the application that owns the pod and, where a label gave
+// it, the label.
 func (a *appCall) stillAllowed(c *gin.Context, pod ownedObject) func() error {
 	claims, _ := auth.ClaimsFrom(c)
 	return func() error {
@@ -802,8 +803,26 @@ func (a *appCall) stillAllowed(c *gin.Context, pod ownedObject) func() error {
 		if err != nil {
 			return errors.New("access to the application could not be confirmed, so kubemg ended the log")
 		}
-		if _, ok := owningGrant(grants, a.cluster.ID, a.namespace, pod.top); !ok {
-			return errors.New("access to the application ended, so kubemg ended the log")
+		ended := errors.New("access to the application ended, so kubemg ended the log")
+		grant, ok := owningGrant(grants, a.cluster.ID, a.namespace, pod.top)
+		if !ok {
+			return ended
+		}
+		if claimOf(grant.Targets, a.cluster.ID, a.namespace, pod.top) != claimLabel {
+			return nil
+		}
+		// A label is the cluster's to change, so it is read again and not
+		// remembered from when the log opened.
+		kind := pod.top.Kind
+		if pod.top.Group != "" {
+			kind += "." + pod.top.Group
+		}
+		now, refused := a.p.TargetTop(ctx, a.cluster, db.ApplicationTarget{Namespace: a.namespace, Value: kind + "/" + pod.top.Name})
+		if refused != nil {
+			return errors.New("the application's label could not be confirmed, so kubemg ended the log")
+		}
+		if _, ok := owningGrant(grants, a.cluster.ID, a.namespace, now.meta()); !ok {
+			return ended
 		}
 		return nil
 	}

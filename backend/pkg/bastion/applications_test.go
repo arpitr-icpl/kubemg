@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -75,6 +76,8 @@ type appHarness struct {
 	agent   *fakeAgent
 	// answer, when set, may answer a call in the cluster's place.
 	answer func(Request) (Response, bool)
+	// changed, when set, is what the Deployment cart has become.
+	changed atomic.Pointer[object]
 }
 
 func newAppHarness(t *testing.T, level string) *appHarness {
@@ -92,6 +95,13 @@ func newAppHarness(t *testing.T, level string) *appHarness {
 			if response, ok := out.answer(request); ok {
 				return response
 			}
+		}
+		if cart := out.changed.Load(); cart != nil && strings.HasSuffix(request.Path, "/deployments/cart") {
+			if *cart == nil {
+				return Response{Status: http.StatusInternalServerError}
+			}
+			body, _ := json.Marshal(*cart)
+			return Response{Status: http.StatusOK, Header: map[string][]string{"Content-Type": {"application/json"}}, Body: body}
 		}
 		status, body := out.cluster.Get(request.Path, headerValue(request.Header, "Accept"))
 		return Response{Status: status, Header: map[string][]string{"Content-Type": {"application/json"}}, Body: body}

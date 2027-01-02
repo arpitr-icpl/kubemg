@@ -44,7 +44,7 @@ The limits on a label item:
 - **Two labels cancel out.** An object that matches label items of two applications belongs to neither, also for a person who has both. To settle it, add the object or its release to one of them.
 - **Unclear Helm annotations still refuse.** An object with only one of Helm's two annotations is nobody's.
 
-**Check** in the form lists what the label matches at that moment, and what another application already has. It cannot show what will carry the label tomorrow. A label that is added or removed counts within about 5 seconds, and an open log ends within 30.
+**Check** in the form lists what the label matches at that moment, and what another application already has. It cannot show what will carry the label tomorrow. A label that is added or removed counts within about 5 seconds, and an open log ends within 30. For that, kubemg reads the object at the top again every 10 seconds while the log is open. If it cannot, the log ends.
 
 ## Who has access, and how much
 

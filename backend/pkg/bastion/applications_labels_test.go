@@ -1,9 +1,11 @@
 package bastion
 
 import (
+	"io"
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/kubemg/kubemg/backend/internal/fakecluster"
 	"github.com/kubemg/kubemg/backend/pkg/db"
@@ -165,4 +167,67 @@ func TestALabelNeedsToKnowTheOthers(t *testing.T) {
 	if got := h.pods(t); len(got) != 0 {
 		t.Fatalf("got %v", got)
 	}
+}
+
+// A label is changed in the cluster, where kubemg is not asked. An open log must
+// not go on showing what a new one would be refused.
+func TestAnOpenLogEndsWithTheLabel(t *testing.T) {
+	relabel := func(pairs ...string) func(*appHarness, object) {
+		return func(h *appHarness, made object) {
+			changed := labelled(fakecluster.Workload("apps/v1", "Deployment", "cart", nil), pairs...)
+			changed["metadata"].(map[string]any)["uid"] = made["metadata"].(map[string]any)["uid"]
+			h.setAnswer(changed)
+		}
+	}
+	for name, end := range map[string]func(*appHarness, object){
+		"kept":                    relabel("app", "shop", "new", "label"),
+		"removed":                 relabel(),
+		"changed":                 relabel("app", "Shop"),
+		"claimed by another, too": relabel("app", "shop", "team", "pay"),
+		"unreadable":              func(h *appHarness, _ object) { h.setAnswer(nil) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newAppHarness(t, db.ApplicationLevelLogs)
+			h.proxy.recheck = 20 * time.Millisecond
+			made := labelled(fakecluster.Workload("apps/v1", "Deployment", "cart", nil), "app", "shop")
+			set := fakecluster.Workload("apps/v1", "ReplicaSet", "cart-1", made)
+			h.cluster.Add(made, set, fakecluster.Pod("cart-1-a", set))
+			h.apps.set(9, labelGrant("app=shop", appTarget(2, db.TargetLabel, "team=pay")))
+
+			response := h.proxyRequest(http.MethodGet, "/api/v1/clusters/7/proxy"+podsPath+"/cart-1-a/log?follow=true", h.token(h.dana))
+			defer response.Body.Close()
+			line := make([]byte, 11)
+			if _, err := io.ReadFull(response.Body, line); err != nil {
+				t.Fatalf("the log did not open: %v", err)
+			}
+			closed := func() bool {
+				events := h.audit.events()
+				for _, event := range events {
+					if event.Phase == PhaseClose {
+						return event.Error != ""
+					}
+				}
+				return false
+			}
+			time.Sleep(100 * time.Millisecond)
+			if closed() {
+				t.Fatal("the log ended while it was still allowed")
+			}
+			end(h, made)
+			if name == "kept" {
+				time.Sleep(100 * time.Millisecond)
+				if closed() {
+					t.Fatal("the log ended although the label is still there")
+				}
+				return
+			}
+			waitFor(t, closed)
+		})
+	}
+}
+
+// setAnswer makes the cluster answer a read of the Deployment cart with this
+// object, or with a failure.
+func (h *appHarness) setAnswer(cart object) {
+	h.changed.Store(&cart)
 }
