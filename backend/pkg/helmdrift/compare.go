@@ -268,7 +268,7 @@ func (c *comparison) list(at path, want, have []any, f field, owners cursor, ato
 	for i := range want {
 		c.value(at.element(fmt.Sprint(i)), want[i], have[i], element, owners.element(have[i], i), true)
 	}
-	if len(c.fields) > before && c.sameInAnotherOrder(want, have, element) {
+	if len(c.fields) > before && c.sameInAnotherOrder(at, want, have, element, owners) {
 		c.fields, c.truncated = c.fields[:before], wasTruncated
 		c.add(at, Field{
 			Change: Changed, Upgrade: c.effect(at, Changed, nil, true),
@@ -350,7 +350,7 @@ func pairByKey(want, have []any, key string) (pairs []pair, added []map[string]a
 // its own that it does not differ from. An autoscaler's metrics come back from
 // the cluster reordered. A list of plain values keeps its order as part of its
 // meaning, so it never qualifies.
-func (c *comparison) sameInAnotherOrder(want, have []any, element field) bool {
+func (c *comparison) sameInAnotherOrder(at path, want, have []any, element field, owners cursor) bool {
 	if len(want) > 50 {
 		return false
 	}
@@ -364,8 +364,9 @@ func (c *comparison) sameInAnotherOrder(want, have []any, element field) bool {
 			if used[i] {
 				continue
 			}
+			// With the owners, so that something added to an entry still shows.
 			trial := &comparison{opts: c.opts, gvk: c.gvk}
-			trial.value(nil, item, have[i], element, nil, true)
+			trial.value(at.element(fmt.Sprint(i)), item, have[i], element, owners.element(have[i], i), true)
 			if len(trial.fields) == 0 {
 				used[i], found = true, true
 				break
@@ -429,7 +430,7 @@ func (c *comparison) extras(at path, live any, f field, owners cursor, atomic bo
 }
 
 // addition is an undeclared entry in a free-form map or a keyed list. Nothing
-// fills those in by default, so one with no recorded owner was still added.
+// fills those in by default, so each was added by something.
 func (c *comparison) addition(at path, live any, owners cursor, atomic bool) {
 	if c.ownBookkeeping(at, live) {
 		return
@@ -440,6 +441,9 @@ func (c *comparison) addition(at path, live any, owners cursor, atomic bool) {
 	case atomic:
 	case at.last().key == "kubectl.kubernetes.io/restartedAt":
 		expected = "A rollout restart leaves this mark."
+	case owner == nil && len(c.managers) > 0:
+		// The API server signs what a tool sends, and not what admission adds.
+		expected = "No tool is recorded for it, so an admission webhook or the API server added it."
 	case owner == nil:
 	case c.writer(owner) == byHelm:
 		expected = "It was added as Helm wrote the object, by an admission webhook or the API server."
