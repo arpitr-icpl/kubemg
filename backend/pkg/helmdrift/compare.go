@@ -219,7 +219,8 @@ func (c *comparison) entry(at path, want, have map[string]any, key string, f fie
 	switch {
 	case !isDeclared || declared == nil:
 		// A null in a manifest declares nothing: it is a value left unset.
-		if isLive {
+		// A Service sends to the port it listens on, unless it says otherwise.
+		if isLive && !(key == "targetPort" && c.typed != nil && sameScalar(live, have["port"])) {
 			c.extras(at, live, f, owners, atomic)
 		}
 	case !isLive || live == nil:
@@ -441,7 +442,7 @@ func (c *comparison) extras(at path, live any, f field, owners cursor, atomic bo
 	// tool people edit with wrote it - and a tool that created the object, or
 	// wrote a list that is owned whole, owns the defaults in there too.
 	owner := owners.last()
-	if owner == nil || (atomic && isHelm(owner.name)) || c.isDefault(at, live) {
+	if owner == nil || (atomic && c.completes(owner)) || c.isDefault(at, live) {
 		return
 	}
 	switch c.writer(owner) {
@@ -454,6 +455,12 @@ func (c *comparison) extras(at path, live any, f field, owners cursor, atomic bo
 	}
 }
 
+// completes reports whether what is undeclared in a list this manager wrote
+// whole is the API server completing what Helm sent, in whichever revision.
+func (c *comparison) completes(owner *manager) bool {
+	return isHelm(owner.name) || c.writer(owner) == byHelm
+}
+
 // addition is an undeclared entry in a free-form map or a keyed list. Nothing
 // fills those in by default, so each was added by something.
 func (c *comparison) addition(at path, live any, owners cursor, atomic bool) {
@@ -461,6 +468,9 @@ func (c *comparison) addition(at path, live any, owners cursor, atomic bool) {
 		return
 	}
 	owner := owners.last()
+	if atomic && owner != nil && c.completes(owner) {
+		return // the API server completing what Helm wrote
+	}
 	expected := ""
 	switch {
 	case atomic:
